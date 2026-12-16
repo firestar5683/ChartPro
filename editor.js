@@ -42,7 +42,7 @@ function editedSection(){
   }
   return {name:$('partName').value.trim(),body:lines.join('\n'),bold:$('bold').checked,italic:$('italic').checked,page:$('page').checked}
 }
-function editorHint(text='Drag chords to space them. Click a chord to edit. Select line numbers to bold both rows, or Shift-click a range.'){
+function editorHint(text='Drag sideways for spacing or up and down to change lines. Lyrics stay in place. Escape cancels a drag.'){
   $('editHint').textContent=text
   $('editHint').classList.toggle('error',!!arguments.length)
 }
@@ -205,7 +205,7 @@ function paintEditor(focus){
       }
       el.setAttribute('aria-label','Line '+(i+1)+' chord '+symbolText(t))
       el.onfocus=()=>{selectSymbol(l,t);el.select()}
-      el.title='Drag to move · Click to edit'
+      el.title='Drag sideways or between lines · Click to edit'
       el.onpointerdown=e=>grabChord(e,l,t)
       el.oninput=()=>{
         l.dirty=true
@@ -275,25 +275,92 @@ function spacingMove(l,t){
 function nudge(by){
   if(picked.t)spacingMove(picked.l,picked.t)(by)
 }
+function lineTransfer(from,t,to,up){
+  const i=from.symbols.indexOf(t),next=from.symbols[i+1]
+  const whole=from.symbols[i-1]?.bar&&(!next||next.bar)
+  const start=whole?i-1:i
+  const source=from.symbols.slice(),target=to.symbols.slice()
+  const moving=source.splice(start,i-start+1).map(s=>({...s}))
+  const spaces=(l,x)=>Math.round(x/(width(' ',12,l.heavy)*editScale))
+  if(next){
+    const before=source[start-1]
+    const x=before?before.x+width(symbolText(before),12,from.heavy)*editScale:0
+    source[start]={...next,gap:spaces(from,next.x-x)}
+  }
+  if(source.length===1&&source[0].bar)source.pop()
+  const at=up?target.length-Number(!!target.at(-1)?.bar):0
+  moving[0].gap=at?6:0
+  const text=s=>' '.repeat(s.gap)+symbolText(s)
+  if(!up&&target.length){
+    const taken=width(moving.map(text).join(''),12,to.heavy)*editScale
+    target[0]={...target[0],gap:Math.max(1,spaces(to,target[0].x-taken))}
+  }
+  target.splice(at,0,...moving)
+  const top=target.map(text).join('')
+  if(width(top+' ',12,to.heavy)*editScale>to.max)return null
+  const bar=from.symbols.slice(0,start).filter(s=>s.bar).length
+  const newBar=target.slice(0,at).filter(s=>s.bar).length
+  const sourceCues=[],targetCues=to.cues.map(c=>({...c,bar:c.bar+Number(!!whole&&c.bar>=newBar)}))
+  for(const c of from.cues){
+    if(whole&&c.bar===bar)targetCues.push({...c,bar:newBar})
+    else sourceCues.push({...c,bar:c.bar-Number(!!whole&&c.bar>bar)})
+  }
+  return {target,moving,to,apply(){
+    Object.assign(from,{symbols:source,cues:sourceCues,dirty:true})
+    Object.assign(to,{symbols:target,cues:targetCues,dirty:true})
+  }}
+}
 function grabChord(e,l,t){
   if(e.button!==0||!e.isPrimary)return
   e.preventDefault()
   const el=t.el,id=e.pointerId,origin=e.clientX,space=width(' ',12,l.heavy)*editScale
   const move=spacingMove(l,t)
-  let moved=false
+  let moved=false,destination,transfer,preview
+  function clearPreview(){
+    preview?.remove()
+    destination?.track.classList.remove('receiving')
+    destination=transfer=preview=null
+  }
+  function showDestination(row){
+    clearPreview()
+    move(0)
+    l.track.classList.remove('adjusting')
+    destination=row
+    const up=draft.indexOf(row)<draft.indexOf(l)
+    transfer=lineTransfer(l,t,row,up)
+    if(!transfer){editorHint('That line is full. Tighten its spacing before moving the chord.');return}
+    preview=editorElement(row.track,'div','transferPreview')
+    for(const s of transfer.target){
+      preview.append(' '.repeat(s.gap))
+      editorElement(preview,'span',transfer.moving.includes(s)?'landing':'',symbolText(s))
+    }
+    row.track.classList.add('receiving')
+    editorHint()
+  }
   el.focus({preventScroll:true})
   el.select()
   el.setPointerCapture(id)
   function slide(ev){
     if(ev.pointerId!==id)return
     const dx=ev.clientX-origin
-    if(!moved&&Math.abs(dx)<4)return
+    const dy=ev.clientY-e.clientY
+    if(!moved&&Math.abs(dx)<4&&Math.abs(dy)<=18)return
     if(!moved){
       moved=true
       el.setSelectionRange(0,0)
       el.classList.add('sliding')
-      l.track.classList.add('adjusting')
     }
+    const row=Math.abs(dy)>18&&draft.find(line=>{
+      const r=line.row.getBoundingClientRect()
+      return ev.clientY>=r.top&&ev.clientY<r.bottom&&ev.clientX>=r.left-12&&ev.clientX<=r.right
+    })
+    if(row&&row!==l){
+      if(destination!==row)showDestination(row)
+      return
+    }
+    if(destination){clearPreview();editorHint()}
+    if(!row&&Math.abs(dy)>32){move(0);l.track.classList.remove('adjusting');return}
+    l.track.classList.add('adjusting')
     move(Math.round(dx/space))
     l.track.style.setProperty('--guide',t.x+'px')
   }
@@ -307,7 +374,16 @@ function grabChord(e,l,t){
     if(el.hasPointerCapture(id))el.releasePointerCapture(id)
     l.track.classList.remove('adjusting')
     el.classList.remove('sliding')
-    if(ev.type==='pointerup'&&!moved)el.select()
+    const drop=transfer
+    clearPreview()
+    if(ev.type==='pointerup'&&drop){
+      drop.apply()
+      const note=drop.moving.at(-1)
+      selectSymbol(drop.to,note)
+      paintEditor(note)
+      editorHint()
+    }else if(ev.type==='pointerup'&&!moved)el.select()
+    else if(ev.type!=='pointerup')editorHint()
   }
   function escape(ev){
     if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();finish(ev)}

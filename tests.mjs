@@ -153,3 +153,36 @@ const keepRows=[]
 layout({...base('Manual'),parts:[{name:'Verse 1',body:preserved}]},false,row=>keepRows.push(row.raw))
 assert.equal(keepRows.join('\n'),preserved)
 console.log('Trailing chords, instrumental bars, pickups and manual lines passed.')
+vm.runInThisContext(fs.readFileSync('editor.js','utf8'))
+const editorLine=chords=>{
+  const line=makeLine({chords})
+  line.max=464*editScale
+  let x=0
+  for(const s of line.symbols){
+    x+=s.gap*width(' ')*editScale
+    s.x=x
+    x+=width(symbolText(s))*editScale
+  }
+  return line
+}
+const pickup=editorLine('Gsus    | F      C')
+const earlier=editorLine('| Am')
+const transfer=lineTransfer(pickup,pickup.symbols[0],earlier,true)
+assert.deepEqual(transfer.target.map(t=>t.name),['|','Am','Gsus'])
+assert.equal(transfer.target.at(-1).gap,6)
+assert.equal(pickup.symbols[0].name,'Gsus')
+const pickupStart=pickup.symbols[1].x
+transfer.apply()
+assert.equal(pickup.symbols[0].name,'|')
+assert.equal(pickup.symbols[0].gap*width(' ')*editScale,pickupStart)
+lineTransfer(earlier,earlier.symbols.at(-1),pickup,false).apply()
+assert.equal(pickup.symbols[1].gap,4)
+const markedBar=editorLine('| <D>@    | F')
+markedBar.cues=[{bar:0,text:'2/4'},{bar:1,text:'Build'}]
+const nextLine=editorLine('| C')
+lineTransfer(markedBar,markedBar.symbols[1],nextLine,true).apply()
+assert.deepEqual(nextLine.symbols.map(s=>symbolText(s)),['|','C','|','<D>'])
+assert.ok(nextLine.symbols.at(-1).hold)
+assert.deepEqual(nextLine.cues,[{bar:1,text:'2/4'}])
+assert.deepEqual(markedBar.cues,[{bar:0,text:'Build'}])
+console.log('Moving chords between lines preserves pickup space, bar lines, cues and holds.')

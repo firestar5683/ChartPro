@@ -153,3 +153,7 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 #emptyState h1{font-size:25px;letter-spacing:-.7px;margin:16px 0 8px}
 #emptyState p{font-size:14px;color:#546a6b;margin:0 0 22px}
 #emptyState button{margin:0 3px}
+
+.chordTrack.receiving :is(.symbol,.groupTint,.above){visibility:hidden}
+.transferPreview{position:absolute;top:4px;left:0;color:#154940;line-height:26px;pointer-events:none;white-space:pre}
+.transferPreview .landing{color:white;background:var(--ink);border-radius:3px;box-shadow:0 0 0 3px var(--ink)}
