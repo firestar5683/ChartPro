@@ -39,8 +39,9 @@ function render(){
   for(let k of ['acoustic','custom','showTones'])$(k).checked=song[k]
   $('saved').textContent=song.updated?'Saved locally':''
   $('undo').disabled=!undos.length
+  $('sourceKey').textContent=song.from
   $('capo').replaceChildren()
-  for(let i=0;i<=11;i++)option('capo',i,'ACOUSTIC: '+keys[(pitch(song.key)+12-i)%12]+' (Capo '+i+')')
+  for(let i=0;i<=11;i++)option('capo',i,'ACOUSTIC: '+chartKey(song,true,i)+' (Capo '+i+')')
   $('capo').value=song.capo
   $('pairHint').hidden=!song.acoustic
   $('capo').hidden=!song.acoustic
@@ -240,14 +241,35 @@ for(let k of ['title','meter','bpm']){
   $(k).onfocus=()=>record()
   $(k).oninput=e=>{song[k]=e.target.value;save();draw();$('undo').disabled=false}
 }
-for(let k of ['from','key','capo','acoustic','custom','showTones']){
+const recommendedCapo={Bb:3,Eb:3,Ab:1,Db:1,B:4,E:2,D:2,'F#':2,F:5}
+function transposeTo(key){
+  if(!key||song.key===key)return
+  change(()=>{
+    song.key=key
+    preview=false
+    if(song.acoustic)song.capo=recommendedCapo[key]??song.capo
+  })
+}
+$('key').oninput=$('key').onchange=()=>transposeTo($('key').value)
+$('keyDown').onclick=()=>transposeTo(keys[(pitch(song.key)+11)%12])
+$('keyUp').onclick=()=>transposeTo(keys[(pitch(song.key)+1)%12])
+$('correctKey').onclick=()=>{
+  $('from').value=song.from
+  $('keyDialog').returnValue=''
+  $('keyDialog').showModal()
+}
+$('keyDialog').onclose=()=>{
+  if($('keyDialog').returnValue!=='correct'||$('from').value===song.from)return
+  change(()=>{
+    if(song.key===song.from)song.key=$('from').value
+    song.from=$('from').value
+  })
+}
+$('capo').onchange=()=>change(()=>{song.capo=+$('capo').value;preview=true})
+for(const k of ['acoustic','custom','showTones']){
   $(k).onchange=e=>change(()=>{
-    song[k]=e.target.type==='checkbox'?e.target.checked:k==='capo'?+e.target.value:e.target.value
-    if(k==='from')song.key=song.from
-    if(k==='key'||(k==='acoustic'&&song.acoustic)){
-      const recommended={Bb:3,Eb:3,Ab:1,Db:1,B:4,E:2,D:2,'F#':2,F:5}
-      song.capo=recommended[song.key]??song.capo
-    }
+    song[k]=e.target.checked
+    if(k==='acoustic'&&song.acoustic)song.capo=recommendedCapo[song.key]??song.capo
     if(k==='custom')document.querySelector('.arrange').scrollTop=0
   })
 }
@@ -262,7 +284,7 @@ function openEdit(k,i){
   const p=song[k][i]||{name:'New section',body:''}
   editing={k,i}
   $('partName').value=p.name
-  $('editKey').textContent='Source key '+song.from
+  $('editKey').textContent=(preview?'Acoustic key ':'Band key ')+chartKey(song,preview)
   for(let id of ['bold','italic','page'])$(id).checked=!!p[id]
   $('duplicate').hidden=$('delete').hidden=!song[k][i]
   startEditor(p)

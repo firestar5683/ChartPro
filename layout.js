@@ -63,7 +63,7 @@ function lyricLines(body){
   return lines
 }
 function layout(song,acoustic=false,capture){
-  const target=acoustic?keys[(pitch(song.key)+12-song.capo)%12]:song.key
+  const target=chartKey(song,acoustic)
   let pages=[[]],y=71
   function row(runs,h=14) {
     if(runs.length)pages.at(-1).push({y,runs})
@@ -137,7 +137,7 @@ function layout(song,acoustic=false,capture){
           const clean=row=>row[0]===labelRun?row.slice(2):row
           const top=clean(chord)
           capture({lineNo,raw,start,label:start?label:'',bold:b,italic:!!chorus,
-            chords:manual?manual[1]:asSpacedText(top,start,b,false),
+            chords:manual&&song.from===target?manual[1]:asSpacedText(top,start,b,false),
             originals:(manual?chordSpans(originalTop):top.flatMap(r=>chordSpans(r.original??r.t))).map(c=>c.chord),
             lyrics:manual?manual[2]:asSpacedText(clean(lyric),start,b,chorus),
             cues:cues.filter(c=>c.bar<Math.max(1,top.filter(r=>/^[|:]/.test(r.t)).length)),

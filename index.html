@@ -17,7 +17,8 @@
 <div class="settings">
 <div class="cap">Song settings <span id="saved"></span></div>
 <label>Song title<input id="title" maxlength="140"></label>
-<div class="grid"><label>Source key<select id="from"></select></label><label>Transpose to<select id="key"></select></label><label>Meter<input id="meter" list="times" maxlength="6"></label><label>BPM<input id="bpm" type="number" min="1" max="500" step="any" placeholder="—"></label></div>
+<div class="grid"><div><label for="key">Transpose to</label><div class="keyPicker"><button id="keyDown" aria-label="Transpose down one semitone" title="Down one semitone">−</button><select id="key"></select><button id="keyUp" aria-label="Transpose up one semitone" title="Up one semitone">+</button></div></div><label>Meter<input id="meter" list="times" maxlength="6"></label><label>BPM<input id="bpm" type="number" min="1" max="500" step="any" placeholder="—"></label></div>
+<div class="sourceInfo">Original key <strong id="sourceKey"></strong> <button id="correctKey" class="flat">Correct…</button></div>
 <datalist id="times"><option>4/4</option><option>6/8</option><option>3/4</option><option>2/4</option><option>12/8</option></datalist>
 <label class="check" title="Keep original extensions such as G2 and Am7 in the chart"><input type="checkbox" id="showTones"> Show non-chord tones</label>
 <label class="check"><input type="checkbox" id="acoustic"> Acoustic version <span class="tip" id="pairHint" hidden>Exports both</span></label>
@@ -52,6 +53,12 @@
 <div class="bottom"><span id="note"></span><span id="count"></span></div>
 </section>
 </main>
+<dialog id="keyDialog"><form method="dialog">
+<div class="cap">Correct the imported key</div>
+<p>Use this only if the original chart’s key was read incorrectly. To change the chords, use Transpose to in Song settings.</p>
+<label>Original key<select id="from"></select></label>
+<div class="flex"><div class="spacer"></div><button value="cancel">Cancel</button><button class="primary" value="correct">Correct key</button></div>
+</form></dialog>
 <dialog id="edit"><form method="dialog">
 <div class="cap">Edit section <span id="editKey"></span></div>
 <div class="flex sectionOptions"><label class="spacer">Section name<input id="partName" maxlength="42"></label>
@@ -79,6 +86,8 @@
 <h3>Start with a lead sheet</h3>
 <p>Open a Word chart with Import or drag it here. In Library, choose your charts folder to include files in subfolders. Open Library again to refresh. Disconnect leaves every file in place. Check the imported key and spacing, especially in older charts.</p>
 <p>Choose Search SongSelect and type a title. Pick the right song and sign in inside the app if prompted. ChartPro downloads the lead sheet or the chord chart when no lead sheet is listed. For offline use, drop a file here or use Import. A matching chord PDF or ChordPro file provides lyric line breaks when available. Select both files together for offline import. Scans and vocal scores are unsupported.</p>
+<h3>Transpose</h3>
+<p>Choose the band key under Transpose to, or use − and + for one semitone. This shows the band chart. Choose a capo to see the acoustic shapes. The editor follows the visible key. Use Correct only to fix a misidentified original key.</p>
 <h3>Build the order</h3>
 <p>Use the pencil to rename a section, or click a section to edit. Turn on Custom order to drag copies from above or press +. Drag sections directly on the preview to rearrange them, or drag a name in the sidebar. The trash can removes that row. Use Undo to restore it. Dragging a second copy keeps the original independent. Turn it off to return to the source order.</p>
 <h3>Place the chords</h3><p>Turn on Show non-chord tones to see and export the full SongSelect symbols. The default chart keeps major, minor, suspended and slash chords, including the bass note. Changing this setting keeps your original chords available.</p>

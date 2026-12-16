@@ -186,3 +186,18 @@ assert.ok(nextLine.symbols.at(-1).hold)
 assert.deepEqual(nextLine.cues,[{bar:1,text:'2/4'}])
 assert.deepEqual(markedBar.cues,[{bar:0,text:'Build'}])
 console.log('Moving chords between lines preserves pickup space, bar lines, cues and holds.')
+const keyed={...base('Key change'),key:'D',capo:2,parts:[{name:'Verse 1',body:'[| C]one [| G/B]two\n[[| <F2>     [G/B]@]]three'}]}
+const keySource=JSON.stringify(keyed.parts)
+for(const acoustic of [false,true]){
+  const editRows=[]
+  layout(keyed,acoustic,row=>editRows.push(row))
+  const expected=acoustic?['C','G/B','<F>','[G/B]']:['D','A/C#','<G>','[A/C#]']
+  assert.deepEqual(editRows.flatMap(row=>chordSpans(row.chords).map(c=>c.chord)),expected)
+  assert.deepEqual(editRows[1].originals,['<F2>','[G/B]'])
+  const printedKeys=layout(keyed,acoustic).flat().flatMap(row=>row.runs.flatMap(r=>chordSpans(r.t).map(c=>c.chord)))
+  for(const chord of expected)assert.ok(printedKeys.includes(chord))
+}
+assert.equal(JSON.stringify(keyed.parts),keySource)
+assert.equal(chartKey({...keyed,key:'Bb'},true,3),'G')
+assert.equal(chartKey({...keyed,key:'Gb'},true,0),'Gb')
+console.log('Transposed band and acoustic editor, preview and original symbols passed.')

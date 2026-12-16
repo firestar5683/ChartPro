@@ -7,7 +7,7 @@ function splitSymbol(t){
   return {name:t,mark:''}
 }
 function symbolText(t,full=false){
-  const name=full&&t.original?t.original:t.name
+  const name=full?(t.original||transpose(t.name,chartKey(song,preview),song.from)):t.name
   if(t.mark==='ring')return '<'+name+'>'
   if(t.mark==='stop')return '['+name+']'
   if(t.mark==='push')return '<'+name
@@ -48,10 +48,10 @@ function editorHint(text='Drag sideways for spacing or up and down to change lin
 }
 function startEditor(part){
   draft=[];picked=null
-  const source={...song,custom:false,key:song.from,parts:[part]}
+  const source={...song,custom:false,parts:[part]}
   const lines=part.body.split('\n')
   let prev=-1
-  layout(source,false,row=>{
+  layout(source,preview,row=>{
     const l=makeLine(row)
     l.before=lines.slice(prev+1,row.lineNo).filter(s=>s.startsWith('^'))
     prev=row.lineNo
@@ -406,7 +406,7 @@ function addSymbol(bar){
   const at=t?(bar?barBounds(l,t).end:a.indexOf(t)+1):a.length
   const entries=[]
   if(bar||!a.length)entries.push({name:'|',bar:true,gap:at?6:0})
-  const note={name:t?.name||song.from,gap:entries.length?1:6,mark:''}
+  const note={name:t?.name||chartKey(song,preview),gap:entries.length?1:6,mark:''}
   entries.push(note)
   a.splice(at,0,...entries)
   l.dirty=true

@@ -1,6 +1,7 @@
 const keys='C Db D Eb E F F# G Ab A Bb B'.split(' ')
 const sharp='C C# D D# E F F# G G# A A# B'.split(' ')
 const pitch=n=>({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[n[0]]+(n[1]=='#'?1:n[1]=='b'?-1:0)+12)%12
+const chartKey=(song,acoustic,capo=song.capo)=>acoustic&&capo?keys[(pitch(song.key)+12-capo)%12]:song.key
 function transpose(s,from,to) {
   if(from===to)return s
   const notes=/^(Db|Eb|F|Ab|Bb|Gb)$/.test(to)?keys:sharp

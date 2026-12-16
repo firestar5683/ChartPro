@@ -21,7 +21,7 @@ aside{width:clamp(315px,29vw,360px);border-right:1px solid var(--line)}
 .cap span{color:var(--ink);font-weight:500;letter-spacing:0;text-transform:none}
 label{font-size:12px;display:block;font-weight:500;color:#506163}
 label input:not([type=checkbox]),label select,#capo,#partName{display:block;font-size:13px;color:#1c2b2d;margin-top:5px;width:100%;padding:7px}
-.grid{display:grid;grid-template-columns:1fr 1.25fr 1fr .86fr;gap:7px;margin-top:12px}
+.grid{display:grid;grid-template-columns:1.8fr 1fr .9fr;gap:7px;margin-top:12px}
 .check{font-size:13px;margin:14px 0 7px;color:#1e3031}
 input[type=checkbox]{margin:0;width:15px;height:15px}
 #capo{font-size:12px;color:var(--ink);background:#f2f8f6}
@@ -72,6 +72,12 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 #paper.warning{max-width:90%;background:#fff5dd;padding:20px;border-radius:10px;color:#774b1d;line-height:1.5}
 .grip,.edit{touch-action:none;-webkit-user-drag:none}
 .grid select{height:32px}
+.keyPicker{display:flex;margin-top:5px;gap:3px}
+.keyPicker select{flex:1;text-align:center;color:var(--ink);font-weight:650;padding:0 3px}
+.keyPicker button{width:28px;padding:0;color:var(--ink);font-size:16px}
+.sourceInfo{margin:5px 0 -5px;color:#506163;font-size:12px}
+#keyDialog{width:410px}
+#keyDialog label{margin-bottom:18px}
 
 #play{color:var(--ink)}
 #finder{width:min(670px,92vw)}
