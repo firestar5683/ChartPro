@@ -130,3 +130,12 @@ console.log('Home chart sections, capo, cue, emphasis and footer filtering passe
 const endings={title:'Song',parts:[{name:'Bridge',body:'[| C]Sing praise.\n[| C]praise. bless [| C]Him.'},{name:'Ending',body:'[| D]We bless [| C]Him.'}]}
 assert.equal(useLineGuide(endings,{title:'Song',parts:[{name:'Bridge',body:'[C]Sing praise'}]}),1)
 assert.equal(endings.parts[0].body,'[| C]Sing praise.')
+const tail={...base('Spacing'),parts:[{name:'Verse 1',body:'[|2/4 Gsus]before [| C]end. [| C][| C]'}]}
+for(const acoustic of [false,true]){
+  const chord=acoustic?'| Bb':'| C'
+  const row=layout(tail,acoustic).flat().find(r=>r.runs.some(symbol=>symbol.t===chord))
+  const bars=row.runs.slice(-4)
+  assert.deepEqual(bars.map(r=>r.t),[chord,chord,chord,'|'])
+  for(let i=0;i<3;i++)assert.equal(bars[i+1].x-bars[i].x,width(chord+'      '))
+}
+console.log('Equal single-chord measures after the final lyric passed.')

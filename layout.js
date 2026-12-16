@@ -214,6 +214,7 @@ function layout(song,acoustic=false,capture){
         notes.push({mark,meter,ch,val,n,holds,rawChord,words:chunks[j+1]||'',wide})
       }
       const space=width(' ',12,b)
+      const lastLyric=notes.findLast(t=>t.words.trim())
       for(let start=0;start<notes.length;){
         let end=start+1
         while(end<notes.length&&!notes[end].mark)end++
@@ -225,7 +226,7 @@ function layout(song,acoustic=false,capture){
         for(let [i,t] of bar.entries()){
           const anchored=t.words.trim()
           const gap=instrumental&&i+1<bar.length?6*space:
-            bar.length===1&&!anchored&&!t.wide?6*space:
+            bar.length===1&&!t.wide&&(!anchored||(t===lastLyric&&notes[end]?.ch))?6*space:
             passing||!anchored?space:6
           t.advance=Math.max(t.n+gap,t.meter?width(t.meter,12,true)+12:0)
           t.x=Math.max(left,right)
