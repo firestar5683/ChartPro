@@ -100,7 +100,9 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 .entry .trash{display:grid;place-items:center;color:#768686}
 .entry .trash:hover,#cutChord:hover{background:#ffeded;color:#a43131}
 #edit{width:min(910px,96vw);padding:20px 24px}
-.sectionOptions{gap:18px;margin-bottom:16px}
+.sectionOptions{gap:14px;margin-bottom:16px}
+#repeatBars{margin-top:14px;font-size:12px;font-weight:bold;color:var(--ink)}
+#repeatBars.active{background:var(--ink);color:white}
 .sectionOptions .check{margin:14px 0 0}
 #marking,#insert{gap:5px;flex-wrap:wrap}
 #marking button,#insert button,#score .lineRemove{font-size:12px;padding:6px 9px;margin:0}
@@ -121,10 +123,11 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 .scoreLine input.symbol{top:1px;cursor:grab;touch-action:none;-webkit-user-drag:none;color:#154940}
 .scoreLine input.symbol:hover,.scoreLine input.symbol.chosen{box-shadow:0 0 0 2px #57a18b;background:#fff}
 .scoreLine input.symbol:focus{cursor:grab;box-shadow:0 0 0 2px var(--ink);background:white;color:#12372d}
-.scoreLine input.words{display:block;border-bottom:1px dashed #dce4e1;border-radius:0}
-.scoreLine input.words:focus{background:#f6faf9;border-color:var(--ink)}
+.scoreLine .words{white-space:pre;overflow-x:auto;scrollbar-width:none;height:26px;line-height:24px;outline:none;cursor:text;-webkit-user-select:text;user-select:text;border-bottom:1px dashed #dce4e1;border-radius:0}
+.scoreLine .words:empty:before{content:"Lyrics";color:#788583;pointer-events:none}
+.scoreLine .words:focus{background:#f6faf9;border-color:var(--ink)}
 .scoreLine .above{position:absolute;transform:translateX(-50%);font:bold 16px Arial;color:#27524a;text-align:center}
-.scoreLine input.above{height:20px;background:#f5f8f7;min-width:42px}
+.scoreLine input.above{cursor:grab;touch-action:none;-webkit-user-drag:none;height:20px;background:#f5f8f7;min-width:42px}
 .scoreLine input.above:focus{box-shadow:0 0 0 1px var(--ink)}
 .scoreLine .above.hold{top:-20px}
 #editHint{min-height:18px;color:#476961;margin:10px 0}

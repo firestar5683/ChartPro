@@ -21,6 +21,7 @@
 <div class="sourceInfo">Original key <strong id="sourceKey"></strong> <button id="correctKey" class="flat">Correct…</button></div>
 <datalist id="times"><option>4/4</option><option>6/8</option><option>3/4</option><option>2/4</option><option>12/8</option></datalist>
 <label class="check" title="Keep original extensions such as G2 and Am7 in the chart"><input type="checkbox" id="showTones"> Show non-chord tones</label>
+<label class="check" title="Turn off to show Gsus as G and Asus4/E as A/E"><input type="checkbox" id="showSus" checked> Show sus chords</label>
 <label class="check"><input type="checkbox" id="acoustic"> Acoustic version <span class="tip" id="pairHint" hidden>Exports both</span></label>
 <select id="capo" aria-label="Acoustic capo"></select>
 </div>
@@ -62,10 +63,11 @@
 <dialog id="edit"><form method="dialog">
 <div class="cap">Edit section <span id="editKey"></span></div>
 <div class="flex sectionOptions"><label class="spacer">Section name<input id="partName" maxlength="42"></label>
+<button type="button" id="repeatBars" title="Add or remove bold repeat signs around the section or selected lines">||: Repeat section :||</button>
 <label class="check"><input type="checkbox" id="bold"> Bold section</label><label class="check"><input type="checkbox" id="italic"> Italic lyrics</label><label class="check"><input type="checkbox" id="page"> New page</label></div>
 <div class="flex" id="marking"><button type="button" id="ring">Hit &amp; ring</button><button type="button" id="stop">Hit &amp; stop</button><button type="button" id="push">Push</button><button type="button" id="hold">@ Fermata</button>
 <div class="spacer"></div><button type="button" id="earlier" title="Move left one space">← Space</button><button type="button" id="later" title="Move right one space">Space →</button><button type="button" id="cutChord">Remove chord</button></div>
-<div class="flex" id="insert"><button type="button" id="addChord">＋ Chord</button><button type="button" id="addBar">＋ Measure</button><button type="button" id="addLine">＋ Line</button><button type="button" id="beat4">Beat 4</button><button type="button" id="meterMark">2/4</button><button type="button" id="buildMark">Build</button><button type="button" id="lineBold">Bold line</button><button type="button" id="clearLines" hidden>Clear selection</button></div>
+<div class="flex" id="insert"><button type="button" id="addChord">＋ Chord</button><button type="button" id="addBar">＋ Measure</button><button type="button" id="addLine">＋ Line</button><button type="button" id="beat4">Beat 4</button><button type="button" id="meterMark">2/4</button><button type="button" id="buildMark">Build</button><button type="button" id="partialBold" title="Click a chord or highlight lyrics · ⌘B">Bold text</button><button type="button" id="lineBold">Bold line</button><button type="button" id="clearLines" hidden>Clear selection</button></div>
 <div id="score"></div>
 <p id="editHint" role="status"></p>
 <div class="flex"><button id="delete" type="button">Remove</button><button id="duplicate" type="button">Duplicate</button><div class="spacer"></div><button value="cancel">Cancel</button><button class="primary" value="ok">Apply</button></div>
@@ -90,10 +92,10 @@
 <p>Choose the band key under Transpose to, or use − and + for one semitone. This shows the band chart. Choose a capo to see the acoustic shapes. The editor follows the visible key. Use Correct only to fix a misidentified original key.</p>
 <h3>Build the order</h3>
 <p>Use the pencil to rename a section, or click a section to edit. Turn on Custom order to drag copies from above or press +. Drag sections directly on the preview to rearrange them, or drag a name in the sidebar. The trash can removes that row. Use Undo to restore it. Dragging a second copy keeps the original independent. Turn it off to return to the source order.</p>
-<h3>Place the chords</h3><p>Turn on Show non-chord tones to see and export the full SongSelect symbols. The default chart keeps major, minor, suspended and slash chords, including the bass note. Changing this setting keeps your original chords available.</p>
+<h3>Place the chords</h3><p>Turn on Show non-chord tones to see and export the full SongSelect symbols. The default chart keeps major, minor, suspended and slash chords, including the bass note. Clear Show sus chords to display Gsus as G. Both settings preserve the original chords.</p>
 <p>Click a chord to select its measure. Type to replace it, or choose a marking. Click the same marking again to remove it. Fermatas appear above the chord. Drag up to the end of an earlier line or down to the start of a later one. The green preview shows the drop position. Lyrics stay put, including pickups. Drag sideways to adjust spacing. The dashed line shows where it lands over the lyrics. Use the spacing buttons for single spaces. Press Escape during a drag to cancel. The first chord in a measure moves with its bar line.</p>
-<p>Click a line number to start a new selection. Drag across line numbers or Shift-click the last line for a range. Command-click to add or remove individual lines. Bold and Unbold apply to both chords and lyrics.</p>
-<p>Use + Chord for another change, + Measure for the next bar and + Line for a new pair of rows. Beat 4 puts two slashes before the selected change. Click a cue to edit its text, or erase it to remove it. Apply keeps your edits and Cancel discards them.</p>
+<p>Click a line number to start a new selection. Drag across line numbers or Shift-click the last line for a range. Command-click to add or remove individual lines. Bold line applies to both chords and lyrics. Click a chord for Bold measure, or highlight lyrics for Bold text. You can also press ⌘B. Choose Repeat section to add bold ||: and :|| (REPEAT) signs. Select a line range first to repeat just those lines. Click again to remove the signs.</p>
+<p>Use + Chord for another change, + Measure for the next bar and + Line for a new pair of rows. Beat 4 puts two slashes before the selected change. Drag a cue to another measure. Click it to edit the text, step one measure at a time or choose Remove cue. Apply keeps your edits and Cancel discards them.</p>
 <h3>Page limit</h3><p>Short charts use one page. Longer charts can use two pages. Short lines join before repeated sections become repeat cues. Unique lyrics stay intact. If it still overflows, edit the arrangement or remove an extra page break.</p><h3>Finish</h3>
 <p>Check estimated beats, pickups, repeats and builds. Export saves new files in ChartPro/Exports. Acoustic version exports band and acoustic copies in each selected format. Both use the same spacing, with room for wider chord names. Open in Word sends the visible version to Word. Word edits stay in that copy.</p></dialog>
 <dialog id="finder">

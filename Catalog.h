@@ -13,8 +13,8 @@
 @property NSTimer *timer;
 @property WKDownload *download;
 @property NSURL *destination;
-@property BOOL evaluating,opened;
-@property NSInteger ticks;
+@property BOOL evaluating,opened,resumed;
+@property NSInteger ticks,authTicks;
 @end
 
 @implementation Catalog
@@ -28,9 +28,10 @@
     [_timer invalidate];_timer=nil;
     [_download cancel:nil];_download=nil;
     [self closePanel];
-    [_web stopLoading];_web.navigationDelegate=nil;_web.UIDelegate=nil;_web=nil;
+    [_web stopLoading];
+    if(_mode)[_web loadHTMLString:@"" baseURL:nil];
     if(_destination)[NSFileManager.defaultManager removeItemAtURL:_destination error:nil];
-    _destination=nil;_pendingLead=nil;_guidePath=nil;_suggestion=nil;_mode=nil;_expected=nil;_opened=NO;_evaluating=NO;
+    _destination=nil;_pendingLead=nil;_guidePath=nil;_suggestion=nil;_mode=nil;_resumed=NO;_expected=nil;_opened=NO;_evaluating=NO;
 }
 -(void)stop:(id)sender {
     [self cancel];
@@ -49,7 +50,7 @@
     _panel.title=title;_panel.releasedWhenClosed=NO;
     [_web removeFromSuperview];_web.frame=NSMakeRect(0,0,box.size.width,box.size.height-46);
     [_panel.contentView addSubview:_web];
-    NSButton *close=[NSButton buttonWithTitle:@"Done" target:self action:@selector(stop:)];
+    NSButton *close=[NSButton buttonWithTitle:@"Cancel" target:self action:@selector(stop:)];
     close.frame=NSMakeRect(box.size.width-92,box.size.height-38,80,28);
     close.keyEquivalent=@"\033";[_panel.contentView addSubview:close];
     NSTextField *text=[NSTextField labelWithString:title];
@@ -58,12 +59,14 @@
     [_window beginSheet:_panel completionHandler:nil];
 }
 -(void)begin:(NSString *)mode url:(NSURL *)url {
-    _mode=mode;_ticks=0;_evaluating=NO;_opened=NO;
-    WKWebViewConfiguration *cfg=[WKWebViewConfiguration new];
-    cfg.websiteDataStore=WKWebsiteDataStore.defaultDataStore;
-    _web=[[WKWebView alloc]initWithFrame:NSMakeRect(0,0,960,700) configuration:cfg];
-    _web.navigationDelegate=self;_web.UIDelegate=self;
-    if([mode isEqual:@"login"])[self show:@"Sign in to CCLI · Your session stays on this Mac"];
+    _mode=mode;_ticks=0;_authTicks=0;_evaluating=NO;_opened=NO;
+    if(!_web){
+        WKWebViewConfiguration *cfg=[WKWebViewConfiguration new];
+        cfg.websiteDataStore=WKWebsiteDataStore.defaultDataStore;
+        _web=[[WKWebView alloc]initWithFrame:NSMakeRect(0,0,960,700) configuration:cfg];
+        _web.navigationDelegate=self;_web.UIDelegate=self;
+    }
+    if([mode isEqual:@"login"])self.result(@"catalogStatus",@"Checking your CCLI session…");
     if(!_script)_script=[NSString stringWithContentsOfURL:[NSBundle.mainBundle URLForResource:@"songselect" withExtension:@"js"] encoding:NSUTF8StringEncoding error:nil];
     if(!_script){[self error:@"The SongSelect component is missing."];return;}
     _timer=[NSTimer scheduledTimerWithTimeInterval:0.35 target:self selector:@selector(poll:) userInfo:nil repeats:YES];
@@ -116,23 +119,41 @@
         [self error:[_mode isEqual:@"search"]?@"SongSelect did not return results. Check your connection and retry.":@"SongSelect did not supply the chart. Check sign-in and your sheet access, then retry."];
         return;
     }
-    if(_evaluating||_web.loading||![_web.URL.host isEqual:@"songselect.ccli.com"])return;
+    if(_evaluating)return;
+    if(_web.loading){_authTicks=0;return;}
+    BOOL login=[_mode isEqual:@"login"]||[_mode isEqual:@"account"];
+    if(login&&!_panel&&++_authTicks>=4){
+        if([_web.URL.host isEqual:@"profile.ccli.com"]){
+            _evaluating=YES;
+            [_web callAsyncJavaScript:_script arguments:@{@"mode":@"remember"} inFrame:nil inContentWorld:WKContentWorld.defaultClientWorld completionHandler:^(id data,NSError *err){
+                if(self.timer!=timer)return;
+                self.evaluating=NO;
+                if(!self.web.loading&&[self.web.URL.host isEqual:@"profile.ccli.com"])[self show:@"Sign in to CCLI · Your session stays on this Mac"];
+            }];
+            return;
+        }
+        [self show:@"Sign in to CCLI · Your session stays on this Mac"];
+    }
+    if(![_web.URL.host isEqual:@"songselect.ccli.com"])return;
     _evaluating=YES;
     [_web callAsyncJavaScript:_script arguments:@{@"mode":_mode,@"expected":_expected?:@"",@"opened":@(_opened)} inFrame:nil inContentWorld:WKContentWorld.defaultClientWorld completionHandler:^(NSDictionary *data,NSError *err){
         if(self.timer!=timer)return;
         self.evaluating=NO;
         if(err||![data isKindOfClass:NSDictionary.class])return;
         NSString *state=data[@"state"];
+        if(self.downloading&&![state isEqual:@"account"])self.authTicks=0;
         if([state isEqual:@"results"]){
             self.items=data[@"results"];[self cancel];self.result(@"matches",data);
         }else if([state isEqual:@"account"]){
-            [self signIn];
+            if(++self.authTicks<4)return;
+            if(self.resumed)[self error:@"CCLI could not confirm chart access. Check your SongSelect account and try again."];
+            else [self signIn];
         }else if([state isEqual:@"signingIn"]){
-            self.mode=@"account";
+            self.mode=@"account";self.authTicks=0;
         }else if([state isEqual:@"connected"]){
             NSString *path=self.expected,*guide=self.guidePath;
             [self cancel];self.result(@"connected",@YES);
-            if(path){self.expected=path;self.guidePath=guide;[self loadChart];}
+            if(path){self.resumed=YES;self.expected=path;self.guidePath=guide;[self loadChart];}
         }else if([state isEqual:@"menu"])self.opened=YES;
         else if([state isEqual:@"requested"]){
             self.mode=@"waiting";self.ticks=0;
@@ -149,7 +170,8 @@
 -(BOOL)downloading {return [_mode isEqual:@"download"]||[_mode isEqual:@"waiting"];}
 -(void)webView:(WKWebView *)v decidePolicyForNavigationAction:(WKNavigationAction *)a decisionHandler:(void (^)(WKNavigationActionPolicy))done {
     NSURL *url=a.request.URL;
-    if(v!=_web){done(WKNavigationActionPolicyCancel);return;}
+    if(v==_web&&[url.absoluteString isEqual:@"about:blank"]){done(WKNavigationActionPolicyAllow);return;}
+    if(v!=_web||!_mode){done(WKNavigationActionPolicyCancel);return;}
     if(self.downloading&&[url.scheme isEqual:@"data"]&&[v.URL.host isEqual:@"songselect.ccli.com"]&&[v.URL.path isEqual:_expected]){
         done(WKNavigationActionPolicyCancel);
         NSString *src=url.absoluteString;
@@ -172,7 +194,8 @@
     if(![self permits:url]){done(WKNavigationActionPolicyCancel);return;}
     if(self.downloading&&![url.host isEqual:@"songselect.ccli.com"]){
         if(_pendingLead){done(WKNavigationActionPolicyCancel);[self error:@""];return;}
-        _mode=@"account";[self show:@"Sign in to CCLI"];
+        if(_resumed){done(WKNavigationActionPolicyCancel);[self error:@"CCLI could not confirm chart access. Check your SongSelect account and try again."];return;}
+        _mode=@"account";_authTicks=0;
     }
     if(!a.targetFrame){done(WKNavigationActionPolicyCancel);[v loadRequest:a.request];return;}
     done(WKNavigationActionPolicyAllow);
@@ -221,6 +244,6 @@
     if(d==_download)[self error:@"Download failed. Check your connection and try again."];
 }
 -(void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)error {
-    if(v==_web&&error.code!=NSURLErrorCancelled&&![error.domain isEqual:WKErrorDomain]&&!_download)[self error:@"Couldn’t connect. Check your internet connection and retry."];
+    if(v==_web&&_mode&&error.code!=NSURLErrorCancelled&&![error.domain isEqual:WKErrorDomain]&&!_download)[self error:@"Couldn’t connect. Check your internet connection and retry."];
 }
 @end

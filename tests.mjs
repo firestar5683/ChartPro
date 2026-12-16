@@ -213,3 +213,34 @@ assert.equal(clickLines([[1],[2],[3,true]]),'2,3')
 assert.equal(clickLines([[1],[3],[1,true],[2,true]]),'2,3')
 assert.equal(clickLines([[1],[3,false,true],[4,false,true],[3,false,true]]),'1,4')
 console.log('Fresh selection, shrinking ranges and Command-click passed.')
+assert.equal(chartChords('Gsus Asus4/E Csus2 A(4) D7sus4 Am7',false,false),'G A/E C A D Am')
+assert.equal(chartChords('<Gsus/B> [Asus4] F7sus4 G2',true,false),'<G/B> [A] F7 G2')
+const styled={...base('Format'),showSus:false,parts:[{name:'Chorus 1',
+  body:'^2 (BUILDING)\n[[||: C     | Gsus D     :||]]One last word',
+  emphasis:{1:{symbols:[2,3,4],lyrics:[9,10,11,12]}}}]}
+for(const acoustic of [false,true]){
+  const captured=[],pages=layout(styled,acoustic)
+  layout(styled,acoustic,r=>captured.push(r))
+  const [cue,chords,lyrics]=pages[0].slice(2).map(r=>r.runs)
+  assert.equal(cue[0].t,'(BUILDING)')
+  assert.deepEqual(chords.map(r=>r.t),['||:',acoustic?'Bb':'C','|',acoustic?'F':'G',acoustic?'C':'D',':|| (REPEAT)'])
+  assert.deepEqual(chords.map(r=>!!r.b),[true,false,true,true,true,true])
+  assert.deepEqual(lyrics.slice(-2).map(r=>[r.t,r.b,r.i]),[['One last ',false,true],['word',true,true]])
+  assert.ok(docx(pages).includes('<w:b/><w:i/><w:sz w:val="24"/></w:rPr><w:t xml:space="preserve">word</w:t>'))
+  const restored=makeLine(captured[0])
+  assert.equal(restored.symbols[3].original,'Gsus')
+  assert.ok(restored.symbols[3].bold)
+  assert.equal(restored.symbols.at(-1).name,':||')
+}
+const site=fs.readFileSync('songselect.js','utf8')
+const remember=(origin,checked,label='Keep me signed in')=>{
+  let clicks=0
+  const box={checked,labels:[{innerText:label,getClientRects:()=>[1]}],click:()=>clicks++}
+  vm.runInNewContext('(function(){'+site+'})()',{mode:'remember',location:{origin},document:{querySelectorAll:()=>[box]}})
+  return clicks
+}
+assert.equal(remember('https://profile.ccli.com',false),1)
+assert.equal(remember('https://profile.ccli.com',true),0)
+assert.equal(remember('https://profile.ccli.com',false,'Unrelated option'),0)
+assert.equal(remember('https://example.com',false),0)
+console.log('Partial bold, repeat signs, suspended chords, cue placement and CCLI sign-in preference passed.')

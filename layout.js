@@ -34,10 +34,13 @@ function asSpacedText(runs,start,b,italic){
   }
   return withMarks(s,holds)
 }
-function chartChords(s,showTones=false){
-  if(showTones)return s
+const repeatEnd=':|| (REPEAT)'
+const repeatBar=t=>t==='||:'||t===':||'
+function chartChords(s,showTones=false,showSus=true){
+  if(showTones&&showSus)return s
   return s.replace(/(^|[\s|<\[!:])([A-G][b#]?)([^\s|/:>\]@]*)(?=$|[\s|/:>\]@])/g,(_,pre,note,quality)=>{
-    let q=quality
+    let q=showSus?quality:quality.replace(/(?:\(4\)|\(?sus(?:2|4)?\)?)/ig,'')
+    if(showTones)return pre+note+q
     if(/^(?:7|9|13)?sus(?:2|4)?$|^\(4\)$/i.test(q))q=/sus2$/i.test(q)?'sus2':'sus'
     else if(/^(?:dim|°|ø|m7b5)/.test(q))q='dim'
     else if(/^(?:aug|\+)/.test(q))q='aug'
@@ -50,6 +53,15 @@ const capitalizeLine=s=>s.replace(/\p{L}/u,c=>c.toUpperCase())
 function cleanLyrics(text){
   return text.replace(/(?<=[\p{L}\p{N}])[–—](?=[\p{L}\p{N}])/gu,' ')
     .replace(/(?<![\p{L}\p{N}-])['‘’]|['‘’](?![\p{L}\p{N}])|[.,;:!?…“”„"«»¡¿–—()，。！？；：]/gu,'')
+}
+function lyricPieces(text,indices=[],bold=false){
+  const marks=new Set(indices),pieces=[]
+  for(let i=0;i<text.length;i++){
+    const b=!!bold||marks.has(i)
+    if(pieces.at(-1)?.b===b)pieces.at(-1).t+=text[i]
+    else pieces.push({t:text[i],b})
+  }
+  return pieces
 }
 function lyricLines(body){
   const lines=body.split('\n')
@@ -105,9 +117,10 @@ function layout(song,acoustic=false,capture){
       let b=part.bold||raw.startsWith('!'),line=raw.replace(/^!/,'')
       let chunks=line.split(token),lyric=[],chord=[],meters=[],lx=0,cx=0
       const manual=line.match(/^\[\[(.*)\]\](.*)$/)
+      const emphasis=manual&&part.emphasis?.[lineNo]
       const originalTop=manual?.[1]
       if(manual){
-        manual[1]=chartChords(originalTop,song.showTones)
+        manual[1]=chartChords(originalTop,song.showTones,song.showSus).replace(/:\|\|\s*\(REPEAT\)\s*$/i,':||')
         manual[2]=capitalizeLine(cleanLyrics(manual[2]))
       }
       else{
@@ -136,7 +149,7 @@ function layout(song,acoustic=false,capture){
           const start=first&&!blocks.length?width(label,12,false,instrument)+width('      '):0
           const clean=row=>row[0]===labelRun?row.slice(2):row
           const top=clean(chord)
-          capture({lineNo,raw,start,label:start?label:'',bold:b,italic:!!chorus,
+          capture({lineNo,raw,emphasis,start,label:start?label:'',bold:b,italic:!!chorus,
             chords:manual&&song.from===target?manual[1]:asSpacedText(top,start,b,false),
             originals:(manual?chordSpans(originalTop):top.flatMap(r=>chordSpans(r.original??r.t))).map(c=>c.chord),
             lyrics:manual?manual[2]:asSpacedText(clean(lyric),start,b,chorus),
@@ -147,6 +160,12 @@ function layout(song,acoustic=false,capture){
           const closing=run(Math.min(464,Math.max(cx,lx+width(' ',12,b))),'|',b)
           closing.autoEnd=true
           chord.push(closing)
+        }
+        const end=chord.at(-1)
+        if(end?.t===':||'){
+          end.t=repeatEnd
+          end.b=true
+          end.x=Math.max(end.x,Math.min(lx+width(' '),464-width(repeatEnd,12,true)))
         }
         const bars=chord.filter(r=>/^[|:]/.test(r.t)&&r!==labelRun)
         const annotations=[]
@@ -172,7 +191,7 @@ function layout(song,acoustic=false,capture){
         for(const r of chord)for(const i of r.holds||[]){
           const symbol=chordSpans(r.t)[i]
           if(!symbol)continue
-          const center=r.x+width(r.t.slice(0,symbol.start),12,b)+width(symbol.chord,12,b)/2
+          const center=r.x+width(r.t.slice(0,symbol.start),12,r.b)+width(symbol.chord,12,r.b)/2
           fermatas.push(run(Math.max(0,center-width('@',12,true)/2),'@',true))
         }
         const block=[...rows,fermatas,chord,lyric].filter(a=>a.length)
@@ -194,19 +213,22 @@ function layout(song,acoustic=false,capture){
         const start=Math.max(lx,cx)
         const {text:symbols,holds}=splitMarks(manual[1]),words=manual[2]
         let ordinal=0
-        let startX=start
+        let startX=start,symbolIndex=0
         for(const m of symbols.matchAll(/[|:]+|[^\s|:]+/g)){
           const x=Math.max(start+width(symbols.slice(0,m.index),12,b),startX)
           const text=transpose(m[0],song.from,target)
-          const r=run(x,text,b)
+          const heavy=b||repeatBar(text)||!!emphasis?.symbols?.includes(symbolIndex)
+          symbolIndex++
+          const r=run(x,text,heavy)
           if(chordSpans(text).length&&holds.includes(ordinal++))r.holds=[0]
           chord.push(r)
-          cx=x+width(text+' ',12,b)
+          cx=x+width(text+' ',12,heavy)
           startX=cx
         }
-        if(words){
-          lyric.push(run(start,words,b,chorus))
-          lx=start+width(words,12,b,chorus)
+        lx=start
+        for(const piece of lyricPieces(words,emphasis?.lyrics,b)){
+          lyric.push(run(lx,piece.t,piece.b,chorus))
+          lx+=width(piece.t,12,piece.b,chorus)
         }
         if(!capture&&Math.max(lx,cx)>464)throw Error('Manual line too wide in '+part.name+'. Add a line or shorten the spacing.')
         finish();first=false
@@ -218,7 +240,7 @@ function layout(song,acoustic=false,capture){
         const [,mark,meter,symbols]=chunks[j].match(/^([:|]*)(\d+\/\d+)?\s*(.*)$/)
         const {text:rawChord,holds}=splitMarks(symbols)
         const wide=/^[A-G][^ ]* +[A-G][^ ]*$/.test(rawChord)
-        const ch=transpose(chartChords(rawChord,song.showTones),song.from,target).replace(/^!(.+)$/,'[$1]').replace(/ +/g,wide?'      ':'  ')
+        const ch=transpose(chartChords(rawChord,song.showTones,song.showSus),song.from,target).replace(/^!(.+)$/,'[$1]').replace(/ +/g,wide?'      ':'  ')
         const val=mark+(ch&&mark?' ':'')+ch
         const n=width(val,12,b)
         if(n>440)throw Error('Chord marking too long. Split it into separate brackets.')
@@ -251,7 +273,7 @@ function layout(song,acoustic=false,capture){
         for(let t of bar){
           let x=origin+t.x
           if(x+t.n+space>463&&x>0){finish();origin=-t.x;x=0}
-          const note=run(x,t.val,b)
+          const note=run(x,t.val,b||repeatBar(t.val))
           if(capture)note.original=t.rawChord.replace(/^!(.+)$/,'[$1]')
           if(t.holds.length)note.holds=t.holds
           chord.push(note)
@@ -311,7 +333,7 @@ function layout(song,acoustic=false,capture){
     if(!plan){
       const seen=new Map()
       for(let g of short){
-        const p=g.part,key=JSON.stringify([p.name.replace(/\s*\d+$/,''),p.body,!!p.bold,!!p.italic])
+        const p=g.part,key=JSON.stringify([p.name.replace(/\s*\d+$/,''),p.body,!!p.bold,!!p.italic,p.emphasis])
         if(!seen.has(key)){seen.set(key,p.name);continue}
         if(groups.some(a=>a.part.name===seen.get(key)&&a.part.body!==p.body))continue
         g.blocks=[[[run(0,'(REPEAT '+seen.get(key).toUpperCase()+')',true)]]]

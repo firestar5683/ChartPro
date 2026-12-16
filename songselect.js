@@ -1,3 +1,10 @@
+if (mode === 'remember') {
+  if (location.origin !== 'https://profile.ccli.com') return
+  const option = [...document.querySelectorAll('input[type="checkbox"]')].find(box =>
+    [...box.labels].some(label => label.innerText.trim() === 'Keep me signed in' && label.getClientRects().length))
+  if (option && !option.disabled && !option.checked) option.click()
+  return
+}
 if (location.origin !== 'https://songselect.ccli.com') return {state:'account'}
 const visible = el => el && el.getClientRects().length && !el.disabled
 const clean = text => text.replace(/\s+/g, ' ').trim()
