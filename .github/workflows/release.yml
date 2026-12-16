@@ -22,7 +22,7 @@ jobs:
         run: |
           node tests.mjs
           ./build.sh
-          lipo -verify_arch x86_64 arm64 .build/ChartPro.app/Contents/MacOS/ChartPro
+          lipo .build/ChartPro.app/Contents/MacOS/ChartPro -verify_arch x86_64 arm64
           ditto -x -k .build/ChartPro.zip "$RUNNER_TEMP/check"
           codesign --verify --strict --deep "$RUNNER_TEMP/check/ChartPro.app"
       - name: Sign archive and update feed
