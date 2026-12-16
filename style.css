@@ -129,7 +129,11 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 .scoreLine .above{position:absolute;transform:translateX(-50%);font:bold 16px Arial;color:#27524a;text-align:center}
 .scoreLine input.above{cursor:grab;touch-action:none;-webkit-user-drag:none;height:20px;background:#f5f8f7;min-width:42px}
 .scoreLine input.above:focus{box-shadow:0 0 0 1px var(--ink)}
-.scoreLine .above.hold{top:-20px}
+.scoreLine .above.hold{top:-20px;cursor:grab;touch-action:none}
+.scoreLine .above.sliding{position:fixed;transform:none;z-index:10;cursor:grabbing;caret-color:transparent;background:var(--ink);color:white;border-radius:4px;box-shadow:0 0 0 3px var(--ink),0 5px 14px #14252955;user-select:none}
+.scoreLine .above.sliding.offTarget{cursor:no-drop;background:#526565;box-shadow:0 0 0 3px #526565}
+.scoreLine .cueLanding{background:#c2efdf;outline:2px solid var(--ink)}
+.scoreLine .cueLanding::before{content:'';position:absolute;left:50%;top:-9px;transform:translateX(-50%);border:5px solid transparent;border-top-color:var(--ink)}
 #editHint{min-height:18px;color:#476961;margin:10px 0}
 #editHint.error{color:#a43131}
 

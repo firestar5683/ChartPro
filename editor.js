@@ -277,33 +277,67 @@ function moveCue(destination){
 }
 function grabCue(e,l,c){
   if(e.button!==0||!e.isPrimary)return
-  const el=c.el,targets=cueTargets()
-  el.focus({preventScroll:true})
+  const el=e.currentTarget,hold=el===c.above
+  const targets=hold?draft.flatMap(l=>l.symbols.filter(t=>!t.bar&&chordSpans(t.name).length).map(t=>({l,t}))):cueTargets()
+  if(!hold)el.focus({preventScroll:true})
+  const origin=el.getBoundingClientRect(),style=el.style.cssText
   el.setPointerCapture(e.pointerId)
   let target,moved=false
-  el.onpointermove=ev=>{
-    if(!moved&&Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<5)return
+  function clearTarget(){
+    if(!target)return
+    target.l.tint.hidden=true
+    target.l.tint.classList.remove('cueLanding')
+    target=null
+  }
+  function slide(ev){
+    const dx=ev.clientX-e.clientX,dy=ev.clientY-e.clientY
+    if(!moved&&Math.hypot(dx,dy)<5)return
     ev.preventDefault()
-    moved=true
-    if(target)target.l.tint.hidden=true
+    if(!moved){
+      moved=true
+      if(hold)selectSymbol(l,null)
+      else el.setSelectionRange(0,0)
+      el.classList.add('sliding')
+    }
+    el.style.left=origin.left+dx+'px'
+    el.style.top=origin.top+dy+'px'
+    clearTarget()
     target=targets.findLast(({l,t})=>{
       const row=l.row.getBoundingClientRect(),x=ev.clientX-l.track.getBoundingClientRect().left
-      return ev.clientY>=row.top&&ev.clientY<row.bottom&&x>=t.x-3&&x<=l.right+6
+      const right=hold?t.x+t.el.offsetWidth+5:l.right+6
+      return ev.clientY>=row.top&&ev.clientY<row.bottom&&x>=t.x-3&&x<=right
     })
+    el.classList.toggle('offTarget',!target)
     if(target){
       const {l,t}=target
-      const right=l.symbols[barBounds(l,t).end]?.x??l.right
+      const right=hold?t.x+t.el.offsetWidth:(l.symbols[barBounds(l,t).end]?.x??l.right)
       l.tint.hidden=false
+      l.tint.classList.add('cueLanding')
       Object.assign(l.tint.style,{left:t.x+'px',width:right-t.x+'px'})
     }
   }
   function finish(ev){
+    if(ev.type==='pointerup'&&moved)slide(ev)
     el.onpointermove=el.onpointerup=el.onlostpointercapture=el.onpointercancel=null
     document.removeEventListener('keydown',escape,true)
+    window.removeEventListener('blur',finish)
     if(el.hasPointerCapture(e.pointerId))el.releasePointerCapture(e.pointerId)
-    if(target)target.l.tint.hidden=true
-    if(ev.type==='pointerup'&&target&&(target.l!==l||target.bar!==c.bar))moveCue(target)
+    if(!moved)return
+    el.classList.remove('sliding','offTarget')
+    el.style.cssText=style
+    const drop=target
+    clearTarget()
+    if(ev.type!=='pointerup'||!drop)return
+    if(hold){
+      if(drop.t.hold)return
+      c.hold=false
+      drop.t.hold=true
+      l.dirty=drop.l.dirty=true
+      paintEditor(drop.t)
+    }else if(drop.l!==l||drop.bar!==c.bar)moveCue(drop)
   }
+  el.onpointermove=slide
+  window.addEventListener('blur',finish)
   function escape(ev){
     if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();finish(ev)}
   }
@@ -364,8 +398,11 @@ function paintEditor(focus){
     l.tint=editorElement(track,'div','groupTint')
     for(const t of l.symbols){
       const el=t.el=editorElement(track,t.bar?'span':'input','symbol',symbolText(t))
-      if(t.hold)t.above=editorElement(track,'span','above hold','@')
-      else t.above=null
+      if(t.hold){
+        t.above=editorElement(track,'span','above hold','@')
+        t.above.title='Drag to another chord'
+        t.above.onpointerdown=e=>grabCue(e,l,t)
+      }else t.above=null
       if(t.bar){
         el.onclick=()=>{const n=l.symbols[l.symbols.indexOf(t)+1];if(n&&!n.bar)n.el.focus()}
         continue
