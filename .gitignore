@@ -1,0 +1,17 @@
+.build/
+.DS_Store
+*.app/
+*.zip
+*.chart
+*.pdf
+*.doc
+*.docx
+*.pro
+*.cho
+*.chopro
+*.chordpro
+*.pem
+*.key
+.env*
+Songs/
+Exports/

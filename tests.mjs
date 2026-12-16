@@ -1,0 +1,132 @@
+import fs from 'node:fs'
+import vm from 'node:vm'
+import assert from 'node:assert/strict'
+globalThis.document={createElement:()=>({getContext:()=>({measureText:s=>({width:s.length*6})})})}
+for(let f of ['music','layout'])vm.runInThisContext(fs.readFileSync(f+'.js','utf8'))
+assert.equal(transpose('Bb/D Fsus4 Gm7 <Eb> !F','Bb','G'),'G/B Dsus4 Em7 <C> !D')
+assert.equal(transpose('A/C# Bm <G>','D','C'),'G/B Am <F>')
+const song={...base('Example'),key:'Bb',from:'Bb',bpm:72,capo:3}
+let long='[| Bb]A long phrase to fill more than half of the bar [F]and the line'
+const section=(n=1)=>({name:'Chorus '+n,body:Array(4).fill(long).join('\n')})
+song.parts=[section()]
+let pages=layout(song,true)
+assert.equal(pages.length,1)
+assert.ok(pages[0].some(r=>r.runs.some(a=>a.t==='(CAPO 3)')))
+assert.ok(pages.flat().some(r=>r.runs.some(a=>a.t==='| G')))
+song.parts=Array.from({length:14},(_,i)=>section(i+1))
+song.parts[2].body+=' unique words'
+pages=layout(song)
+assert.equal(pages.length,2)
+assert.equal(pages.mode,'Repeat cues added')
+assert.ok(pages.flat().some(r=>r.runs.some(a=>a.t.includes('unique words'))))
+song.parts=Array.from({length:20},(_,i)=>({...section(i+1),body:section().body+' '+i}))
+assert.throws(()=>layout(song),/exceeds two pages/)
+const song2=readText('{title: Test}\n{time: 6/8}\n{tempo: 86}\n{key: D}\n{comment: Chorus 1a}\n[D]One [G]Two\n{comment: Verse 1}\n[A]Sing')
+assert.deepEqual(song2.parts.map(p=>p.name),['Chorus 1','Verse 1'])
+assert.equal(song2.meter,'6/8')
+console.log('Transposition, capo, section parsing, two pages, unique endings, repeat fallback and overflow passed.')
+const example={...base('Example'),credit:'CCLI Song # 123 · © Example · CCLI License # 456',parts:[
+  {name:'Chorus 1',body:'[| G/D]name [D][| G/D][D]\n^2 (BUILDING)\n[| G]An opening word [|2/4 Asus]even---[A]ing [| D]comes'},
+  {name:'Ending',body:'[| G/D D][| G/D D]'}
+]}
+const rows=layout(example).flat().map(row=>row.runs)
+const find=t=>rows.find(r=>r.some(a=>a.t===t))
+const labels=find('Chorus 1:')
+assert.ok(labels[0].u&&!labels[0].i&&!labels[1].u&&labels[2].i)
+assert.equal(labels[1].t,'      ')
+const group=find('| G/D')
+assert.equal(group.length,4)
+assert.equal(group[1].x-group[0].x,group[3].x-group[2].x)
+assert.equal(find('| Asus').at(-1).t,'|')
+assert.equal(group[1].x-group[0].x,width('| G/D      '))
+assert.ok(find('| G/D      D'))
+const meter=find('2/4'),measure=find('| Asus')
+assert.equal(meter[0].x,measure[1].x)
+assert.equal(meter[2].x,measure[3].x)
+for(let text of ['2/4','(BUILDING)']){
+  const cue=find(text).find(a=>a.t===text)
+  assert.equal(cue.x+width(text)/2,(meter[0].x+meter[2].x+width('|'))/2)
+}
+const word=docx(layout(example))
+assert.ok(!word.includes('CCLI')&&!word.includes('©')&&!word.includes('(1 OF 1)'))
+console.log('Labels, repeated chord spacing, centered cues and credits passed.')
+vm.runInThisContext(fs.readFileSync('import.js','utf8'))
+const staff=[0,4.55].flatMap(offset=>[0,100,200,300].map(x=>({x,y:100+offset,n:6,w:100,h:0})))
+const item=(x,y,s)=>({x,y,s,w:20,h:10})
+const held=readLead([[item(2,61,'VERSE'),item(3,86,'G'),item(263,86,'Em'),item(303,86,'C'),
+  item(5,130,'Start'),item(108,130,'Stay'),item(206,130,'Keep'),item(263,130,'change'),item(306,130,'end')]], [staff], 'Test-lead-G.pdf')
+assert.match(held.parts[0].body,/\[\| G\]Start \[\| G\]Stay\s+\[\| G\]Keep \[Em\]change \[\| C\]end/)
+console.log('Repeated measures and mid-measure changes passed.')
+
+const short={...base('Test'),parts:[{name:'Verse 1',body:'[| G]I’ll [Em][G/B][D7]try a-[| G]gain. [C/G][G][/]'}, {name:'Chorus 1',body:'[| C]Sing'}]}
+const single=layout(short)
+assert.equal(single.length,1)
+assert.ok(single[0].some(r=>r.runs.some(a=>a.t.includes('Chorus 1:'))))
+const lyric=single[0].find(r=>r.runs.some(a=>a.t.includes('I’ll')))
+assert.ok(lyric.runs.map(a=>a.t).join('').includes('I’ll try'))
+short.parts[1].page=true
+assert.equal(layout(short).length,2)
+console.log('One page by default, passing chords and manual page break passed.')
+
+const marked={...base('Marked'),from:'G',key:'A',parts:[{name:'Verse 1',body:'[[| <G>      [D/F#]@     | G]]Sing    out\n[| G @]Word [| D]End'}]}
+const printed=layout(marked)[0]
+const r=printed.findIndex(r=>r.runs.some(a=>a.t==='[E/G#]'))
+assert.ok(r>0)
+assert.equal(printed[r-1].runs[0].t,'@')
+assert.equal(printed[r].runs.find(a=>a.t==='[E/G#]').x+width('[E/G#]')/2,printed[r-1].runs[0].x+width('@')/2)
+assert.equal(printed[r].runs.at(-1).t,'A')
+assert.equal(printed.at(-2).runs.at(-1).t,'|')
+assert.ok(printed.some(r=>r.runs.some(a=>a.t==='Sing    out')))
+assert.equal(printed.filter(r=>r.runs.some(a=>a.t==='@')).length,2)
+assert.ok(printed[r].runs.some(a=>a.t==='<A>'))
+console.log('Manual spacing, chord markings, transposed fermatas and section endings passed.')
+const late=readLead([[item(2,61,'VERSE'),item(3,86,'G'),item(175,86,'G7/B'),item(203,86,'C'),item(306,86,'G'),item(10,130,'Held'),item(203,130,'Now')]], [staff], 'Test-lead-G.pdf')
+assert.deepEqual(late.parts[0].measures[1].changes.map(c=>c.s),['G','G7/B'])
+const wrapped=layout({...base('Wrap'),parts:[{name:'Verse 1',body:'[| C]'+'a'.repeat(41)+' [| G]'+'b'.repeat(43)}]})
+const chords=wrapped.flat().filter(r=>r.runs[0].t.startsWith('|'))
+assert.equal(chords.length,2)
+assert.equal(chords[0].runs.at(-1).t,'| C')
+assert.equal(chords[1].runs.at(-1).t,'|')
+console.log('Late change without lyrics and wrapped barlines passed.')
+const cleanTest={...base('1,000 Examples'),parts:[
+  {name:'Verse 1',body:"[| D]“I’ll sing,” [G]it's time; now!"},
+  {name:'Chorus 1',body:'[[| <A/C#>      [G]@]]Oh,  Lord: He’s here…',page:true}
+]}
+const cleanPages=layout(cleanTest)
+const lines=cleanPages.flat().map(r=>r.runs.map(v=>v.t).join(''))
+assert.ok(lines.includes("1.      I’ll sing it's time now"))
+assert.ok(lines.includes('Chorus 1:      Oh  Lord He’s here'))
+assert.ok(lines.includes('1,000 Examples'))
+assert.ok(cleanPages.every((page,i)=>page.at(-1).y===760&&page.at(-1).runs[0].t==='('+(i+1)+' OF 2)'))
+assert.ok(docx(cleanPages).includes('w:footerReference')&&!docx(single).includes('w:footerReference'))
+assert.ok(wordFooter().includes('NUMPAGES'))
+console.log('Lyric punctuation, labels, apostrophes, page position and Word footer passed.')
+const full='G2 A(4) G2/B D/F# Am7 Ebmaj7 Cadd9 Fsus F#7sus4 Bdim7 [G2] <Am7/E>'
+assert.equal(chartChords(full),'G Asus G/B D/F# Am Eb C Fsus F#sus Bdim [G] <Am/E>')
+assert.equal(chartChords(full,true),full)
+const pair={...base('Song'),key:'D',from:'D',parts:[{name:'Verse 2',body:'[| G2]first, next [| A(4)]one, the\n[| G2/B]last.'}]}
+const guide={...base('Song'),parts:[{name:'Verse 2',body:'first\nnext one\nthe last'}]}
+assert.equal(useLineGuide(pair,guide),1)
+assert.equal(pair.parts[0].body,'[| G2]first,\nnext [| A(4)]one,\nthe [| G2/B]last.')
+const simpleWord=docx(layout(pair))
+assert.ok(simpleWord.includes('| G/B')&&simpleWord.includes('| Asus')&&simpleWord.includes('Next'))
+pair.showTones=true
+assert.ok(docx(layout(pair)).includes('| G2/B'))
+console.log('Lyric line matching, capitalization and chord extensions passed.')
+const fallback=versePhrases('[| D]Here is [| D]a long first [| D/G]sentence, then some [| D/G]extra words before the\n[| Asus]pause, another [| Asus]phrase comes after [| G2]that and [| G2]ends here.')
+assert.equal(fallback.split('\n').length,3)
+assert.ok(fallback.split('\n')[1].endsWith('pause,'))
+vm.runInThisContext(fs.readFileSync('home.js','utf8'))
+const home=homeChart(['Song','6/8 BPM 75','CAPO 3','Intro:      | G      | C      |','     | G         | D','1.      intro line','   (BUILDING)','           | C    | D','Chorus 1:      short line','(1 OF 2)'].map((text,i)=>({text,bold:i===7})),'Song (ACOUSTIC) Bb.docx')
+assert.deepEqual(home.parts.map(p=>p.name),['Intro','Verse 1','Chorus 1'])
+assert.equal(home.bpm,'75')
+assert.equal(home.meter,'6/8')
+assert.equal(home.capo,3)
+assert.equal(home.key,'Bb')
+assert.match(home.parts[2].body,/\(BUILDING\)\n!\[\[/)
+assert.doesNotMatch(home.parts[2].body,/OF 2/)
+assert.throws(()=>homeChart([{text:'Some other document'}],'x.doc'))
+console.log('Home chart sections, capo, cue, emphasis and footer filtering passed.')
+const endings={title:'Song',parts:[{name:'Bridge',body:'[| C]Sing praise.\n[| C]praise. bless [| C]Him.'},{name:'Ending',body:'[| D]We bless [| C]Him.'}]}
+assert.equal(useLineGuide(endings,{title:'Song',parts:[{name:'Bridge',body:'[C]Sing praise'}]}),1)
+assert.equal(endings.parts[0].body,'[| C]Sing praise.')

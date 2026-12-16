@@ -1,0 +1,327 @@
+function group(items,tolerance=2){
+  const rows=[]
+  for(let item of items.sort((a,b)=>a.y-b.y)){
+    if(!rows.length||item.y-rows.at(-1).y>tolerance)rows.push({y:item.y,items:[]})
+    rows.at(-1).items.push(item)
+  }
+  return rows.map(r=>({...r,items:r.items.sort((a,b)=>a.x-b.x),get text(){return this.items.map(i=>i.s).join(' ').trim()}}))
+}
+function chordPDF(pages,name){
+  const first=group(pages[0]),header=first.find(r=>/Tempo\s*-|Time\s*-/.test(r.text))
+  let text='{title: '+first[0].text+'}\n'
+  for(const [label,k] of [['Key','key'],['Tempo','tempo'],['Time','time']]){
+    const v=header?.text.match(new RegExp(label+'\\s*-\\s*([^ |]+)'))?.[1]
+    if(v)text+='{'+k+': '+v+'}\n'
+  }
+  let started=false
+  for(let [pi,page] of pages.entries()){
+    const rs=group(page.filter(i=>i.y>(pi?15:header?.y||80)&&i.h>8),7)
+    for(let i=0;i<rs.length;i++){
+      const r=rs[i]
+      if(pi&&r.text.replace(/\s*\d+$/,'').trim()===first[0].text.trim()&&/\d$/.test(r.text))continue
+      if(/^\|/.test(r.text)){
+        text+=r.text.replace(/ (sus|\d|\()/g,'$1').replace(/\S+/g,'[$&]')+'\n';continue
+      }
+      if(heading.test(r.text)){text+='{comment: '+r.text+'}\n';started=true;continue}
+      if((pi&&r.y<60&&r.text.startsWith(first[0].text))||!started||/CCLI Song|^Page |©|^For use solely/.test(r.text))continue
+      const isChord=s=>/^(?:[A-G][#b]?(?:m|maj|dim|add|sus|aug|[\d()/+#bA-G-])*|[|.:/]+|\/[A-G][#b]?|sus\d*|\d+|\(.*\))$/.test(s)
+      if(!r.items.every(a=>isChord(a.s))){text+=r.text+'\n';continue}
+      let chords=[]
+      for(let a of r.items){
+        if(a.s.startsWith('(')&&!/^\(\d+\)$/.test(a.s))continue
+        if(chords.length&&/^(?:sus|\d|\(|\/.)/.test(a.s))chords.at(-1).s+=a.s
+        else chords.push({...a})
+      }
+      const next=rs[i+1],words=next&&next.y-r.y<19&&!heading.test(next.text)&&!next.items.every(a=>isChord(a.s))?rs[++i].items:[]
+      let events=[...chords.map(a=>({...a,s:'['+a.s+']',ch:true,x:a.x-1})),...words]
+      text+=events.sort((a,b)=>a.x-b.x).map((a,k,all)=> (k&&!all[k-1].ch&&all[k-1].s!=='fi'?' ':'')+a.s).join('')+'\n'
+    }
+  }
+  const song=readText(text,name)
+  song.note='Check PDF spacing, split words and estimated bars. ChordPro gives cleaner lyrics.'
+  return song
+}
+async function geometry(page){
+  const op=await page.getOperatorList(),{OPS,Util}=pdfjsLib,stack=[],out=[]
+  let m=[1,0,0,-1,0,page.view[3]]
+  op.fnArray.forEach((k,i)=>{
+    const a=op.argsArray[i]
+    if(k===OPS.transform)m=Util.transform(m,a)
+    if(k===OPS.save)stack.push(m)
+    if(k===OPS.restore&&stack.length)m=stack.pop()
+    if(k!==OPS.constructPath||!a[2]||!a[1]?.[0])return
+    const [x,y,r,b]=a[2]
+    out.push({x:x*m[0]+m[4],y:y*m[3]+m[5],w:(r-x)*m[0],h:(b-y)*m[3],n:a[1][0].length})
+  })
+  return out
+}
+const chordRE=/^[A-G][#b]?(?:(?:maj|min|dim|add|sus|aug|m)|[0-9()#b+\-])*(?:\/[A-G][#b]?)?$/
+function versePhrases(body){
+  const words=s=>s.replace(token,'').trim().split(/\s+/).filter(Boolean)
+  if(!body.split('\n').some(line=>/\b(?:a|an|and|the|of|to|our|my|your|his|her|with|for|in|on)$/i.test(line.replace(token,'').trim())))return body
+  const flat=body.replace(/\n/g,' ')
+  const lines=[]
+  let start=0
+  for(const m of flat.matchAll(/[.,;!?]\s+/g)){
+    const next=m.index+m[0].length
+    const phrase=flat.slice(start,next).trim()
+    const rest=flat.slice(next)
+    if(words(phrase).length<4||words(rest.split(/[.!?]/)[0]).length<3)continue
+    if(words(phrase).length<6&&m[0].startsWith(','))continue
+    lines.push(phrase)
+    start=next
+  }
+  if(!lines.length)return body
+  lines.push(flat.slice(start))
+  return lines.join('\n')
+}
+function readLead(pages,paths,file){
+  let f=group(pages[0]),song=base(f.find(r=>r.items.some(i=>i.h>=14))?.text||file.split('-lead')[0])
+  song.bpm=f.map(r=>r.text).join(' ').match(/=\s*(\d+)/)?.[1]||''
+  let key=file.match(/-lead-([A-G][#b]?)/)?.[1],meter='',current,lastChord='',barNo=0
+  let sections=[]
+  for(let [pi,items] of pages.entries()){
+    let ps=paths[pi],lines=group(ps.filter(p=>p.n===6&&p.w>19&&Math.abs(p.h)<0.05),0.4)
+    let staves=lines.filter(l=>lines.some(o=>Math.abs(o.y-l.y-4.55)<0.6)&&!lines.some(o=>Math.abs(l.y-o.y-4.55)<0.6))
+    for(let [si,staff] of staves.entries()){
+      const y=staff.y
+      let labels=group(items.filter(a=>a.y<y&&a.y>y-49)).flatMap(r=>r.items.filter(a=>!/^coda$/i.test(a.s)&&(heading.test(a.s)||/^VERSE .*&/.test(a.s))))
+      let words=group(items.filter(a=>a.y>y+22&&a.y<Math.min(y+89,(staves[si+1]?.y||999)-25)&&a.h>=8&&!/[\ue000-\uf8ff]|Coda|D\.S\.|repeat|Fine|^\d+$|CCLI|©/.test(a.s)&&!heading.test(a.s)&&!/^VERSE .*&/.test(a.s)))
+      let chords=[]
+      for(let a of items.filter(a=>a.y>y-37&&a.y<y+1).sort((a,b)=>a.x-b.x)){
+        if(/[\uea66\uea64\ue260\ue262]/.test(a.s)&&chords.length&&!/^[A-G]/.test(a.s)){
+          chords.at(-1).s+=/[\uea66\ue262]/.test(a.s)?'#':'b';continue
+        }
+        if(chords.length&&/^(?:m|maj|dim|add|sus|aug|\/)[0-9A-G#b()]*$/.test(a.s)&&a.x-chords.at(-1).x<35){
+          chords.at(-1).s+=a.s;continue
+        }
+        const list=a.s.split(/\s+/)
+        for(let [i,s] of list.entries())if(chordRE.test(s))chords.push({s,x:a.x+a.w*i/list.length})
+      }
+      let bars=staff.items.filter((a,i,b)=>!i||a.x-b[i-1].x>2)
+      if(!bars.length)continue
+      for(let [bi,bar] of bars.entries()){
+        const x=bar.x,end=x+bar.w
+        const label=labels.find(a=>a.x>=x-5&&a.x<end-5)
+        if(label||!current){
+          const pickup=!label&&!current&&labels.length&&!chords.some(c=>c.x<end-1)
+          current={name:cleanName(pickup?labels.shift().s:label?.s||'Intro'),measures:[]}
+          sections.push(current)
+        }
+        const numbers={87:4,167:3,188:2,143:6,154:8}
+        let nums=ps.filter(p=>numbers[p.n]&&p.x>=x-0.5&&p.x<end-11&&Math.abs(p.h+9.1)<0.6&&p.y>=y+8&&p.y<=y+19)
+        if(nums.length>=2){
+          meter=numbers[nums[0].n]+'/'+numbers[nums.at(-1).n]
+          if(!barNo)song.meter=meter
+        }
+        let changes=chords.filter(c=>c.x>=x-1&&c.x<end-1)
+        let lyrics=words.map(r=>r.items.filter(a=>a.x+Math.min(a.w/2,6)>=x-1&&a.x+Math.min(a.w/2,6)<end-1).map(a=>{
+          let hyphen=ps.some(p=>p.n===13&&p.w<5&&p.y<a.y&&p.y>a.y-5&&p.x>a.x+a.w-1&&p.x<a.x+a.w+12)
+          return {...a,s:a.s.replace(/^\(?[1-9]\.\s*/,'')+(hyphen&&!/^\(?[1-9]\.$/.test(a.s)?'-':'')}
+        }))
+
+        const firstWord=lyrics.flat().find(w=>w.s)
+        const offset=changes[0]?.x-x
+        const lateChange=firstWord?changes[0]?.x-firstWord.x>16&&offset>bar.w*0.27:
+          bi>0&&offset>bar.w*0.42&&offset>18
+        if(lastChord&&(!changes.length||lateChange)){
+          changes.unshift({x:x+1,s:lastChord,held:true})
+        }
+        if(changes.length)lastChord=changes.at(-1).s
+        current.measures.push({changes,lyrics,meter:meter&&meter!==song.meter?meter:'',barNo:barNo++})
+      }
+    }
+  }
+  for(let i=1;i<sections.length;i++){
+    const prev=sections[i-1].measures.at(-1),first=sections[i].measures[0]
+    if(!prev||!first)continue
+    prev.lyrics.forEach((line,j)=>{
+      let at=line.findIndex(a=>a.x>(prev.changes.at(-1)?.x||0)+9&&/^[A-Z]/.test(a.s)&&!/[.!?,;]$/.test(a.s)&&!prev.changes[0]?.held)
+      if(at>=0){const pickup=line.splice(at);first.lyrics[j]=[...pickup.map((a,k)=>({...a,x:-100+k})),...(first.lyrics[j]||[])]}
+    })
+  }
+  for(let i=0;i<sections.length;i++){
+    const sec=sections[i],before=sections[i-1],after=sections[i+1]
+    if(sec.name.includes('&')&&/^Turnaround/i.test(after?.name)){
+      const ms=after.measures
+      const hasWords=m=>m.lyrics.some(l=>l.length)
+      const restart=ms.findIndex((m,j)=>j>1&&hasWords(m))
+      if(restart>1&&restart+1<ms.length&&hasWords(ms[0])){
+        const tail=ms.slice(restart+1)
+        const shared=sec.measures
+        const lastShared=shared.findLastIndex(m=>m.lyrics[1]?.length)
+        if(lastShared>=0){
+          sec.alternate=shared.slice(0,lastShared+1).map(m=>({...m,lyrics:[m.lyrics[1]||[]]})).concat(tail)
+          sec.measures=shared.concat(ms[0])
+          after.measures=ms.slice(1,restart+1)
+          after.measures.at(-1).lyrics=[]
+        }
+      }
+    }
+    if(!before||!sec.measures.length)continue
+    let m=before.measures.at(-1)
+    if(m?.changes[0]?.held&&m.lyrics[0]?.length&&/^Verse/.test(sec.name)&&!before.name.includes('&')){
+      sec.measures.unshift({...m,changes:[]})
+      before.measures.pop()
+    }
+  }
+  if(!barNo||!lastChord)throw Error('Could not locate staves. Use the ChordPro download for this score.')
+  song.key=song.from=key||lastChord.match(/^[A-G][b#]?/)?.[0]||'C'
+  for(let sec of sections){
+    const verse=sec.name.match(/^Verse(?:s)?(?:\s+(\d+))?/i)
+    const shared=sec.name.includes('&')
+    let rows=shared?2:1
+    while((verse||rows===1)&&sec.measures.filter(m=>m.lyrics[rows]?.length).length>=2)rows++
+    for(let ri=0;ri<rows;ri++){
+      const measures=ri&&sec.alternate?sec.alternate:sec.measures
+      const rowIndex=ri&&sec.alternate?0:ri
+      let body='',line=''
+      for(let [i,bar] of measures.entries()){
+        let events=(bar.lyrics[rowIndex]||[]).filter(e=>e.s)
+        if(!i&&shared)events=events.map(e=>({...e,s:e.s.replace(/\)$/,'')}))
+        let cs=bar.changes
+        cs.forEach((c,j)=>{
+          let near=events.filter(e=>!e.ch&&!c.held&&Math.abs(e.x-c.x)<(j===0?16:8)).sort((a,b)=>Math.abs(a.x-c.x)-Math.abs(b.x-c.x))[0]
+          events.push({x:(near?.x??c.x)-0.5,s:'['+(j?'':'|'+bar.meter+' ')+c.s+']',ch:true})
+        })
+        for(let e of events.sort((a,b)=>a.x-b.x)){
+          if(line&&!line.endsWith(']')&&!line.endsWith('-'))line+=' '
+          line+=e.s
+        }
+        if(cs.length===3&&song.meter==='4/4'&&!bar.meter)line+='[/]'
+        const last=i===measures.length-1
+        const count=(line.match(/\[\|/g)||[]).length
+        const max=song.meter==='4/4'&&sec.name.startsWith('Verse')?2:4
+        if(last||((count>=max||line.length>92)&&(!measures[i+1]?.changes[0]?.held||(verse&&measures[i+1].lyrics[rowIndex]?.length))&&!(bar.meter&&!bar.changes[0]?.held&&measures[i+1]?.lyrics[0]?.length))){
+          const pick=last?null:line.match(/(?: |(?<=\]))(?:[A-Z][a-z’']*(?: [A-Za-z’']+){0,2}|and if You)-?$/)
+          if(pick&&!line.slice(0,pick.index).endsWith(']')&&line.length-pick.index<16&&!line.endsWith('Him')&&!line.endsWith('God')){body+=line.slice(0,pick.index)+'\n';line=pick[0].trim()}
+          else {body+=line+'\n';line=''}
+        }
+      }
+      body=body.replace(/(\p{L})-(?=\p{L})/gu,'$1').replace(/(\p{L})-\n(?=\[)/gu,'$1-').replace(/\n(?=\[\|[^\]]+\](?:\[[^\]]+\])*[A-Za-z]{0,7}[.,!]?(?:\n|$))/g,' ').trim()
+
+      if(verse)body=versePhrases(body)
+      const name=verse&&rows>1?(verse[1]?'Verse '+(Number(verse[1])+ri):'Verse'):sec.name
+      if(ri&&!verse&&song.parts.at(-1)?.measures===sec.measures)song.parts.at(-1).body+='\n'+body
+      else if(body)song.parts.push({name,body,bold:false,measures:sec.measures})
+    }
+  }
+  numberSections(song.parts)
+  song.note='Lead draft. Check pickups, syllables, repeats and meter. Import matching ChordPro alongside the PDF for cleaner lyrics.'
+  return song
+}
+async function readPDF(bytes,name){
+  const doc=await pdfjsLib.getDocument({data:bytes,isEvalSupported:false,useSystemFonts:true,disableFontFace:true}).promise
+  try{
+    if(doc.numPages>30)throw Error('Choose one song at a time (up to 30 pages).')
+    let pages=[],paths=[],lead=false
+    for(let i=1;i<=doc.numPages;i++){
+      const page=await doc.getPage(i),content=await page.getTextContent()
+      let items=content.items.filter(a=>a.str?.trim()).map(a=>({s:a.str.trim().replaceAll('\0','ﬁ').normalize('NFKC'),x:a.transform[4],y:page.view[3]-a.transform[5],w:a.width,h:a.height,bold:/bold/i.test(content.styles[a.fontName]?.fontFamily||'')}))
+      if(i===1)lead=/-lead-/i.test(name)||items.some(a=>/[\ue000-\uf8ff]/.test(a.s))
+      pages.push(items)
+      if(lead)paths.push(await geometry(page))
+    }
+    if(!lead&&pages[0].filter(a=>a.s.includes('|')).length>=3&&!pages[0].some(a=>/Tempo\s*-|CCLI Song|Time\s*-/.test(a.s))){
+      const rows=pages.flatMap(page=>{
+        const margin=Math.min(...page.map(a=>a.x))
+        return group(page).map(r=>({text:asSpacedText(r.items.map(a=>({x:a.x,t:a.s})),margin,false,false),bold:r.items.some(a=>a.bold)}))
+      })
+      return homeChart(rows,name)
+    }
+    const song=lead?readLead(pages,paths,name):chordPDF(pages,name)
+    let lines=pages.flatMap(page=>group(page,1).map(r=>r.text))
+    song.credit=lines.filter(s=>/CCLI (?:Song|License)|^©|^For use solely/.test(s)).join(' · ')
+    song.artist=lines.slice(0,10).join(' ').match(/recording by ([^)]*)\)/i)?.[1]?.replace(/\s*\(feat\..*/i,'')||''
+    song.ccli=song.credit.match(/Song #\s*(\d+)/)?.[1]
+    return song
+  }finally{await doc.destroy()}
+}
+function followLyricLines(body,reference){
+  const letters=s=>s.replace(token,'').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase()
+  const lines=reference.split('\n').map(letters).filter(Boolean)
+  if(!lines.length||!body||body.includes('[[')||/^[!^]/m.test(body))return null
+  const flat=body.replace(/\n/g,' ')
+  const positions=[]
+  let words=''
+  for(const m of flat.matchAll(/\[[^\]]+\]|[\p{L}\p{N}]/gu)){
+    if(m[0].startsWith('['))continue
+    words+=m[0].toLowerCase()
+    positions.push(m.index)
+  }
+  const breaks=[0]
+  let cursor=0
+  for(const [i,line] of lines.entries()){
+    let at=words.indexOf(line,cursor)
+    if(at<0&&line.length>12)at=words.indexOf(line.slice(0,10),cursor)
+    if(at<0||at>cursor+4||(!i&&at))return null
+    if(i){
+      let cut=positions[at]
+      const prefix=flat.slice(0,cut).match(/(?:\[[^\]]+\])+$/)?.[0]
+      if(prefix)cut-=prefix.length
+      breaks.push(cut)
+    }
+    cursor=at+line.length
+    if(words.slice(at,cursor)!==line){
+      const last=words.indexOf(line.slice(-6),at+4)
+      if(last<0||Math.abs(last+6-cursor)>4)return null
+      cursor=last+6
+    }
+  }
+  if(words.length!==cursor)return null
+  return breaks.map((start,i)=>flat.slice(start,breaks[i+1]).trim()).join('\n')
+}
+function useLineGuide(lead,guide){
+  if((lead.ccli&&guide.ccli)?lead.ccli!==guide.ccli:lead.title.toLowerCase()!==guide.title.toLowerCase())return 0
+  let count=0
+  for(const part of lead.parts){
+    const match=guide.parts.find(p=>p.name===part.name)
+    if(!match)continue
+    let aligned=followLyricLines(part.body,match.body)
+    if(!aligned&&/^bridge/i.test(part.name)){
+      const next=lead.parts[lead.parts.indexOf(part)+1]
+      const lines=part.body.split('\n')
+      const words=s=>s.replace(token,'').toLowerCase().match(/\p{L}+/gu)||[]
+      const extra=words(lines.pop())
+      const ending=next&&/^ending/i.test(next.name)&&words(next.body).join(' ')
+      if(ending&&extra.length>=3&&extra[0]===words(lines.at(-1)||'').at(-1)&&ending.endsWith(extra.slice(1).join(' '))){
+        aligned=followLyricLines(lines.join('\n'),match.body)
+      }
+    }
+    if(!aligned)continue
+    part.body=aligned
+    count++
+  }
+  if(count)lead.note='Matched SongSelect lyric lines to the lead sheet. Review pickups and repeats.'
+  return count
+}
+function combine(text,lead){
+  if(!lead.parts.some(p=>p.measures)||((lead.ccli&&text.ccli)?lead.ccli!==text.ccli:lead.title.toLowerCase()!==text.title.toLowerCase()))throw Error('Choose a lead sheet and ChordPro for the same song.')
+  let matched=0,total=0
+  for(let part of text.parts){
+    const ref=lead.parts.find(p=>p.name===part.name)
+    if(!ref||/\[\|\]/.test(part.body))continue
+    const aligned=followLyricLines(ref.body,part.body)
+    if(aligned){
+      part.body=aligned.replace(token,(_,ch)=>'['+transpose(ch,lead.from,text.from)+']')
+      const n=Array.from(part.body.matchAll(token)).length
+      total+=n;matched+=n
+      continue
+    }
+    const changes=ref.measures.flatMap(bar=>bar.changes.map((c,i)=>({s:transpose(c.s,lead.from,text.from),mark:i?'':'|'+bar.meter+' ',held:c.held})))
+    let cursor=0
+    part.body=part.body.replace(token,(all,inside)=>{
+      const c=inside.replace(/^\|\s*/,'')
+      total++
+      const ix=changes.findIndex((a,i)=>i>=cursor&&i<=cursor+3&&a.s===c&&!a.held)
+      if(ix<0)return all
+      matched++
+      let skipped=changes.slice(cursor,ix).filter(a=>a.held).map(a=>'['+a.mark+a.s+']').join('')
+      cursor=ix+1
+      return skipped+'['+changes[ix].mark+c+']'
+    })
+  }
+  text.note='Matched '+matched+' of '+total+' section chords to the lead sheet. Review pickups, bar lines and repeats.'
+  text.key=lead.key
+  return text
+}

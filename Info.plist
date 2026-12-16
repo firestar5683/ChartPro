@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>io.github.firestar5683.ChartPro</string>
+<key>CFBundleExecutable</key><string>ChartPro</string>
+<key>CFBundleDisplayName</key><string>ChartPro</string>
+<key>CFBundleName</key><string>ChartPro</string>
+<key>CFBundleIconFile</key><string>Chart</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
+<key>CFBundleVersion</key><string>1000</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>NSDocumentsFolderUsageDescription</key><string>Keep your song arrangements and exports in Documents/ChartPro.</string>
+<key>SUFeedURL</key><string>https://github.com/firestar5683/ChartPro/releases/latest/download/appcast.xml</string>
+<key>SUPublicEDKey</key><string>Tp1zHd/zY23f29hM4PPRcd7wHAJeXo2+tX+tcErhJgU=</string>
+<key>SUEnableAutomaticChecks</key><true/>
+<key>SUAutomaticallyUpdate</key><true/>
+<key>SUScheduledCheckInterval</key><integer>3600</integer>
+<key>SUVerifyUpdateBeforeExtraction</key><true/>
+<key>SURequireSignedFeed</key><true/>
+<key>SURequireFeedBundleIdentifier</key><true/>
+<key>SUSignedFeedFailureExpirationInterval</key><integer>0</integer>
+<key>SUEnableSystemProfiling</key><false/>
+</dict></plist>

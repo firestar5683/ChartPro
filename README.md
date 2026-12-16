@@ -1,0 +1,52 @@
+# ChartPro
+
+ChartPro is a macOS editor for chord charts. Import a chart, place chords above lyrics, arrange sections, transpose and export band and acoustic copies to PDF or Word.
+
+[Download ChartPro for Mac](https://github.com/firestar5683/ChartPro/releases/latest/download/ChartPro.zip) · Apple silicon and Intel · macOS 15 or later
+
+Unzip the download and copy ChartPro.app into Applications before opening it. If you received a copy on a USB drive, copy the app onto the Mac first. This build is ad hoc signed and has no Apple notarization. macOS may block the first launch.
+
+ChartPro starts empty. No music, account, or sign-in data ships with it. Import, editing, local search and export work offline.
+
+## Updates
+
+Choose **Check for Updates…** in the ChartPro menu or at the bottom of the window. ChartPro uses [Sparkle](https://sparkle-project.org/) to check GitHub Releases in the background about once an hour while running. It downloads verified updates and normally installs them when you quit. The app may ask for confirmation if it needs permission to replace itself. Updates leave the documents folder alone.
+
+Update checks send ordinary HTTPS requests to GitHub. System profiling is disabled. Charts and SongSelect credentials are kept out of the update request.
+
+## Your charts folder
+
+Choose a charts folder on first launch or skip it. The choice is local to this Mac. Open **Library** to search saved charts and files in the folder and its subfolders. Reopening Library refreshes the list. Change or disconnect the folder at any time. Each time you open a source file, ChartPro creates a new editable copy. Use **Saved charts** to resume an edit.
+
+Word import works with .docx and .doc charts that have bar lines above lyrics and section labels like 1. or Chorus 1. It also recognizes many text-based PDFs in that layout. Check the inferred key, cues and spacing, especially with custom tabs, alternate endings, tables or unusual fonts. The originals stay unchanged.
+
+## Use
+
+1. Choose **Search SongSelect**, enter a title and pick a result. Sign in on CCLI’s own form inside the app if prompted. The app uses a persistent WebKit profile and never stores your password. CCLI controls when sign-in expires. When both PDFs are available, the app uses the lead sheet for timing and matches the chord chart’s lyric lines. It can use either sheet alone. **Import** opens saved files, ChordPro, or a lead PDF with a matching chord PDF or ChordPro file.
+2. Check the source key, meter, BPM and bar lines. The target key updates the preview immediately. Acoustic copies use the target key minus the capo. Turn on **Show non-chord tones** for the original chord extensions in the preview and exports.
+3. Enable **Custom order**. Drag copies from the source sections into the order. Rearrange sections by dragging them on the preview or in the sidebar. Use the trash can to remove a row. Use the pencil to rename an individual copy. Click a section, then click any chord to highlight its measure. Type a replacement or apply a marking. Drag a chord horizontally to align it with the lyrics underneath. The first chord moves with its bar line. Press Escape during a drag to cancel. Click the line numbers or Shift-click a range to bold chords and lyrics together. The in-app guide explains markings.
+4. Choose **Listen** to search YouTube in Chrome for the title and artist while you work on the chart. SongSelect search, downloading and listening require internet access.
+5. Export PDF, DOCX or both. With Acoustic version checked, Export writes both arrangements for every format you select. Manual spacing is shared, with extra room for wider chords. Open in Word creates a separate editable copy of the visible version. Later Word edits do not sync back.
+
+Files live in `~/Documents/ChartPro/Songs` and `Exports`. Importing a saved .chart creates a new copy. Re-exporting keeps previous versions. Keep the private library, licensed charts and recordings separate from the code. No Planning Center writes are implemented.
+
+## Review
+
+The SongSelect connection uses the controls on the SongSelect website. Changes to the website or your subscription can affect downloads. Saved files still work offline.
+
+The current importer targets SongSelect’s text-based lead PDFs at standard note size and single-column chord sheets. Lead PDF recognition uses printed text, staff geometry and chord positions. Scans, other engraving layouts, unusual meter glyphs, multiple endings, pickups, beat subdivisions, split words and repeated staves can require correction. ChordPro often lacks bar boundaries. Build cues and dynamics are manual. Check each new arrangement before use.
+
+Short charts stay on one page. The layout keeps the two-page limit by balancing sections, tightening space and joining short lines, then using repeat cues for matching content and emphasis. It blocks export if the chart still cannot fit. Word pagination can vary with fonts, printer settings and subsequent edits. Use PDF for fixed print layout.
+
+## Build and check
+
+Run `./build.sh` with Xcode Command Line Tools and Python 3 installed. The build fetches a pinned Sparkle release and verifies its SHA-256 checksum. Outputs are `.build/ChartPro.app` and `.build/ChartPro.zip`. Run `node tests.mjs` with a recent Node.js release. For an end-to-end check, run the compiled ChartPro executable with `--verify` and one absolute source path, or a matching pair, from a scratch directory. This writes both versions and formats below that directory.
+
+The app bundles Mozilla PDF.js 5.4.624 from pdfjs-dist under Apache 2.0. See vendor/pdfjs-LICENSE. No external runtime, browser extension or private service credentials are bundled.
+
+
+## Release builds
+
+Pushing to `main` in the upstream repository starts the Publish ChartPro workflow. It tests, builds, checks both architectures, and uses the repository secret `SPARKLE_PRIVATE_KEY` to sign the archive and feed. Only a successful run publishes a release. Its version follows the workflow run number, starting at 1.0.0. Keep the workflow file and its version sequence intact so installed apps see increasing build numbers.
+
+The app trusts the public key in Info.plist. Keep the matching private key in Keychain and the release secret. Never add a private key to the repository. A fork needs its own signing key, bundle identifier, release feed and workflow configuration. Sparkle's license is included in the built app.

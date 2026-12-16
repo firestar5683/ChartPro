@@ -1,0 +1,226 @@
+#import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
+
+@interface Catalog : NSObject<WKNavigationDelegate,WKUIDelegate,WKDownloadDelegate>
+@property (weak) NSWindow *window;
+@property (copy) void (^result)(NSString *,id);
+@property WKWebView *web;
+@property NSWindow *panel;
+@property NSString *mode,*script,*expected,*kind,*suggestion;
+@property NSArray *items;
+@property NSDictionary *pendingLead;
+@property NSString *guidePath;
+@property NSTimer *timer;
+@property WKDownload *download;
+@property NSURL *destination;
+@property BOOL evaluating,opened;
+@property NSInteger ticks;
+@end
+
+@implementation Catalog
+-(void)closePanel {
+    if(_panel.sheetParent)[_window endSheet:_panel];
+    [_panel orderOut:nil];
+    [_web removeFromSuperview];
+    _panel=nil;
+}
+-(void)cancel {
+    [_timer invalidate];_timer=nil;
+    [_download cancel:nil];_download=nil;
+    [self closePanel];
+    [_web stopLoading];_web.navigationDelegate=nil;_web.UIDelegate=nil;_web=nil;
+    if(_destination)[NSFileManager.defaultManager removeItemAtURL:_destination error:nil];
+    _destination=nil;_pendingLead=nil;_guidePath=nil;_suggestion=nil;_mode=nil;_expected=nil;_opened=NO;_evaluating=NO;
+}
+-(void)stop:(id)sender {
+    [self cancel];
+    self.result(@"catalogStatus",@"");
+}
+-(void)error:(NSString *)text {
+    NSDictionary *lead=_pendingLead;
+    [self cancel];
+    if(lead){self.result(@"incoming",@[lead]);return;}
+    self.result(@"catalogStatus",text);
+}
+-(void)show:(NSString *)title {
+    if(_panel)return;
+    NSRect box=NSMakeRect(0,0,MIN(1000,_window.contentView.bounds.size.width-36),MIN(750,_window.contentView.bounds.size.height-48));
+    _panel=[[NSWindow alloc]initWithContentRect:box styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    _panel.title=title;_panel.releasedWhenClosed=NO;
+    [_web removeFromSuperview];_web.frame=NSMakeRect(0,0,box.size.width,box.size.height-46);
+    [_panel.contentView addSubview:_web];
+    NSButton *close=[NSButton buttonWithTitle:@"Done" target:self action:@selector(stop:)];
+    close.frame=NSMakeRect(box.size.width-92,box.size.height-38,80,28);
+    close.keyEquivalent=@"\033";[_panel.contentView addSubview:close];
+    NSTextField *text=[NSTextField labelWithString:title];
+    text.frame=NSMakeRect(17,box.size.height-33,box.size.width-112,22);
+    [_panel.contentView addSubview:text];
+    [_window beginSheet:_panel completionHandler:nil];
+}
+-(void)begin:(NSString *)mode url:(NSURL *)url {
+    _mode=mode;_ticks=0;_evaluating=NO;_opened=NO;
+    WKWebViewConfiguration *cfg=[WKWebViewConfiguration new];
+    cfg.websiteDataStore=WKWebsiteDataStore.defaultDataStore;
+    _web=[[WKWebView alloc]initWithFrame:NSMakeRect(0,0,960,700) configuration:cfg];
+    _web.navigationDelegate=self;_web.UIDelegate=self;
+    if([mode isEqual:@"login"])[self show:@"Sign in to CCLI · Your session stays on this Mac"];
+    if(!_script)_script=[NSString stringWithContentsOfURL:[NSBundle.mainBundle URLForResource:@"songselect" withExtension:@"js"] encoding:NSUTF8StringEncoding error:nil];
+    if(!_script){[self error:@"The SongSelect component is missing."];return;}
+    _timer=[NSTimer scheduledTimerWithTimeInterval:0.35 target:self selector:@selector(poll:) userInfo:nil repeats:YES];
+    [_web loadRequest:[NSURLRequest requestWithURL:url]];
+}
+-(void)query:(NSString *)query listen:(BOOL)listen {
+    if(!query.length||query.length>500)return;
+    NSURLComponents *u=[NSURLComponents componentsWithString:listen?@"https://www.youtube.com/results":@"https://songselect.ccli.com/search/results"];
+    NSURLQueryItem *q=[NSURLQueryItem queryItemWithName:listen?@"search_query":@"search" value:query];
+    u.queryItems=listen?@[q]:@[q,[NSURLQueryItem queryItemWithName:@"cat" value:@"all"]];
+    u.percentEncodedQuery=[u.percentEncodedQuery stringByReplacingOccurrencesOfString:@"+" withString:@"%2B"];
+    if(listen){
+        NSWorkspace *ws=NSWorkspace.sharedWorkspace;
+        NSURL *chrome=[ws URLForApplicationWithBundleIdentifier:@"com.google.Chrome"];
+        if(!chrome){[ws openURL:u.URL];return;}
+        [ws openURLs:@[u.URL] withApplicationAtURL:chrome configuration:NSWorkspaceOpenConfiguration.configuration completionHandler:^(NSRunningApplication *app,NSError *err){
+            if(err)[ws openURL:u.URL];
+        }];
+        return;
+    }
+    [self cancel];_items=nil;
+    [self begin:@"search" url:u.URL];
+}
+-(void)signIn {
+    if(_pendingLead){[self error:@""];return;}
+    NSString *path=_expected,*guide=_guidePath;
+    [self cancel];_expected=path;_guidePath=guide;
+    [self begin:@"login" url:[NSURL URLWithString:@"https://songselect.ccli.com/"]];
+}
+-(void)select:(NSUInteger)index song:(NSString *)song {
+    if(index>=_items.count)return;
+    NSDictionary *entry=_items[index];
+    if(![entry[@"id"] isEqual:song])return;
+    NSString *path=entry[@"path"];
+    if(![path hasPrefix:[NSString stringWithFormat:@"/songs/%@/",song]]||[path containsString:@".."])return;
+    [self cancel];_kind=entry[@"type"];
+    if([entry[@"hasGuide"] boolValue])_guidePath=[path stringByAppendingString:@"/viewchordsheet"];
+    _expected=[path stringByAppendingString:[_kind isEqual:@"lead"]?@"/viewleadsheet":@"/viewchordsheet"];
+    [self loadChart];
+}
+-(void)loadChart {
+    self.result(@"catalogStatus",@"Opening your SongSelect chart…");
+    [self begin:@"download" url:[NSURL URLWithString:[@"https://songselect.ccli.com" stringByAppendingString:_expected]]];
+}
+-(void)poll:(NSTimer *)timer {
+    if(timer!=_timer)return;
+    if(_pendingLead&&++_ticks>30){[self error:@""];return;}
+    if(_download)return;
+    if(!_panel&&!_pendingLead&&++_ticks>60){
+        [self error:[_mode isEqual:@"search"]?@"SongSelect did not return results. Check your connection and retry.":@"SongSelect did not supply the chart. Check sign-in and your sheet access, then retry."];
+        return;
+    }
+    if(_evaluating||_web.loading||![_web.URL.host isEqual:@"songselect.ccli.com"])return;
+    _evaluating=YES;
+    [_web callAsyncJavaScript:_script arguments:@{@"mode":_mode,@"expected":_expected?:@"",@"opened":@(_opened)} inFrame:nil inContentWorld:WKContentWorld.defaultClientWorld completionHandler:^(NSDictionary *data,NSError *err){
+        if(self.timer!=timer)return;
+        self.evaluating=NO;
+        if(err||![data isKindOfClass:NSDictionary.class])return;
+        NSString *state=data[@"state"];
+        if([state isEqual:@"results"]){
+            self.items=data[@"results"];[self cancel];self.result(@"matches",data);
+        }else if([state isEqual:@"account"]){
+            [self signIn];
+        }else if([state isEqual:@"signingIn"]){
+            self.mode=@"account";
+        }else if([state isEqual:@"connected"]){
+            NSString *path=self.expected,*guide=self.guidePath;
+            [self cancel];self.result(@"connected",@YES);
+            if(path){self.expected=path;self.guidePath=guide;[self loadChart];}
+        }else if([state isEqual:@"menu"])self.opened=YES;
+        else if([state isEqual:@"requested"]){
+            self.mode=@"waiting";self.ticks=0;
+            self.suggestion=[NSString stringWithFormat:@"Song-%@-%@.pdf",self.kind,data[@"key"]?:@""];
+            self.result(@"catalogStatus",@"Downloading your chart…");
+        }
+    }];
+}
+-(BOOL)permits:(NSURL *)u {
+    if(![u.scheme isEqual:@"https"]||u.user||u.password)return NO;
+    NSString *h=u.host.lowercaseString;
+    return [h isEqual:@"ccli.com"]||[h hasSuffix:@".ccli.com"];
+}
+-(BOOL)downloading {return [_mode isEqual:@"download"]||[_mode isEqual:@"waiting"];}
+-(void)webView:(WKWebView *)v decidePolicyForNavigationAction:(WKNavigationAction *)a decisionHandler:(void (^)(WKNavigationActionPolicy))done {
+    NSURL *url=a.request.URL;
+    if(v!=_web){done(WKNavigationActionPolicyCancel);return;}
+    if(self.downloading&&[url.scheme isEqual:@"data"]&&[v.URL.host isEqual:@"songselect.ccli.com"]&&[v.URL.path isEqual:_expected]){
+        done(WKNavigationActionPolicyCancel);
+        NSString *src=url.absoluteString;
+        if(src.length>24000000){[self error:@"Chart exceeds the 16 MB limit."];return;}
+        NSRange split=[src rangeOfString:@","];
+        if(split.location==NSNotFound||split.location>2048)return;
+        NSString *meta=[src substringToIndex:split.location].lowercaseString;
+        if(![meta containsString:@"base64"])return;
+        NSString *encoded=[[src substringFromIndex:NSMaxRange(split)] stringByRemovingPercentEncoding];
+        if(![encoded hasPrefix:@"JVBERi"]){if([meta containsString:@"pdf"])[self error:@"SongSelect returned an invalid PDF. Please retry."];return;}
+        NSData *pdf=[[NSData alloc]initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters];
+        [self receivePDF:pdf];
+        return;
+    }
+    BOOL blob=[url.absoluteString hasPrefix:@"blob:https://songselect.ccli.com/"];
+    if(self.downloading&&(blob||a.shouldPerformDownload)&&[v.URL.host isEqual:@"songselect.ccli.com"]&&(blob||[url.scheme isEqual:@"https"])){
+        done(WKNavigationActionPolicyDownload);return;
+    }
+    if(a.targetFrame&&!a.targetFrame.mainFrame){done(WKNavigationActionPolicyAllow);return;}
+    if(![self permits:url]){done(WKNavigationActionPolicyCancel);return;}
+    if(self.downloading&&![url.host isEqual:@"songselect.ccli.com"]){
+        if(_pendingLead){done(WKNavigationActionPolicyCancel);[self error:@""];return;}
+        _mode=@"account";[self show:@"Sign in to CCLI"];
+    }
+    if(!a.targetFrame){done(WKNavigationActionPolicyCancel);[v loadRequest:a.request];return;}
+    done(WKNavigationActionPolicyAllow);
+}
+-(void)webView:(WKWebView *)v decidePolicyForNavigationResponse:(WKNavigationResponse *)r decisionHandler:(void (^)(WKNavigationResponsePolicy))done {
+    if(v==_web&&self.downloading&&[r.response.MIMEType isEqual:@"application/pdf"])done(WKNavigationResponsePolicyDownload);
+    else done(WKNavigationResponsePolicyAllow);
+}
+-(void)webView:(WKWebView *)v navigationAction:(WKNavigationAction *)a didBecomeDownload:(WKDownload *)d { [self take:d web:v]; }
+-(void)webView:(WKWebView *)v navigationResponse:(WKNavigationResponse *)r didBecomeDownload:(WKDownload *)d { [self take:d web:v]; }
+-(void)take:(WKDownload *)d web:(WKWebView *)v {
+    if(v!=_web||_download||!self.downloading){[d cancel:nil];return;}
+    _download=d;d.delegate=self;
+}
+-(void)download:(WKDownload *)d decideDestinationUsingResponse:(NSURLResponse *)r suggestedFilename:(NSString *)name completionHandler:(void (^)(NSURL *))done {
+    if(d!=_download||r.expectedContentLength>16000000){done(nil);if(d==_download)[self error:@"Chart exceeds the 16 MB limit."];return;}
+    NSString *last=name.lastPathComponent;
+    if(![last.pathExtension.lowercaseString isEqual:@"pdf"])last=[NSString stringWithFormat:@"Song-%@-chart.pdf",_kind];
+    _destination=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"pdf"]]];
+    _suggestion=last;
+    done(_destination);
+}
+-(void)downloadDidFinish:(WKDownload *)d {
+    if(d!=_download)return;
+    NSNumber *size=nil;[_destination getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
+    NSData *pdf=(size&&size.longValue<=16000000)?[NSData dataWithContentsOfURL:_destination]:nil;
+    [self receivePDF:pdf];
+}
+-(void)receivePDF:(NSData *)pdf {
+    if(pdf.length>16000000){[self error:@"Chart exceeds the 16 MB limit."];return;}
+    if(pdf.length<5||memcmp(pdf.bytes,"%PDF-",5)!=0){[self error:@"SongSelect did not return a PDF. Check your subscription and try again."];return;}
+    NSString *name=_suggestion?:[NSString stringWithFormat:@"Song-%@-chart.pdf",_kind];
+    NSDictionary *file=@{@"name":name,@"bytes":[pdf base64EncodedStringWithOptions:0]};
+    NSDictionary *lead=_pendingLead;
+    NSString *guide=_guidePath;
+    _download=nil;[self cancel];
+    if(guide){
+        _pendingLead=file;_expected=guide;_kind=@"chords";
+        self.result(@"catalogStatus",@"Matching lyric lines to the lead sheet…");
+        [self begin:@"download" url:[NSURL URLWithString:[@"https://songselect.ccli.com" stringByAppendingString:guide]]];
+        return;
+    }
+    self.result(@"incoming",lead?@[lead,file]:@[file]);
+}
+-(void)download:(WKDownload *)d didFailWithError:(NSError *)error resumeData:(NSData *)data {
+    if(d==_download)[self error:@"Download failed. Check your connection and try again."];
+}
+-(void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)error {
+    if(v==_web&&error.code!=NSURLErrorCancelled&&![error.domain isEqual:WKErrorDomain]&&!_download)[self error:@"Couldn’t connect. Check your internet connection and retry."];
+}
+@end

@@ -1,0 +1,42 @@
+name: Publish ChartPro
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: publish-chartpro
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'firestar5683/ChartPro'
+    runs-on: macos-15
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Test and build universal app
+        run: |
+          node tests.mjs
+          ./build.sh
+          lipo -verify_arch x86_64 arm64 .build/ChartPro.app/Contents/MacOS/ChartPro
+          ditto -x -k .build/ChartPro.zip "$RUNNER_TEMP/check"
+          codesign --verify --strict --deep "$RUNNER_TEMP/check/ChartPro.app"
+      - name: Sign archive and update feed
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          test -n "$SPARKLE_PRIVATE_KEY"
+          ./sign-release.sh
+      - name: Publish verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw .build/ChartPro.app/Contents/Info.plist)
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA" || exit 0
+          gh release create "v$version" .build/ChartPro.zip .build/appcast.xml \
+            --target "$GITHUB_SHA" --latest --title "ChartPro $version" \
+            --notes "Download ChartPro.zip and move ChartPro to Applications. Requires macOS 15 or later."

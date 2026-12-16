@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
+<link rel="stylesheet" href="style.css">
+<script>window.onerror=(m,s,l)=>webkit.messageHandlers.master.postMessage({op:'error',text:m+' '+s+' '+l})</script>
+<!-- pdf.worker -->
+<!-- pdf -->
+<script defer src="music.js"></script><script defer src="import.js"></script><script defer src="layout.js"></script><script defer src="editor.js"></script><script defer src="home.js"></script><script defer src="app.js"></script></head>
+<body class="empty">
+<header>
+<div class="brand"><svg width="32" height="32" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#116658"/><path d="M8 13v11m5-16v19m5-14v10m5-14v18m5-14v10" stroke="#d1fcde" stroke-width="2.7" stroke-linecap="round"/></svg>ChartPro</div>
+<button id="library">Library</button><button id="import">Import…</button><input type="file" multiple hidden id="source" accept=".docx,.doc,.pdf,.txt,.pro,.chopro,.cho,.chordpro,.chart">
+<button id="find" class="primary" aria-label="Search SongSelect">Search SongSelect…</button>
+<div class="spacer"></div><button id="word">Open in Word</button><select id="format" aria-label="Output format"><option>PDF</option><option>DOCX</option><option>Both</option></select><button class="primary" id="export">Export</button>
+</header>
+<main>
+<aside>
+<div class="settings">
+<div class="cap">Song settings <span id="saved"></span></div>
+<label>Song title<input id="title" maxlength="140"></label>
+<div class="grid"><label>Source key<select id="from"></select></label><label>Transpose to<select id="key"></select></label><label>Meter<input id="meter" list="times" maxlength="6"></label><label>BPM<input id="bpm" type="number" min="1" max="500" step="any" placeholder="—"></label></div>
+<datalist id="times"><option>4/4</option><option>6/8</option><option>3/4</option><option>2/4</option><option>12/8</option></datalist>
+<label class="check" title="Keep original extensions such as G2 and Am7 in the chart"><input type="checkbox" id="showTones"> Show non-chord tones</label>
+<label class="check"><input type="checkbox" id="acoustic"> Acoustic version <span class="tip" id="pairHint" hidden>Exports both</span></label>
+<select id="capo" aria-label="Acoustic capo"></select>
+</div>
+
+<div class="arrange">
+<div class="cap">Song sections<button class="flat" id="add">＋ Add</button></div>
+<label class="check"><input type="checkbox" id="custom">Custom order</label>
+<div id="parts"></div>
+<div id="customPanel" hidden>
+<div class="tip">Drag sections here or click + to add a copy.</div>
+<div id="order"></div><button id="copyAll">Append all</button>
+</div>
+</div>
+<footer><button class="flat" id="folder">Files ↗</button><button class="flat" id="updates">Check for Updates…</button><button class="flat" id="help">Guide</button></footer>
+</aside>
+<section>
+<div class="tools">
+<div id="versions"><button id="band">Band</button><button id="guitar">Acoustic</button></div>
+<span id="summary"></span><button id="play" title="Search YouTube in Chrome">▶ Listen</button><div class="spacer"></div>
+<button class="flat" id="undo" title="Undo arrangement change">↶ Undo</button>
+<button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button>
+</div>
+<div id="status" hidden></div>
+<div id="stage"><div id="emptyState">
+<svg width="54" height="54" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#116658"/><path d="M8 13v11m5-16v19m5-14v10m5-14v18m5-14v10" stroke="#d1fcde" stroke-width="2.7" stroke-linecap="round"/></svg>
+<h1>Open your first chart</h1>
+<p>Drop a Word document, PDF, ChordPro or ChartPro file here.</p>
+<div><button id="emptyImport">Import a file…</button> <button id="emptyLibrary">Open Library</button> <button class="primary" id="emptySearch">Search SongSelect…</button></div>
+</div><div id="paper"></div></div>
+<div class="bottom"><span id="note"></span><span id="count"></span></div>
+</section>
+</main>
+<dialog id="edit"><form method="dialog">
+<div class="cap">Edit section <span id="editKey"></span></div>
+<div class="flex sectionOptions"><label class="spacer">Section name<input id="partName" maxlength="42"></label>
+<label class="check"><input type="checkbox" id="bold"> Bold section</label><label class="check"><input type="checkbox" id="italic"> Italic lyrics</label><label class="check"><input type="checkbox" id="page"> New page</label></div>
+<div class="flex" id="marking"><button type="button" id="ring">Hit &amp; ring</button><button type="button" id="stop">Hit &amp; stop</button><button type="button" id="push">Push</button><button type="button" id="hold">@ Fermata</button>
+<div class="spacer"></div><button type="button" id="earlier" title="Move left one space">← Space</button><button type="button" id="later" title="Move right one space">Space →</button><button type="button" id="cutChord">Remove chord</button></div>
+<div class="flex" id="insert"><button type="button" id="addChord">＋ Chord</button><button type="button" id="addBar">＋ Measure</button><button type="button" id="addLine">＋ Line</button><button type="button" id="beat4">Beat 4</button><button type="button" id="meterMark">2/4</button><button type="button" id="buildMark">Build</button><button type="button" id="lineBold">Bold line</button><button type="button" id="clearLines" hidden>Clear selection</button></div>
+<div id="score"></div>
+<p id="editHint" role="status"></p>
+<div class="flex"><button id="delete" type="button">Remove</button><button id="duplicate" type="button">Duplicate</button><div class="spacer"></div><button value="cancel">Cancel</button><button class="primary" value="ok">Apply</button></div>
+</form></dialog>
+<dialog id="welcome" aria-labelledby="welcomeTitle">
+<div class="cap">ChartPro</div>
+<h2 id="welcomeTitle">Bring in your charts</h2>
+<p>Choose the folder where you keep your Word charts, PDFs and ChordPro files. They’ll appear in Library along with charts in any subfolders.</p>
+<p>Your originals stay untouched. Editable copies and exports live in Documents/ChartPro. You can change the folder in Library anytime.</p>
+<div class="flex"><button class="primary" id="welcomeChoose">Choose charts folder…</button><button class="flat" id="skipFolder">Skip for now</button></div>
+</dialog>
+<dialog id="songs"><div class="cap">Local library<button class="flat" onclick="this.closest('dialog').close()">Close</button></div>
+<div class="flex"><input id="filterSongs" type="search" placeholder="Search charts" aria-label="Search charts"><button id="chooseFolder">Choose charts folder…</button></div>
+<div class="flex" id="folderBar" hidden><span class="tip" id="homePath"></span><button class="flat" id="forgetFolder">Disconnect</button></div>
+<div id="list"></div><div class="tip">Opening a file creates an editable copy in Documents/ChartPro/Songs. Originals stay untouched.</div>
+</dialog>
+<dialog id="guide"><div class="cap">Chart guide<button class="flat" onclick="this.closest('dialog').close()">Close</button></div>
+<h3>Start with a lead sheet</h3>
+<p>Open a Word chart with Import or drag it here. In Library, choose your charts folder to include files in subfolders. Open Library again to refresh. Disconnect leaves every file in place. Check the imported key and spacing, especially in older charts.</p>
+<p>Choose Search SongSelect and type a title. Pick the right song and sign in inside the app if prompted. ChartPro downloads the lead sheet or the chord chart when no lead sheet is listed. For offline use, drop a file here or use Import. A matching chord PDF or ChordPro file provides lyric line breaks when available. Select both files together for offline import. Scans and vocal scores are unsupported.</p>
+<h3>Build the order</h3>
+<p>Use the pencil to rename a section, or click a section to edit. Turn on Custom order to drag copies from above or press +. Drag sections directly on the preview to rearrange them, or drag a name in the sidebar. The trash can removes that row. Use Undo to restore it. Dragging a second copy keeps the original independent. Turn it off to return to the source order.</p>
+<h3>Place the chords</h3><p>Turn on Show non-chord tones to see and export the full SongSelect symbols. The default chart keeps major, minor, suspended and slash chords, including the bass note. Changing this setting keeps your original chords available.</p>
+<p>Click a chord to select its measure. Type to replace it, or choose a marking. Click the same marking again to remove it. Fermatas appear above the chord. Drag a chord left or right. The dashed line shows where it lands over the lyrics. Use the spacing buttons for single spaces. Press Escape during a drag to cancel. The first chord in a measure moves with its bar line.</p>
+<p>Click line numbers to select both chords and lyrics. Shift-click to extend the selection, then choose Bold or Unbold. Clear selection keeps the formatting.</p>
+<p>Use + Chord for another change, + Measure for the next bar and + Line for a new pair of rows. Beat 4 puts two slashes before the selected change. Click a cue to edit its text, or erase it to remove it. Apply keeps your edits and Cancel discards them.</p>
+<h3>Page limit</h3><p>Short charts use one page. Longer charts can use two pages. Short lines join before repeated sections become repeat cues. Unique lyrics stay intact. If it still overflows, edit the arrangement or remove an extra page break.</p><h3>Finish</h3>
+<p>Check estimated beats, pickups, repeats and builds. Export saves new files in ChartPro/Exports. Acoustic version exports band and acoustic copies in each selected format. Both use the same spacing, with room for wider chord names. Open in Word sends the visible version to Word. Word edits stay in that copy.</p></dialog>
+<dialog id="finder">
+<div class="cap">SongSelect<div><button id="signIn" class="flat">Sign in to CCLI</button> <button id="cancelSearch" class="flat">Close</button></div></div>
+<form class="flex" id="searchForm"><input class="spacer" type="search" maxlength="150" id="query" placeholder="Song title or CCLI number" aria-label="Song title or CCLI number" required><button class="primary">Search</button></form>
+<p id="searchStatus" role="status">Search for a title, then choose the recording you want.</p>
+<div id="matches"></div>
+</dialog>
+</body></html>
