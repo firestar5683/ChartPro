@@ -76,16 +76,16 @@ function updateLineTools(){
   button.classList.toggle('active',heavy)
   $('clearLines').hidden=!selectedLines.size
 }
-function selectLine(l,range){
-  if(!selectedLines.size)selectSymbol(l,null)
-  if(range&&lineAnchor){
-    const start=draft.indexOf(lineAnchor),end=draft.indexOf(l)
+function selectLine(l,range=false,add=false){
+  const anchor=range&&lineAnchor
+  if(!add||!selectedLines.size)selectSymbol(l,null)
+  if(anchor){
+    const start=draft.indexOf(anchor),end=draft.indexOf(l)
     for(const item of draft.slice(Math.min(start,end),Math.max(start,end)+1))selectedLines.add(item)
-  }else{
-    if(selectedLines.has(l))selectedLines.delete(l)
-    else selectedLines.add(l)
-    lineAnchor=l
-  }
+  }else if(add&&selectedLines.has(l))selectedLines.delete(l)
+  else selectedLines.add(l)
+  lineAnchor=anchor||l
+  picked.l=l
   updateLineTools()
 }
 function selectSymbol(l,t){
@@ -168,9 +168,22 @@ function paintEditor(focus){
     const row=l.row=editorElement(box,'div','scoreLine')
     const selector=l.selector=editorElement(row,'button','lineSelect',String(i+1))
     selector.type='button'
-    selector.title='Select line '+(i+1)+' · Shift-click for a range'
+    selector.title='Select line '+(i+1)+' · Drag or Shift-click for a range · ⌘-click to toggle'
     selector.setAttribute('aria-label','Select line '+(i+1))
-    selector.onclick=e=>selectLine(l,e.shiftKey)
+    selector.onpointerdown=e=>{
+      if(e.button!==0||!e.isPrimary)return
+      selectLine(l,e.shiftKey,e.metaKey||e.ctrlKey)
+      selector.setPointerCapture(e.pointerId)
+    }
+    selector.onpointermove=e=>{
+      if(!selector.hasPointerCapture(e.pointerId)||!(e.buttons&1))return
+      const line=draft.find(item=>{
+        const r=item.row.getBoundingClientRect()
+        return e.clientY>=r.top&&e.clientY<r.bottom
+      })
+      if(line&&line!==picked.l)selectLine(line,true)
+    }
+    selector.onclick=e=>{if(!e.detail)selectLine(l,e.shiftKey,e.metaKey||e.ctrlKey)}
     const indent=i?0:(width(label)+width('      '))*editScale
     l.max=464*editScale-indent
     l.heavy=l.bold||$('bold').checked
