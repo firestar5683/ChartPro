@@ -51,6 +51,17 @@ function cleanLyrics(text){
   return text.replace(/(?<=[\p{L}\p{N}])[–—](?=[\p{L}\p{N}])/gu,' ')
     .replace(/(?<![\p{L}\p{N}-])['‘’]|['‘’](?![\p{L}\p{N}])|[.,;:!?…“”„"«»¡¿–—()，。！？；：]/gu,'')
 }
+function lyricLines(body){
+  const lines=body.split('\n')
+  const hasLyrics=line=>!line.startsWith('^')&&!line.includes('[[')&&/\p{L}/u.test(line.replace(token,''))
+  for(let i=1;i<lines.length;i++){
+    const lead=lines[i].match(/^(!?)((?:\[[^\[\]]+\]\s*)+)(?=\[[|:])/)
+    if(!lead||!hasLyrics(lines[i-1])||!hasLyrics(lines[i]))continue
+    lines[i-1]+=lead[2].trimEnd()
+    lines[i]=lead[1]+lines[i].slice(lead[0].length)
+  }
+  return lines
+}
 function layout(song,acoustic=false,capture){
   const target=acoustic?keys[(pitch(song.key)+12-song.capo)%12]:song.key
   let pages=[[]],y=71
@@ -84,7 +95,7 @@ function layout(song,acoustic=false,capture){
     const label=verse?verse[1]+'.':part.name.replace(/:$/,'')+':'
     const instrument=/intro|interlude|instrumental|turnaround|outro/i.test(part.name)
     let blocks=[],first=true,cues=[]
-    for(let [lineNo,raw] of part.body.split('\n').entries()){
+    for(let [lineNo,raw] of lyricLines(part.body).entries()){
       if(!raw.trim())continue
       if(raw.startsWith('^')){
         const [,number,text]=raw.match(/^\^(?:(\d+)\s+)?(.*)$/)

@@ -139,3 +139,17 @@ for(const acoustic of [false,true]){
   for(let i=0;i<3;i++)assert.equal(bars[i+1].x-bars[i].x,width(chord+'      '))
 }
 console.log('Equal single-chord measures after the final lyric passed.')
+const pickupSong={...base('Phrasing'),parts:[{name:'Chorus 1',body:
+  '[| Am7]first line\n[Gsus][| F2]second line\n[| D][A][| C]third line\n[G]pickup [| C]word'}]}
+const captured=[]
+layout(pickupSong,false,row=>captured.push(row))
+assert.deepEqual(captured.map(row=>row.raw),[
+  '[| Am7]first line[Gsus]','[| F2]second line[| D][A]','[| C]third line','[G]pickup [| C]word'
+])
+assert.equal(captured[1].lyrics,'Second line')
+assert.equal(pickupSong.parts[0].body.split('\n')[1],'[Gsus][| F2]second line')
+const preserved='[| D]first\n[[| G    | A]]     second\n[| F][| G]\n[| C]last'
+const keepRows=[]
+layout({...base('Manual'),parts:[{name:'Verse 1',body:preserved}]},false,row=>keepRows.push(row.raw))
+assert.equal(keepRows.join('\n'),preserved)
+console.log('Trailing chords, instrumental bars, pickups and manual lines passed.')
