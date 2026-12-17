@@ -22,17 +22,7 @@ fi
 cp "Rhythmic Markings.pdf" listen.html app.js planning.js editor.js home.js import.js layout.js music.js songselect.js style.css Chart.icns Credits.rtf vendor/piano/Piano-LICENSE vendor/pdfjs-LICENSE "$res/"
 cp "$sparkle/LICENSE" "$res/Sparkle-LICENSE"
 ditto --norsrc --noextattr "$sparkle/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
-python3 - "$res" <<'PY'
-import sys,pathlib,base64,json
-read=lambda s:pathlib.Path(s).read_text()
-samples=[base64.b64encode(pathlib.Path(f'vendor/piano/{n}.m4a').read_bytes()).decode() for n in range(48,73,3)]
-s=read('index.html').replace('<!-- piano -->',json.dumps(samples))
-controls=read('listen.html')
-s=s.replace('<!-- transport -->',controls[controls.index('<style>'):controls.index('<div id="video"')]+controls[controls.index('<main>'):controls.index('</main>')+7])
-for name in ('pdf.worker','pdf'):
-    s=s.replace('<!-- '+name+' -->','<script type="module">'+read('vendor/'+name+'.min.mjs')+'</script>')
-pathlib.Path(sys.argv[1],'index.html').write_text(s)
-PY
+python3 bundle.py "$res"
 xcrun clang -arch arm64 -arch x86_64 -isysroot "$(xcrun --show-sdk-path)" -O2 -fobjc-arc -mmacosx-version-min=15.0 -framework AuthenticationServices -framework Security -framework CoreImage -framework PDFKit -framework Cocoa -framework WebKit -F"$sparkle" -framework Sparkle -Wl,-rpath,@executable_path/../Frameworks main.m -o "$app/Contents/MacOS/ChartPro"
 xattr -cr "$app"
 codesign --force --sign - "$app"

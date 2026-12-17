@@ -8,7 +8,31 @@ concurrency:
   group: publish-chartpro
   cancel-in-progress: false
 jobs:
+  windows:
+    if: github.repository == 'firestar5683/ChartPro'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Test and build Windows installer
+        run: |
+          node tests.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python windows/build.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python windows/test.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows
+          path: .build/windows/ChartPro-Setup.exe
+          if-no-files-found: error
+          include-hidden-files: true
+          compression-level: 0
+          retention-days: 2
   release:
+    needs: windows
     if: github.repository == 'firestar5683/ChartPro'
     runs-on: macos-15
     timeout-minutes: 12
@@ -25,7 +49,11 @@ jobs:
           lipo .build/ChartPro.app/Contents/MacOS/ChartPro -verify_arch x86_64 arm64
           ditto -x -k .build/ChartPro.zip "$RUNNER_TEMP/check"
           codesign --verify --strict --deep "$RUNNER_TEMP/check/ChartPro.app"
-      - name: Sign archive and update feed
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: windows
+          path: .build
+      - name: Sign Mac and Windows updates
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
@@ -37,6 +65,6 @@ jobs:
         run: |
           version=$(plutil -extract CFBundleShortVersionString raw .build/ChartPro.app/Contents/Info.plist)
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA" || exit 0
-          gh release create "v$version" .build/ChartPro.zip .build/appcast.xml \
+          gh release create "v$version" .build/ChartPro.zip .build/appcast.xml .build/ChartPro-Setup.exe .build/windows.json \
             --target "$GITHUB_SHA" --latest --title "ChartPro $version" \
-            --notes "Download ChartPro.zip and move ChartPro to Applications. Requires macOS 15 or later."
+            --notes "Windows x64 users can run ChartPro-Setup.exe. On macOS 15 or later, unzip ChartPro.zip and move ChartPro to Applications. The installer has no Windows publisher certificate and the Mac app is not notarized."

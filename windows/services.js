@@ -1,0 +1,66 @@
+const {safeStorage,shell}=require('electron')
+const path=require('node:path'),fs=require('node:fs/promises'),crypto=require('node:crypto')
+const {pdf}=require('./files')
+const client_id=require('./package.json').ServicesClientID
+const host='https://api.planningcenteronline.com',redirect_uri='io.github.firestar5683.chartpro://oauth/callback'
+const random=()=>crypto.randomBytes(32).toString('base64url')
+const post=value=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)})
+async function api(url,options){
+  const res=await fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(45000)})
+  if(!res.ok)throw Error('Planning Center request failed ('+res.status+'). Check your access or sign in again.')
+  return res.status===204?{}:res.json()
+}
+module.exports=app=>{
+  const file=path.join(app.getPath('userData'),'services.bin')
+  let tokens,pending,refresh
+  async function exchange(args){
+    const data=await api(host+'/oauth/token',post({client_id,...args}))
+    if(!data.access_token)throw Error('Sign in again.')
+    tokens={access:data.access_token,refresh:data.refresh_token||tokens?.refresh,expires:Date.now()+1000*(data.expires_in||3600)}
+    await fs.writeFile(file,safeStorage.encryptString(JSON.stringify(tokens)))
+  }
+  function callback(args){
+    const uri=args.find(s=>s.startsWith(redirect_uri+'?'))
+    if(!pending||!uri)return
+    const params=new URL(uri).searchParams
+    if(params.get('state')===pending.state)pending.resolve(params.get('code'))
+  }
+  async function request({op,path='',query={},data,pages,name}){
+    if(op==='disconnect'){tokens=null;await fs.rm(file,{force:true});return}
+    if(op==='status'){
+      if(!tokens)try{tokens=JSON.parse(safeStorage.decryptString(await fs.readFile(file)))}catch{}
+      return {signedIn:!!tokens}
+    }
+    if(op==='login'){
+      if(pending)throw Error('Complete sign-in in your browser.')
+      const state=random(),code_verifier=random(),code_challenge=crypto.createHash('sha256').update(code_verifier).digest('base64url')
+      const url=new URLSearchParams({client_id,redirect_uri,state,code_challenge,code_challenge_method:'S256',response_type:'code',scope:'services'})
+      let timer
+      try{
+        const code=await new Promise((resolve,reject)=>{
+          pending={state,resolve}
+          timer=setTimeout(()=>resolve(null),180000)
+          shell.openExternal(host+'/oauth/authorize?'+url).catch(reject)
+        })
+        if(!code)throw Error('Sign-in canceled or timed out.')
+        return await exchange({grant_type:'authorization_code',code,code_verifier,redirect_uri})
+      }finally{clearTimeout(timer);pending=null}
+    }
+    if(!tokens)throw Error('Please sign in.')
+    if(tokens.expires<Date.now()+60000){
+      refresh??=exchange({grant_type:'refresh_token',refresh_token:tokens.refresh}).finally(()=>{refresh=null})
+      await refresh
+    }
+    const headers={Authorization:'Bearer '+tokens.access}
+    if(op==='upload'){
+      if(!name||/["\r\n]/.test(name))throw Error('Invalid filename.')
+      const body=new FormData()
+      body.append('file',new Blob([await pdf(pages)],{type:'application/pdf'}),name)
+      return api('https://upload.planningcenteronline.com/v2/files',{method:'POST',headers,body})
+    }
+    if(!['list','create'].includes(op)||!(op==='list'&&!path||/^\/songs(\/\d+\/arrangements(\/\d+\/keys(\/\d+\/attachments)?)?)?$/.test(path)))throw Error('Invalid Services destination.')
+    const options=op==='create'?post({data}):{}
+    return api(host+'/services/v2'+path+'?'+new URLSearchParams(query),{...options,headers:{...options.headers,...headers}})
+  }
+  return {request,callback}
+}

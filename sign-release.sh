@@ -36,3 +36,9 @@ cat > appcast.xml <<XML
 XML
 sign appcast.xml
 sign --verify appcast.xml
+if [[ -f ChartPro-Setup.exe ]]; then
+  digest=$(shasum -a 256 ChartPro-Setup.exe | cut -d' ' -f1)
+  printf '%s %s' "$version" "$digest" > windows-payload
+  printf '{"version":"%s","sha256":"%s","signature":"%s"}\n' "$version" "$digest" "$(sign -p windows-payload)" > windows.json
+  node -e "require('../windows/verify')(require('./windows.json'),process.argv[1])" "$(field SUPublicEDKey)"
+fi

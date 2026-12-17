@@ -775,3 +775,15 @@ assert.match(beatError('3/4',4),/4 beats/)
   assert.ok(heading.test('BRIDGE 1C'))
   assert.equal(followLyricLines('[| D]Sun [| A]rise','Sun-[A]rise'),'[| D]Sun-[| A]rise')
 }
+
+{
+  const {generateKeyPairSync,sign}=await import('node:crypto')
+  const {default:verify}=await import('./windows/verify.js')
+  const {privateKey,publicKey}=generateKeyPairSync('ed25519')
+  const key=publicKey.export({format:'jwk'}).x
+  const version='1.0.42',sha256='a'.repeat(64)
+  const signature=sign(null,Buffer.from(version+' '+sha256),privateKey).toString('base64')
+  verify({version,sha256,signature},key)
+  assert.throws(()=>verify({version:'1.0.43',sha256,signature},key))
+  assert.throws(()=>verify({version,sha256:'b'.repeat(64),signature},key))
+}
