@@ -18,6 +18,7 @@ function start(s,isSaved=false,pdf=null,bytes=null){
   if(!s||!Array.isArray(s.parts)||!Array.isArray(s.order)||![...s.parts,...s.order].every(p=>typeof p.name==='string'&&typeof p.body==='string')||![s.from,s.key].every(n=>/^[A-G][b#]?$/.test(n))||typeof s.title!=='string')throw Error('Invalid chart project.')
   s.unused??=[]
   if(!Array.isArray(s.unused)||!s.unused.every(r=>r&&['parts','order'].includes(r.k)&&Number.isInteger(r.i)&&typeof r.part?.name==='string'&&typeof r.part.body==='string'))throw Error('Invalid unused sections.')
+  s.unused=uniqueUnused(s.unused)
   document.body.classList.remove('empty')
   stopMetro();resetTaps()
   clearTimeout(autosave);autosave=null
@@ -139,6 +140,7 @@ function render(){
           change(()=>{
             for(const section of [...song.parts,...song.order,...song.unused.map(u=>u.part)])
               if(sectionKind(section.name)===kind)section.squeeze=enable
+            song.unused=uniqueUnused(song.unused)
           },i)
           if(enable&&box.children[i].querySelector('.squeeze').dataset.fit==='false')status('No matching phrase pairs fit across these sections.')
         },'squeeze')
@@ -178,7 +180,10 @@ function render(){
   draw()
 }
 function removeSection(k,i){
-  change(()=>song.unused.unshift({k,i,part:song[k].splice(i,1)[0]}))
+  change(()=>{
+    const [part]=song[k].splice(i,1)
+    song.unused=uniqueUnused([{k,i,part},...song.unused])
+  })
 }
 function move(k,i,j){if(i!==j)change(()=>song[k].splice(j,0,...song[k].splice(i,1)),j)}
 function addCopy(i,j=song.order.length){change(()=>song.order.splice(j,0,{...clone(song.parts[i]),page:false}),j)}

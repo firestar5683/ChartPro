@@ -555,3 +555,9 @@ stateChanged({data:1})
 JSON.stringify([initial,restart,outside,repeat,started])`,playerContext)
 assert.deepEqual(JSON.parse(playback),[[20,35],10,['',90],[0,true],false])
 console.log('Listen loop handles, seeking, repeat and hidden playback pause passed.')
+
+const removed={k:'order',i:2,part:{name:'Outro',body:'[| C]',page:false}}
+const earlierRemoval={k:'parts',i:0,part:{body:'[| C]',name:'Outro',bold:false}}
+const variants=[{bold:true},{page:true},{body:'[| G]'},{body:'[| C]  '},{name:'Ending'},{emphasis:{0:{typed:[1]}}}].map(fields=>({...removed,part:{...removed.part,...fields}}))
+assert.deepEqual(uniqueUnused([removed,earlierRemoval,...variants]),[removed,...variants])
+console.log('Unused keeps the latest duplicate and distinct section edits.')

@@ -14,6 +14,17 @@ const token=/\[([^\[\]]+)\]/g
 const heading=/^(?:pre[ -]?chorus|chorus|verse|bridge|intro|outro|ending|refrain|tag|interlude|instrumental|turnaround|vamp|solo|breakdown|post[ -]?chorus|coda)(?:\s*\d*[ab]?)?$/i
 const cleanName=n=>n.trim().replace(/^coda/i,'Ending').replace(/(\d)[ab]$/i,'$1').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
 const clone=o=>JSON.parse(JSON.stringify(o))
+function uniqueUnused(entries){
+  const seen=new Set()
+  return entries.filter(({part})=>{
+    const key=JSON.stringify({bold:false,italic:false,page:false,...part},(_,value)=>
+      value&&typeof value==='object'&&!Array.isArray(value)
+        ?Object.fromEntries(Object.keys(value).sort().map(k=>[k,value[k]])):value)
+    if(seen.has(key))return false
+    seen.add(key)
+    return true
+  })
+}
 function numberSections(parts){
   let chorus=0,verse=0
   for(const p of parts){
