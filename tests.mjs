@@ -700,7 +700,7 @@ for(const text of ['','/ / G','C | F','Hello','C something'])assert.equal(quickB
   const ctx=vm.createContext({$:id=>({click:()=>hits.push(id),focus(){}})})
   vm.runInContext(fs.readFileSync('editor.js','utf8'),ctx)
   const chord={matches:()=>true,value:'G',selectionStart:0,selectionEnd:1}
-  for(const [key,action] of Object.entries({',':'ring','.':'ring','[':'stop',']':'stop',l:'addLine',m:'addBar','2':'hold',s:'split'})){
+  for(const [key,action] of Object.entries({',':'ring','.':'ring','[':'stop',']':'stop',l:'addLine',m:'addBar','2':'hold',s:'split',r:'repeatBars'})){
     ctx.editorShortcut({key,target:chord,preventDefault(){}})
     assert.equal(hits.pop(),action)
     ctx.editorShortcut({key,target:{isContentEditable:true}})
@@ -722,3 +722,16 @@ assert.deepEqual(measureTokens('B/D#/E///'),['B/D#','/','E','/','/','/'])
 assert.deepEqual(measureTokens('b/d#/e/g#///'),['B/D#','/','E/G#','/','/','/'])
 assert.deepEqual(measureTokens('A / C#'),['A','/','C#'])
 assert.deepEqual(measureTokens('A/Em'),['A','/','Em'])
+assert.equal(beatError('6/8',measureTokens('B/D#/E///').length),'')
+assert.equal(beatError('4/4',measureTokens('Bm//C').length),'')
+assert.match(beatError('4/4',measureTokens('Bm///C').length),/5 beats/)
+assert.match(beatError('3/4',4),/4 beats/)
+{
+  const part={name:'Intro',body:'[[| D  /  /  F#]]',emphasis:{0:{symbols:[4],customMeasures:[0]}}}
+  const chart={...base('Beats'),key:'D',from:'D',parts:[part]}
+  const notes=layout(chart).flat().flatMap(r=>r.runs).filter(r=>['D','/','F#'].includes(r.t))
+  assert.deepEqual(notes.map(r=>[r.t,r.b]),[['D',false],['/',false],['/',false],['F#',true]])
+  const line=makeLine({chords:'| D  /  /  F#',emphasis:part.emphasis[0]})
+  assert.ok(line.symbols[0].freeMeter)
+  assert.ok(line.symbols[4].bold)
+}

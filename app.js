@@ -886,6 +886,9 @@ function quickDisplay(mode){
     input.value=''
   }
   input.hidden=mode!=='chords'
+  quick.custom=!!(quick.replacing&&l.symbols[barBounds(l,quick.replacing).start]?.freeMeter)
+  showCustom(input.hidden&&picked.t?!!l.symbols[barBounds(l,picked.t).start]?.freeMeter:quick.custom)
+  $('quickCustom').hidden=input.hidden&&!picked.t
   $('quickChords').setAttribute('aria-pressed',String(mode==='chords'))
   $('quickLyrics').setAttribute('aria-pressed',String(mode==='lyrics'))
   for(const line of draft)line.row.classList.toggle('currentLine',line===l)
@@ -980,10 +983,14 @@ function enterMeasure(){
   const {start,end}=target?barBounds(l,target):{end:l.symbols.length}
   const at=replacing?start+1:end
   const entries=makeLine({chords:bar}).symbols
+  if(!quick.custom){
+    const error=replacing?measureError(l,replacing,entries.length-1,false):beatError(song.meter,entries.length-1)
+    if(error){$('quickInfo').textContent=error;return}
+  }
   for(const t of entries)if(!t.bar&&t.name!=='/')t.typed=true
   if(replacing){
     entries.shift()
-    if(entries.length===end-at&&entries.every((t,i)=>t.name===l.symbols[at+i].name)){
+    if(!!l.symbols[start]?.freeMeter===quick.custom&&entries.length===end-at&&entries.every((t,i)=>t.name===l.symbols[at+i].name)){
       quick.cursor=replacing
       quick.replacing=null
       input.value=''
@@ -1004,6 +1011,8 @@ function enterMeasure(){
     $('quickInfo').textContent=replacing?'Measure too wide · Shorten it or press Esc':'Line full · Press ↓ to continue on the next line'
     return
   }
+  const marker=replacing?l.symbols[start]:entries[0]
+  if(marker)marker.freeMeter=quick.custom
   if(!replacing&&at<l.symbols.length){
     const inserted=l.symbols.slice(0,at).filter(t=>t.bar).length
     for(const cue of l.cues)if(cue.bar>=inserted)cue.bar++
@@ -1195,7 +1204,7 @@ const shortcutGroups={
     ['Enter','Move a chord or note down a line'],
     ['Space','Nudge a chord right'],['⇧ Space','Nudge a chord left'],
     ['⇧ Click','Select more words or measures'],
-    ['⌘ B','Bold'],['⌘ I','Italic'],['⌘ U','Underline']
+    ['⌘ B','Bold'],['⇧ ⌘ B','Bold only the selected beat'],['⌘ I','Italic'],['⌘ U','Underline']
   ]
 }
 for(const [title,rows] of Object.entries(shortcutGroups)){

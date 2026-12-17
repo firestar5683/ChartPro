@@ -71,7 +71,7 @@
 <div class="flex"><select id="quickSection" aria-label="Quick input section"></select>
 <button id="quickChords" title="Enter measures (M)">Measures</button><button id="quickLyrics" title="Enter lyrics (L)">Lyrics</button>
 <input id="quickMeasure" aria-label="Measure" placeholder="Gsus / / G" autocomplete="off" spellcheck="false" hidden>
-<span id="quickInfo" role="status"></span></div>
+<button type="button" id="quickCustom" aria-pressed="false" title="Allow extra beats in this measure only">Custom Measure</button><span id="quickInfo" role="status"></span></div>
 </div>
 <div id="status" hidden></div>
 <div id="overflow" role="alert" hidden></div>
@@ -134,7 +134,7 @@
 <label class="check"><input type="checkbox" id="bold"> Bold section</label><label class="check"><input type="checkbox" id="italic"> Italic lyrics</label><label class="check"><input type="checkbox" id="page"> New page</label></div>
 <div class="flex" id="marking"><button type="button" id="ring">Hit &amp; ring</button><button type="button" id="stop">Hit &amp; stop</button><button type="button" id="push">Syncopation</button><button type="button" id="hold">@ Fermata</button>
 <div class="spacer"></div><button type="button" id="earlier" hidden>← Measure</button><button type="button" id="later" hidden>Measure →</button><button type="button" id="cutChord">Remove chord</button></div>
-<div class="flex" id="insert"><button type="button" id="addChord">＋ Chord</button><button type="button" id="addBar">＋ Measure</button><button type="button" id="addLine">＋ Line</button><button type="button" id="addNote" title="Type a note above the selected measure">＋ Note</button><button type="button" id="beat4">Beat 4</button><button type="button" id="meterMark">2/4</button><button type="button" id="partialBold" title="Click a chord or highlight lyrics · ⌘B">Bold text</button><button type="button" id="lineBold">Bold line</button><button type="button" id="clearLines" hidden>Clear selection</button></div>
+<div class="flex" id="insert"><button type="button" id="addChord">＋ Chord</button><button type="button" id="addBar">＋ Measure</button><button type="button" id="addLine">＋ Line</button><button type="button" id="addNote" title="Type a note above the selected measure">＋ Note</button><button type="button" id="customMeasure" aria-pressed="false" title="Allow extra beats in this measure only">Custom Measure</button><button type="button" id="beat4">Beat 4</button><button type="button" id="meterMark">2/4</button><button type="button" id="partialBold" title="Click a chord or highlight lyrics · ⌘B">Bold text</button><button type="button" id="beatBold" title="Bold only the selected beat · ⇧⌘B">Bold beat</button><button type="button" id="lineBold">Bold line</button><button type="button" id="clearLines" hidden>Clear selection</button></div>
 <div id="score" tabindex="-1"></div>
 <p id="editHint" role="status"></p>
 <div class="flex"><button id="inherit" value="inherit" formnovalidate hidden>Reset to Band</button><button id="delete" type="button">Remove</button><button id="duplicate" type="button">Duplicate</button><button id="split" type="button">New section…</button><div class="spacer"></div><button value="cancel">Cancel</button><button class="primary" value="ok">Apply</button></div>

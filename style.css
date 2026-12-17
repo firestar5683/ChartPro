@@ -333,9 +333,9 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 #quickInfo{font-size:12px}
 #quickSection{max-width:180px}
 #quickMeasure{width:155px}
-#shortcutDialog{width:min(735px,94vw);max-height:90vh}
+#shortcutDialog{width:min(735px,94vw);max-height:94vh}
 #shortcutTitle{margin:0;font-size:19px;letter-spacing:-.4px}
-#shortcutGroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(285px,1fr));gap:20px 32px;margin:19px 0}
+#shortcutGroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(285px,1fr));gap:15px 32px;margin:14px 0}
 #shortcutGroups h3{color:var(--ink);font-size:14px;margin:0 0 5px}
 #shortcutGroups>div>div{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid var(--line);padding:3px 0;font-size:12px}
 #shortcutGroups kbd{white-space:pre;min-width:24px;text-align:center;font:600 12px -apple-system,sans-serif;padding:2px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--soft)}
