@@ -740,22 +740,26 @@ $('edit').onclose=()=>{
 }
 $('delete').onclick=()=>$('edit').close('delete')
 $('duplicate').onclick=()=>$('edit').close('duplicate')
-function exportFiles(word=false){
-  try{
+function chartFiles(word=false,format=$('format').value){
     if(!$('overflow').hidden)throw Error($('overflow').textContent)
     if(!song.title.trim()||!/^[1-9]\d?\/(?:1|2|4|8|16|32)$/.test(song.meter)||!$('bpm').checkValidity())throw Error('Check the title, meter and tempo.')
     const files=[]
     for(const acoustic of word?[preview]:song.acoustic?[false,true]:[false]){
       const pages=layout(song,acoustic)
-      if(!word&&$('format').value!=='DOCX')files.push({acoustic,pages})
-      if(word||$('format').value!=='PDF')files.push({acoustic,word:docx(pages),footer:pages.length>1?wordFooter():''})
+      if(!word&&format!=='DOCX')files.push({acoustic,pages})
+      if(word||format!=='PDF')files.push({acoustic,word:docx(pages),footer:pages.length>1?wordFooter():''})
     }
     const title=song.title.trim().replace(/\s+\([^()]+\)$/,'')||song.title
-    send('export',{title,files,open:word,id:song.id})
+    return {title,files}
+}
+function exportFiles(word=false){
+  try{
+    send('export',{...chartFiles(word),open:word,id:song.id})
   }catch(e){fail(e)}
 }
 $('word').onclick=()=>exportFiles(true)
 $('export').onclick=()=>exportFiles()
+$('markings').onclick=()=>send('markings')
 $('library').onclick=()=>send('library')
 $('chooseFolder').onclick=$('welcomeChoose').onclick=()=>send('chooseFolder')
 $('skipFolder').onclick=()=>$('welcome').close()

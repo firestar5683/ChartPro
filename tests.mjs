@@ -449,3 +449,39 @@ const closeFit={...base('Close'),parts:['Verse 1','Chorus 1','Verse 2','Bridge']
 assert.equal(layout(closeFit,false,null,true).length,3)
 assert.equal(layout({...closeFit,chorusSpace:false}).length,2)
 console.log('Chorus gaps, page fit and printed click tempo passed.')
+
+const services=vm.runInNewContext(fs.readFileSync('planning.js','utf8')+'\nservicesLibrary',{$:()=>({})})
+const writes=[]
+let attachments=[],newKey=false
+const library=services(async m=>{
+  if(m.op==='list'){
+    if(m.path.endsWith('/keys'))return {data:newKey?[{id:'5',attributes:{starting_key:'Bb'}}]:[]}
+    if(m.path.endsWith('/attachments'))return {data:attachments}
+    return {data:[{id:'1',attributes:{title:'Example'}}]}
+  }
+  if(m.op==='upload')return {data:[{id:'sample'}]}
+  writes.push(m.path)
+  if(m.data.type==='Key'){
+    assert.equal(m.data.attributes.starting_key,'Bb')
+    newKey=true
+    return {data:{type:'Key',id:'5'}}
+  }
+  const data={...m.data,id:String(writes.length)}
+  attachments.push(data)
+  return {data}
+})
+assert.equal((await library.matches({title:'Example',ccli:'123'})).length,1)
+const plan={songID:'1',arrID:'2',chart:{key:'Bb'},files:[{name:'Band.pdf'},{name:'Acoustic.pdf'}],known:[]}
+await library.publish(plan,()=>{})
+const keyPath='/songs/1/arrangements/2/keys'
+assert.deepEqual(writes,[keyPath,keyPath+'/5/attachments',keyPath+'/5/attachments'])
+await assert.rejects(library.publish(plan,()=>{}),/key list changed/)
+plan.keyID='5'
+await assert.rejects(library.publish(plan,()=>{}),/matching file/)
+assert.equal(writes.length,3)
+plan.files=[{name:'Other.pdf'}]
+await library.publish(plan,()=>{})
+assert.equal(writes[3],keyPath+'/5/attachments')
+const interrupted=services(async m=>{if(m.op==='upload')throw Error('Offline');return {data:m.path.endsWith('/keys')?[{id:'5',attributes:{starting_key:'Bb'}}]:[]}})
+await assert.rejects(interrupted.publish(plan,()=>{}),/Offline/)
+console.log('Services key creation, reuse, paired attachments, duplicate guards and interrupted upload passed.')

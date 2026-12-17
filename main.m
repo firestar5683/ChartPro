@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#import <PDFKit/PDFKit.h>
 #import "Catalog.h"
 #import <Sparkle/Sparkle.h>
 
@@ -62,11 +63,14 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
 }
 
 #import "Library.h"
+#import "Planning.h"
 
 @interface Master:NSObject<NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKScriptMessageHandler,WKNavigationDelegate,WKUIDelegate>
 @property NSWindow *window;
 @property WKWebView *view;
 @property Catalog *catalog;
+@property Planning *planning;
+@property NSPanel *markings;
 @property SPUStandardUpdaterController *updates;
 @property NSArray<NSURL *> *libraryFiles;
 @property NSUInteger scan;
@@ -114,6 +118,7 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
     config.websiteDataStore=WKWebsiteDataStore.nonPersistentDataStore;
     [config.userContentController addScriptMessageHandler:self name:@"master"];
     [config.userContentController addScriptMessageHandlerWithReply:self contentWorld:WKContentWorld.pageWorld name:@"storage"];
+    [config.userContentController addScriptMessageHandlerWithReply:self contentWorld:WKContentWorld.pageWorld name:@"planning"];
     _view=[[WKWebView alloc]initWithFrame:_window.contentView.bounds configuration:config];
     _view.navigationDelegate=self;_view.UIDelegate=self;
     _window.contentView=_view;
@@ -185,6 +190,11 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
 }
 -(void)userContentController:(WKUserContentController *)c didReceiveScriptMessage:(WKScriptMessage *)msg replyHandler:(void (^)(id,NSString *))reply {
     if(!msg.frameInfo.mainFrame||![msg.frameInfo.request.URL isFileURL]){reply(nil,@"Invalid save request.");return;}
+    if([msg.name isEqual:@"planning"]){
+        if(testing){reply(nil,@"Offline test.");return;}
+        if(!_planning){_planning=[Planning new];_planning.window=_window;}
+        [_planning handle:msg.body reply:reply];return;
+    }
     NSDictionary *s=msg.body[@"song"];
     NSUUID *uid=[[NSUUID alloc]initWithUUIDString:s[@"id"]];
     if(!uid){reply(nil,@"Invalid chart identifier.");return;}
@@ -263,6 +273,21 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
     }else if([op isEqual:@"folder"]){[NSWorkspace.sharedWorkspace openURL:root];}
     else if([op isEqual:@"updates"]){[_updates checkForUpdates:nil];}
     else if([op isEqual:@"stop"]){[_catalog cancel];}
+    else if([op isEqual:@"markings"]){
+        if(!_markings){
+            NSURL *url=[NSBundle.mainBundle URLForResource:@"Rhythmic Markings" withExtension:@"pdf"];
+            PDFDocument *doc=url?[[PDFDocument alloc]initWithURL:url]:nil;
+            if(!doc){[self fail:@"Could not open the rhythmic markings reference."];return;}
+            CGFloat h=MIN(800,(_window.screen?:NSScreen.mainScreen).visibleFrame.size.height-60);
+            _markings=[[NSPanel alloc]initWithContentRect:NSMakeRect(0,0,h*612/792,h) styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
+            _markings.title=@"Rhythmic Markings Key Chart";
+            _markings.releasedWhenClosed=NO;
+            PDFView *pdf=[[PDFView alloc]initWithFrame:_markings.contentView.bounds];
+            _markings.contentView=pdf;pdf.document=doc;pdf.autoScales=YES;
+            [_markings center];
+        }
+        [_markings makeKeyAndOrderFront:nil];
+    }
     else if([op isEqual:@"search"]||[op isEqual:@"listen"]){[_catalog query:m[@"query"] listen:[op isEqual:@"listen"]];}
     else if([op isEqual:@"signin"]){[_catalog signIn];}
     else if([op isEqual:@"checkVocal"])[_catalog checkVocal:m[@"number"]];

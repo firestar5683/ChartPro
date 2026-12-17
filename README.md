@@ -28,7 +28,19 @@ Word import works with .docx and .doc charts that have bar lines above lyrics an
 4. Choose **Listen** to search YouTube in Chrome for the title and artist while you work on the chart. SongSelect search, downloading and listening require internet access. Click **Tap Tempo** beside Listen, then keep clicking or press Space on each beat. The BPM updates after two taps. Click the metronome icon to start or stop a steady click. **Apply Subdivision** doubles the click rate in 4/4 and triples it in 6/8. The printed BPM follows the click. The BPM field holds the base tempo, and the switch is saved with the chart. Both tempo tools work offline. Click the **Piano** icon beside the metronome to open a two-octave keyboard below the chart. Click the keys to check notes without changing the chart.
 5. Export PDF, DOCX or both. With Acoustic version checked, Export writes both arrangements for every format you select. Manual spacing is shared, with extra room for wider chords. Open in Word creates a separate editable copy of the visible version. Later Word edits do not sync back.
 
-Files live in `~/Documents/ChartPro/Songs` and `Exports`. Importing a .chart starts a separate draft. Re-exporting keeps previous versions. Keep the private library, licensed charts and recordings separate from the code. No Planning Center writes are implemented.
+Files live in `~/Documents/ChartPro/Songs` and `Exports`. Importing a .chart starts a separate draft. Re-exporting keeps previous versions. Keep the private library, licensed charts and recordings separate from the code.
+
+**Rhythmic markings** at the bottom right opens an offline copy of the notation guide in a separate panel.
+
+## Planning Center Services (preview)
+
+An organization administrator must [register a public OAuth application](https://api.planningcenteronline.com/oauth/applications) with the redirect URI `io.github.firestar5683.chartpro://oauth/callback`. ChartPro uses PKCE and requests Services access. Enter the public client ID under **Planning Center → One-time setup**. For a preconfigured build, set `ServicesClientID` in Info.plist. Never supply a client secret or personal token.
+
+1. Open a chart and choose **Planning Center** above Song sections. Sign in through macOS. ChartPro stores the session in Keychain. **Disconnect this Mac** removes the local session.
+2. Choose a matching song and arrangement or create new ones. Matching checks CCLI number and title. Verify the destination before uploading.
+3. Review the concert key and choose **Upload PDFs**. Acoustic version adds a second PDF under the same key. Matching filenames start unchecked. Uploading another copy leaves the old file in place.
+
+Save and Export remain local. Uploads require internet and song editing permissions. If a step fails, completed changes remain in Services. Check the destination before retrying.
 
 ## Review
 

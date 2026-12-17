@@ -241,3 +241,14 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 #orderFit{font-size:12px;color:var(--ink);font-weight:600;line-height:1.5}
 #orderFit.over{color:#a3241b}
 @media(max-height:700px){body:not(.empty) aside{overflow:auto}.arrange{min-height:165px}}
+
+#planning{width:100%;margin-bottom:14px}
+#pcDialog{width:min(490px,90vw);overflow-wrap:anywhere}
+#pcBody{display:grid;gap:11px;border:0;padding:0;margin:18px 0 0;min-width:0}
+#pcBody p,#pcStatus{white-space:pre-line}
+#pcBody p{margin:0}
+#pcBody details>*{margin-top:9px}
+#pcBody summary{cursor:pointer}
+#pcBody button{white-space:normal}
+#pcBody code{user-select:text;-webkit-user-select:text}
+#markings{font-size:11.5px;white-space:nowrap}
