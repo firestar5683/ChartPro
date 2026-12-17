@@ -1000,19 +1000,27 @@ function showMatches(data){
 
 let proposed,focusNote=null,jumpPage=null
 $('suggest').onclick=()=>{
-  const {order,notes}=suggestedOrder(song.parts)
+  const {order,reasons}=suggestedOrder(song.parts)
   proposed=order
   const seen=new Set()
   $('route').replaceChildren()
-  for(const p of order){
+  for(const [i,p] of order.entries()){
     const item=document.createElement('li')
     item.textContent=p.name
-    if(seen.has(p)){item.className='return';item.textContent+=' · repeat'}
+    if(seen.has(p))item.textContent+=' · repeat'
+    if(reasons[i]){
+      item.className='return'
+      const reason=document.createElement('small')
+      reason.textContent=reasons[i]
+      item.append(reason)
+    }
     seen.add(p)
     $('route').append(item)
   }
-  $('orderReason').textContent=notes.join(' ')||'Using the current section list. No clear return directions were found.'
-  $('orderHelp').textContent=(song.order.length?'This replaces your custom order. Undo restores it. ':'')+'Review the sequence before using it. Source sections stay unchanged.'
+  const added=order.length-seen.size
+  $('orderReason').textContent=added?seen.size+' sections + '+added+' suggested repeat'+(added===1?'':'s'):
+    reasons.some(Boolean)?'Highlighted verses follow the turnarounds.':'Same order as Song sections.'
+  $('applyOrder').textContent=song.order.length?'Replace custom order':'Use as custom order'
   $('applyOrder').disabled=!order.length
   $('orderDialog').returnValue=''
   $('orderDialog').showModal()

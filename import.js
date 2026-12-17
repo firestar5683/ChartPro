@@ -20,8 +20,11 @@ function chordPDF(pages,name){
     for(let i=0;i<rs.length;i++){
       const r=rs[i]
       if(pi&&r.text.replace(/\s*\d+$/,'').trim()===first[0].text.trim()&&/\d$/.test(r.text))continue
-      if(heading.test(r.text))directions.push({name:cleanName(r.text),lines:[]})
-      else directions.at(-1)?.lines.push(r.text)
+      if(heading.test(r.text))directions.push({name:cleanName(r.text),lines:[],page:pi+1})
+      else if(directions.length){
+        directions.at(-1).lines.push(r.text)
+        if(/\b(to|repeat)\s+/i.test(r.text))directions.at(-1).page=pi+1
+      }
       if(/^\|/.test(r.text)){
         text+=r.text.replace(/ (sus|\d|\()/g,'$1').replace(/\S+/g,'[$&]')+'\n';continue
       }
@@ -42,18 +45,21 @@ function chordPDF(pages,name){
   }
   const song=readText(text,name)
   numberSections(directions)
-  for(const {name,lines} of directions){
+  for(const {name,lines,page} of directions){
     const part=song.parts.find(p=>p.name===name)
     if(!part)continue
     const body=lines.join(' ')
     const jump=body.match(/\b(?:to|repeat)\s+(Ch\.?|Chorus|Verse|Bridge|Tag)\s*(\d+)\b/i)
     const route={}
-    if(jump)route.target=(/^ch/i.test(jump[1])?'Chorus':cleanName(jump[1]))+' '+jump[2]
+    if(jump){
+      route.target=(/^ch/i.test(jump[1])?'Chorus':cleanName(jump[1]))+' '+jump[2]
+      route.direction=jump[0]
+    }
     if(/\|\|:|:\|\|/.test(body)){
       if(/^\|\|:(?!.*\|\|:).*:\|\|$/.test(body))route.repeat=true
       else route.internal=true
     }
-    if(Object.keys(route).length)part.route=route
+    if(Object.keys(route).length)part.route={...route,guidePage:page}
   }
   song.note='Check PDF spacing, split words and estimated bars. ChordPro gives cleaner lyrics.'
   return song
@@ -183,6 +189,7 @@ function readLead(pages,paths,file){
           if(/D\.?\s*[SC]\.?\s+al/i.test(a.s)){
             route.back=/D\.?\s*S/i.test(a.s)?'DS':'DC'
             route.fine=/fine/i.test(a.s)
+            route.backPage=pi+1
           }else if(/to coda/i.test(a.s))route.toCoda=true
           else if(/^coda$/i.test(a.s)||a.s.includes('\ue048')&&!marks.some(m=>/to coda/i.test(m.s)))route.coda=true
           else if(/^fine$/i.test(a.s))route.fineStop=true
@@ -409,15 +416,23 @@ function combine(text,lead){
 }
 
 function suggestedOrder(parts){
-  const notes=new Set(),order=[]
+  const order=[],reasons=[]
+  function add(part,reason=''){
+    order.push(part)
+    reasons.push(reason)
+  }
+  const source=(name,page)=>name+(page?', p. '+page:'')
   let list=parts.slice()
   const verses=list.filter(p=>p.route?.stacked)
+  const moved=new Map()
   if(verses.length>1&&verses.every((p,i)=>list.indexOf(p)===list.indexOf(verses[0])+i)){
     const turns=list.filter(p=>/^Turnaround/i.test(p.name))
     if(turns.length===verses.length-1&&list.indexOf(turns[0])>list.indexOf(verses.at(-1))){
       list=list.filter(p=>!verses.slice(1).includes(p))
-      turns.forEach((turn,i)=>list.splice(list.indexOf(turn)+1,0,verses[i+1]))
-      notes.add('Stacked verses follow the turnarounds.')
+      turns.forEach((turn,i)=>{
+        list.splice(list.indexOf(turn)+1,0,verses[i+1])
+        moved.set(verses[i+1],'Estimated from verses printed on the same staff')
+      })
     }
   }
   const jump=list.findIndex(p=>p.route?.back)
@@ -426,40 +441,34 @@ function suggestedOrder(parts){
   const coda=list.findIndex((p,i)=>i>=jump&&p.route?.coda)
   for(let i=0;i<list.length;i++){
     const part=list[i],route=part.route||{}
-    order.push(part)
-    if(route.repeat){
-      order.push(part)
-      notes.add(part.name+' repeats once.')
-    }
-    if(route.internal)notes.add('Check the repeat bars inside '+part.name+'.')
+    add(part,moved.get(part))
+    if(route.repeat)add(part,(route.guidePage?source('Chord sheet',route.guidePage):'Lead sheet')+' · Repeat signs around this section')
     if(route.target){
       const matches=list.filter(p=>p.name===route.target)
-      if(matches.length===1&&matches[0]!==part){
-        if(matches[0]!==list[i+1])order.push(matches[0])
-        notes.add(part.name+' returns to '+route.target+'.')
-      }else notes.add('Check the jump to '+route.target+' after '+part.name+'.')
+      if(matches.length===1&&matches[0]!==part&&matches[0]!==list[i+1]){
+        const why=route.direction?'“'+route.direction+'” after '+part.name:part.name+' leads back to '+route.target
+        add(matches[0],source('Chord sheet',route.guidePage)+' · '+why)
+      }
     }
     if(i!==jump)continue
     const from=route.back==='DC'?0:segno
     const next=list[i+1]
+    const ref=source('Lead sheet',route.backPage)
     if(next?.route?.stacked&&from>=0&&list[from].route?.stacked){
       if(!next.route.target&&to>from&&/^Chorus/.test(list[to].name)){
-        order.push(next,list[to]);i++
-        notes.add('The return uses '+next.name+' and '+list[to].name+' before the coda.')
-      }else notes.add('Check the return through '+next.name+' and the coda.')
+        add(next,moved.get(next));i++
+        add(list[to],ref+' · Likely repeat after '+next.name+' based on the coda mark')
+      }
       continue
     }
     const end=route.fine?list.findIndex(p=>p.route?.fineStop):to
-    if(from<0||end<from||end>i||(!route.fine&&coda<0)||route.target){
-      notes.add('Check the return after '+part.name+' in the original.')
-      continue
-    }
-    order.push(...list.slice(from,end+1))
-    notes.add('Return to '+list[from].name+' through '+list[end].name+'. Check the exact ending.')
+    if(from<0||end<from||end>i||(!route.fine&&coda<0)||route.target)continue
+    const reason=ref+' · '+(route.back==='DC'?'Back to the start':'Back to the sign')+' after '+part.name
+    for(const repeated of list.slice(from,end+1))add(repeated,reason)
     if(route.fine)break
     i=Math.max(i,coda-1)
   }
-  return {order,notes:[...notes]}
+  return {order,reasons}
 }
 
 function melodyPitch(step,key){

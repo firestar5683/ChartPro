@@ -427,3 +427,6 @@ for(const available of [true,false]){
   assert.equal(result.results[0].hasVocal,available)
 }
 console.log('Harmony availability is specific to the selected arrangement.')
+
+const explained=suggestedOrder([{name:'Chorus 1'},{name:'Verse 2',route:{target:'Chorus 1',direction:'To Ch.1',guidePage:2}},{name:'Outro',route:{internal:true}}])
+assert.deepEqual(explained.reasons,['','','Chord sheet, p. 2 · “To Ch.1” after Verse 2',''])

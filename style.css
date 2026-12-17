@@ -219,11 +219,12 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 
 #pitchDialog,#orderDialog{width:440px;max-width:90vw}
 #pitchDialog .flex,#orderDialog .flex{justify-content:flex-end;margin-top:18px}
-#route{max-height:42vh;overflow:auto;border-block:1px solid var(--line);padding:6px 0 6px 36px}
+#route{max-height:55vh;overflow:auto;border-block:1px solid var(--line);padding:6px 0 6px 36px}
 #route li{padding:5px}
 #route li::marker{color:var(--ink);font-weight:600}
 #route li.return{background:#e4f3ed;font-weight:600}
-#orderReason,#orderHelp,#pitchDialog p{line-height:1.5;color:#526565}
+#route small{display:block;font-size:12px;font-weight:400;color:#385c53;line-height:1.4;margin-top:3px}
+#orderReason,#pitchDialog p{line-height:1.5;color:#526565}
 #high{font-weight:700;padding-inline:3px}
 #viewHigh{font-size:11px;padding-inline:2px}
 #suggest{margin:7px 0 0 auto}
