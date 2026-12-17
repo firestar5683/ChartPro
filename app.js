@@ -336,7 +336,7 @@ function pageSummary(chart){
 function fitSuggestion(chart){
   if(chart.chorusSpace===false)return ''
   try{
-    if(pageSummary({...chart,chorusSpace:false}).every(p=>p.fits))return 'Turn off “Give Chorus Extra Space” to fit within two pages.'
+    if(pageSummary({...chart,chorusSpace:false}).every(p=>p.fits))return 'Turn off “Give Choruses Extra Space” to fit within two pages.'
   }catch{}
   return ''
 }

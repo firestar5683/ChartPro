@@ -19,7 +19,7 @@ if [[ -n "${GITHUB_RUN_NUMBER:-}" ]]; then
   plutil -replace CFBundleVersion -string "$((999+GITHUB_RUN_NUMBER))" "$app/Contents/Info.plist"
   plutil -replace CFBundleShortVersionString -string "1.0.$((GITHUB_RUN_NUMBER-1))" "$app/Contents/Info.plist"
 fi
-cp "Rhythmic Markings.pdf" app.js planning.js editor.js home.js import.js layout.js music.js songselect.js style.css Chart.icns Credits.rtf vendor/piano/Piano-LICENSE vendor/pdfjs-LICENSE "$res/"
+cp "Rhythmic Markings.pdf" listen.html app.js planning.js editor.js home.js import.js layout.js music.js songselect.js style.css Chart.icns Credits.rtf vendor/piano/Piano-LICENSE vendor/pdfjs-LICENSE "$res/"
 cp "$sparkle/LICENSE" "$res/Sparkle-LICENSE"
 ditto --norsrc --noextattr "$sparkle/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
 python3 - "$res" <<'PY'

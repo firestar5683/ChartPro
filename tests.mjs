@@ -510,3 +510,32 @@ assert.equal(phraseRows(manualPairs).length,8)
 phraseChart.parts[1].squeeze=false
 assert.deepEqual(layout(phraseChart).squeezed,[0,2,3,4,5,6,7,8,9,10,11])
 console.log('Per-section squeeze and manual expansion in compact mode passed.')
+
+const listenPage=fs.readFileSync('listen.html','utf8')
+const controls=new Map()
+const playerContext={document:{hidden:false,getElementById(id){
+  if(!controls.has(id))controls.set(id,{style:{},setAttribute(){}})
+  return controls.get(id)
+}},setTimeout(){},clearTimeout(){},performance:{now:()=>1000}}
+const playback=vm.runInNewContext(listenPage.split('<script>')[1].split('</script>')[0]+`
+let time=20,started=false
+player={getDuration:()=>120,getCurrentTime:()=>time,seekTo:n=>time=n,playVideo:()=>started=true,pauseVideo:()=>started=false}
+tick()
+setMode('loop')
+const initial=[left,right]
+move('a',10)
+move('b',42)
+playing=true
+time=42
+tick()
+const restart=time
+el('seek').onchange({target:{value:90}})
+const outside=[mode,time]
+setMode('repeat')
+stateChanged({data:0})
+const repeat=[time,started]
+document.hidden=true
+stateChanged({data:1})
+JSON.stringify([initial,restart,outside,repeat,started])`,playerContext)
+assert.deepEqual(JSON.parse(playback),[[20,35],10,['',90],[0,true],false])
+console.log('Listen loop handles, seeking, repeat and hidden playback pause passed.')

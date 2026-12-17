@@ -1,11 +1,13 @@
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
+#import "Listen.h"
 
 @interface Catalog : NSObject<WKNavigationDelegate,WKUIDelegate,WKDownloadDelegate>
 @property (weak) NSWindow *window;
 @property (copy) void (^result)(NSString *,id);
 @property WKWebView *web;
 @property NSWindow *panel;
+@property ListenPanel *listener;
 @property NSString *mode,*script,*expected,*kind,*suggestion;
 @property NSArray *items;
 @property NSDictionary *pendingLead;
@@ -94,12 +96,8 @@
     u.queryItems=listen?@[q]:@[q,[NSURLQueryItem queryItemWithName:@"cat" value:@"all"]];
     u.percentEncodedQuery=[u.percentEncodedQuery stringByReplacingOccurrencesOfString:@"+" withString:@"%2B"];
     if(listen){
-        NSWorkspace *ws=NSWorkspace.sharedWorkspace;
-        NSURL *chrome=[ws URLForApplicationWithBundleIdentifier:@"com.google.Chrome"];
-        if(!chrome){[ws openURL:u.URL];return;}
-        [ws openURLs:@[u.URL] withApplicationAtURL:chrome configuration:NSWorkspaceOpenConfiguration.configuration completionHandler:^(NSRunningApplication *app,NSError *err){
-            if(err)[ws openURL:u.URL];
-        }];
+        if(!_listener)_listener=[ListenPanel new];
+        [_listener search:u.URL];
         return;
     }
     [self cancel];_items=nil;_kind=nil;

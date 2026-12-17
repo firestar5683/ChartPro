@@ -21,15 +21,15 @@
 <div class="grid"><div><label for="key">Transpose to</label><div class="keyPicker"><button id="keyDown" aria-label="Transpose down one semitone" title="Down one semitone">−</button><select id="key"></select><button id="keyUp" aria-label="Transpose up one semitone" title="Up one semitone">+</button></div></div><label>Meter<input id="meter" list="times" maxlength="6"></label><label>BPM<input id="bpm" type="number" min="1" max="500" step="any" placeholder="—"></label></div>
 <div class="sourceInfo">Original key <strong id="sourceKey"></strong> <button id="correctKey" class="flat">Correct…</button></div>
 <div class="sourceInfo">Highest melody note <button id="high" class="flat" title="Correct highest melody note"></button><button id="viewHigh" class="flat">View highest note</button></div>
-<label class="check"><input type="checkbox" id="acoustic"> Acoustic version <span class="tip" id="pairHint" hidden>Exports both</span></label>
+<label class="check"><input type="checkbox" id="acoustic"> Acoustic Version <span class="tip" id="pairHint" hidden>Exports both</span></label>
 <select id="capo" aria-label="Acoustic capo"></select>
 <datalist id="times"><option>4/4</option><option>6/8</option><option>3/4</option><option>2/4</option><option>12/8</option></datalist>
 <div class="options" role="group" aria-labelledby="optionsTitle">
 <div class="cap" id="optionsTitle">Options</div>
-<label class="check" title="Keep original extensions such as G2 and Am7 in the chart"><input type="checkbox" id="showTones"> Show non-chord tones</label>
-<label class="check" title="Turn off to show Gsus as G and Asus4/E as A/E"><input type="checkbox" id="showSus" checked> Show sus chords</label>
-<label class="check" title="Turn off to show G/B as G"><input type="checkbox" id="showInversions" checked> Show inversions</label>
-<label class="check"><input type="checkbox" id="chorusSpace" checked> Give Chorus Extra Space</label>
+<label class="check" title="Keep original extensions such as G2 and Am7 in the chart"><input type="checkbox" id="showTones"> Show Non-Chord Tones</label>
+<label class="check" title="Turn off to show Gsus as G and Asus4/E as A/E"><input type="checkbox" id="showSus" checked> Show Sus Chords</label>
+<label class="check" title="Turn off to show G/B as G"><input type="checkbox" id="showInversions" checked> Show Inversions</label>
+<label class="check"><input type="checkbox" id="chorusSpace" checked> Give Choruses Extra Space</label>
 </div>
 </div>
 
@@ -50,7 +50,7 @@
 <section>
 <div class="tools">
 <div id="versions"><button id="band">Band</button><button id="guitar">Acoustic</button><button id="original" hidden>Lead Sheet</button><button id="harmonies" hidden>Harmonies</button></div>
-<span id="summary"></span><button id="play" title="Search YouTube in Chrome">▶ Listen</button>
+<span id="summary"></span><button id="play" title="Choose a recording in the floating YouTube player">▶ Listen</button>
 <div class="tempo">
 <span id="tempoValue"></span>
 <button id="tapTempo" aria-label="Tap Tempo" title="Tap twice or more to set BPM. Press Space to keep tapping.">Tap Tempo</button>

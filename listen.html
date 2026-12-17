@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>ChartPro · Listen</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#203336;font:12px -apple-system;user-select:none;-webkit-user-select:none}
+iframe,#video{display:block;border:0;width:100%;height:calc(100vh - 92px);min-height:200px;background:#111}
+main{padding:5px 10px;display:grid;gap:3px}
+.row{display:flex;gap:6px;align-items:center;height:23px}
+output{font-variant-numeric:tabular-nums;font-size:11px}
+input{accent-color:#126859;cursor:pointer;min-width:0;margin:0}
+#seek{flex:1}
+#volume{flex:1;max-width:82px}
+button,select{border:1px solid #cbd8d5;border-radius:6px;color:inherit;background:white;font:600 11px -apple-system;height:23px;cursor:pointer;padding:0 6px}
+button:disabled,select:disabled{opacity:.55;cursor:default}
+button[aria-pressed=true],#play{background:#116658;color:white;border-color:#116658}
+#play{width:32px}
+#loopRow{color:#126859}
+#track{flex:1;position:relative;height:22px;margin:0 18px;touch-action:none}
+#track:before,#segment{position:absolute;top:9px;left:0;right:0;height:4px;background:#d6dedc;border-radius:3px;content:""}
+#segment{background:#138875}
+#track button{position:absolute;top:2px;height:18px;width:18px;padding:0;background:#116658;color:white;border:none;cursor:ew-resize;touch-action:none}
+#a{transform:translateX(-100%);border-radius:5px 0 0 5px}
+#b{border-radius:0 5px 5px 0}
+#notice{text-align:center;color:#526665;font-size:11px;line-height:23px}
+[hidden]{display:none!important}
+</style>
+<div id="video"></div>
+<main>
+<div class="row"><output id="current">0:00</output><input type="range" id="seek" min="0" max="1" step="0.1" value="0" aria-label="Position" disabled><output id="total">0:00</output></div>
+<div class="row">
+<button id="play" aria-label="Play" disabled>▶</button>
+<button id="repeat" aria-pressed="false" disabled>Repeat</button>
+<button id="loop" aria-pressed="false" disabled>Loop A–B</button>
+<select id="speed" aria-label="Playback speed" disabled><option>1×</option></select>
+<input type="range" id="volume" min="0" max="100" value="100" aria-label="Volume" title="Volume" disabled>
+</div>
+<div id="notice" role="status">Loading YouTube…</div>
+<div class="row" id="loopRow" hidden>
+<output id="start"></output><div id="track"><div id="segment"></div><button id="a" aria-label="Loop start" title="Drag start · arrow keys adjust">A</button><button id="b" aria-label="Loop end" title="Drag end · arrow keys adjust">B</button></div><output id="end"></output>
+</div>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+let player,duration=0,left=0,right=0,mode='',playing=false,scrubbing=false,drag=null,lastJump=-Infinity
+const timeout=setTimeout(()=>problem('YouTube unavailable · Try Open in browser'),15000)
+function problem(text){
+  clearTimeout(timeout)
+  el('notice').textContent=text
+  el('notice').hidden=false
+  el('loopRow').hidden=true
+}
+function drawLoop(){
+  const a=100*left/duration+'%',b=100*right/duration+'%'
+  el('a').style.left=el('segment').style.left=a
+  el('b').style.left=b
+  el('segment').style.right=100*(1-right/duration)+'%'
+  el('start').textContent=clock(left)
+  el('end').textContent=clock(right)
+}
+function jump(time){
+  lastJump=performance.now()
+  player.seekTo(time,true)
+  el('current').textContent=clock(time)
+  el('seek').value=time
+}
+function setMode(next){
+  mode=next
+  for(const id of ['repeat','loop'])el(id).setAttribute('aria-pressed',String(mode===id))
+  el('loopRow').hidden=mode!=='loop'
+  el('notice').hidden=mode==='loop'
+  el('notice').textContent=mode==='repeat'?'Repeating the entire recording':'Loop A–B starts a 15-second loop at the playhead'
+  if(mode==='loop'){
+    left=Math.min(player.getCurrentTime(),duration-1)
+    right=Math.min(duration,left+15)
+    drawLoop()
+  }
+}
+for(const id of ['repeat','loop'])el(id).onclick=()=>setMode(mode===id?'':id)
+function move(id,t){
+  if(id==='a')left=Math.max(0,Math.min(right-1,t))
+  else right=Math.min(duration,Math.max(left+1,t))
+  drawLoop()
+}
+for(const id of ['a','b']){
+  const handle=el(id)
+  handle.onpointerdown=e=>{
+    handle.setPointerCapture(e.pointerId)
+    drag={x:e.clientX,t:id==='a'?left:right}
+  }
+  handle.onpointermove=e=>{
+    if(drag&&handle.hasPointerCapture(e.pointerId))move(id,drag.t+(e.clientX-drag.x)*duration/el('track').clientWidth)
+  }
+  handle.onlostpointercapture=()=>{drag=null}
+  handle.onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+    e.preventDefault()
+    move(id,(id==='a'?left:right)+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?5:1))
+  }
+}
+function tick(){
+  const length=player.getDuration(),time=player.getCurrentTime()
+  if(!Number.isFinite(length)||length<1)return
+  if(duration!==length){
+    duration=length
+    el('total').textContent=clock(duration)
+    el('seek').max=duration
+    for(const id of ['seek','loop','repeat'])el(id).disabled=false
+    if(mode==='loop'&&right>duration)setMode('')
+    if(mode==='loop')drawLoop()
+  }
+  if(scrubbing)return
+  el('current').textContent=clock(time)
+  el('seek').value=time
+  if(playing&&mode==='loop'&&!drag&&performance.now()-lastJump>600&&(time>=right||time<left-.25))jump(left)
+}
+function pausePlayer(){player?.pauseVideo?.()}
+document.onvisibilitychange=()=>{if(document.hidden)pausePlayer()}
+function stateChanged({data}){
+  playing=data===1
+  el('play').textContent=playing?'Ⅱ':'▶'
+  el('play').setAttribute('aria-label',playing?'Pause':'Play')
+  if(document.hidden){if(playing)pausePlayer();return}
+  if(data===0&&mode){jump(mode==='repeat'?0:left);player.playVideo()}
+}
+el('seek').oninput=e=>{scrubbing=true;el('current').textContent=clock(+e.target.value)}
+el('seek').onchange=e=>{
+  scrubbing=false
+  const time=+e.target.value
+  if(mode==='loop'&&(time<left||time>=right))setMode('')
+  jump(time)
+}
+el('seek').onpointercancel=()=>{scrubbing=false}
+el('play').onclick=()=>playing?pausePlayer():player.playVideo()
+el('volume').oninput=e=>{player.unMute();player.setVolume(+e.target.value)}
+el('speed').onchange=e=>player.setPlaybackRate(+e.target.value)
+function ready(){
+  clearTimeout(timeout)
+  el('play').disabled=el('volume').disabled=false
+  el('volume').value=player.isMuted()?0:player.getVolume()
+  const rates=player.getAvailablePlaybackRates()
+  if(rates.length){
+    el('speed').replaceChildren(...rates.map(r=>new Option(r+'×',r,false,r===1)))
+    el('speed').disabled=rates.length<2
+  }
+  setMode('')
+  tick()
+  setInterval(tick,120)
+}
+function onYouTubeIframeAPIReady(){
+  player=new YT.Player('video',{width:'100%',height:'200',videoId:'VIDEO_ID',
+    playerVars:{origin:'APP_ORIGIN',autoplay:1,playsinline:1},
+    events:{onReady:ready,onStateChange:stateChanged,onError:()=>problem('Cannot embed this video · Use Results or Open in browser'),
+      onPlaybackRateChange:e=>el('speed').value=e.data}})
+}
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</html>
