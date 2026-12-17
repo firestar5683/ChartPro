@@ -184,11 +184,14 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 #list .cap{margin:15px 0 6px}
 #list .tip{display:block;margin-top:3px;font-weight:400}
 #pairHint{margin-left:auto;color:var(--ink)}
-#emptyState,.empty :is(.settings,.arrange,.tools,.bottom,#paper,#chartActions){display:none}
+#emptyState,.empty :is(.settings,.arrange,.tools,.bottom>:not(.chartTools),#paper,#chartActions){display:none}
 .empty main{position:relative}
 .empty aside{position:absolute;bottom:0;left:0;width:100%;border:none;background:white;border-top:1px solid var(--line)}
 .empty footer{justify-content:center;gap:20px}
 .empty section{margin-bottom:46px}
+.empty .bottom{display:contents}
+.empty .chartTools{position:absolute;right:14px;bottom:7px}
+.chartTools{margin-left:auto}
 .empty #stage{display:grid;place-items:center}
 .empty #emptyState{display:block;text-align:center}
 #emptyState h1{font-size:25px;letter-spacing:-.7px;margin:16px 0 8px}
