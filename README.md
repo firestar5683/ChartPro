@@ -34,7 +34,7 @@ Files live in `~/Documents/ChartPro/Songs` and `Exports`. Importing a .chart sta
 
 ## Planning Center Services (preview)
 
-An organization administrator must [register a public OAuth application](https://api.planningcenteronline.com/oauth/applications) with the redirect URI `io.github.firestar5683.chartpro://oauth/callback`. ChartPro uses PKCE and requests Services access. Enter the public client ID under **Planning Center → One-time setup**. For a preconfigured build, set `ServicesClientID` in Info.plist. Never supply a client secret or personal token.
+ChartPro includes its public OAuth client ID and uses PKCE. Each user signs in with their own Planning Center account and authorizes Services access. No personal token or client secret is needed.
 
 1. Open a chart and choose **Planning Center** above Song sections. Sign in through macOS. ChartPro stores the session in Keychain. **Disconnect this Mac** removes the local session.
 2. Choose a matching song and arrangement or create new ones. Matching checks CCLI number and title. Verify the destination before uploading.

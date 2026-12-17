@@ -110,19 +110,9 @@ function openPlanning(call){
     disconnect.hidden=!state.signedIn
     if(!state.signedIn){
       element('p','Sign in to find a song and upload PDFs to its concert key.')
-      const details=element('details','')
-      details.open=!state.client
-      element('summary','One-time setup',details)
-      element('p','An organization administrator must register ChartPro as a public OAuth app for Services. Use this redirect URI',details)
-      element('code',state.callback,details)
-      const portal=element('button','Open developer account ↗',details)
-      portal.onclick=()=>call({op:'register'})
-      const id=input('Public client ID',state.client)
-      details.append(id.parentNode)
-      element('p','Use only the public ID. Never enter a secret or password here.',details)
       button('Sign in to Planning Center',async()=>{
         message.textContent='Finish signing in with Planning Center…'
-        await call({op:'login',client:id.value.trim()})
+        await call({op:'login'})
         await init()
       },true)
       return

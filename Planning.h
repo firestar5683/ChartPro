@@ -41,7 +41,7 @@ static NSDictionary *pcItem(void){
         id obj=d.length?[NSJSONSerialization JSONObjectWithData:d options:0 error:nil]:nil;
         if(code<200||code>=300||![obj isKindOfClass:NSDictionary.class]){
             NSString *detail=code==401?@"Sign in again.":code==403?@"Check Services song permissions.":code==429?@"Try again in a minute.":@"Check the selected song, arrangement and key.";
-            if([r.URL.path isEqual:@"/oauth/token"])detail=@"Check the public client ID and sign in again.";
+            if([r.URL.path isEqual:@"/oauth/token"])detail=@"Disconnect this Mac and sign in again.";
             reply(nil,[NSString stringWithFormat:@"Planning Center (%ld). %@",(long)code,detail]);return;
         }
         reply(obj,nil);
@@ -89,10 +89,6 @@ static NSDictionary *pcItem(void){
 }
 -(void)handle:(NSDictionary *)m reply:(PCReply)reply {
     NSString *op=m[@"op"];
-    if([op isEqual:@"register"]){
-        [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://api.planningcenteronline.com/oauth/applications"]];
-        reply(@YES,nil);return;
-    }
     if([op isEqual:@"disconnect"]){
         OSStatus s=SecItemDelete((__bridge CFDictionaryRef)pcItem());
         if(s!=errSecSuccess&&s!=errSecItemNotFound){reply(nil,@"Unable to remove the Keychain entry.");return;}
@@ -106,12 +102,10 @@ static NSDictionary *pcItem(void){
             if(status==errSecSuccess)_tokens=[NSJSONSerialization JSONObjectWithData:CFBridgingRelease(saved) options:0 error:nil];
             else if(status!=errSecItemNotFound){reply(nil,@"Allow Keychain access to restore Planning Center.");return;}
         }
-        reply(@{@"client":self.client,@"signedIn":@(_tokens!=nil),@"callback":pcCallback},nil);return;
+        reply(@{@"signedIn":@(_tokens!=nil)},nil);return;
     }
     if([op isEqual:@"login"]&&!_tokens){
-        NSString *client=m[@"client"];
-        if(![client isKindOfClass:NSString.class]||[client rangeOfString:@"^[A-Za-z0-9_-]{5,200}$" options:NSRegularExpressionSearch].location==NSNotFound){reply(nil,@"Enter the public application ID.");return;}
-        [NSUserDefaults.standardUserDefaults setObject:client forKey:@"ServicesClientID"];
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:@"ServicesClientID"];
         [self login:reply];return;
     }
     if(!_tokens){reply(nil,@"Sign in to Planning Center.");return;}
