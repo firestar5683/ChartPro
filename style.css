@@ -134,8 +134,10 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 .scoreLine input.symbol:hover,.scoreLine input.symbol.chosen{box-shadow:0 0 0 2px #57a18b;background:#fff}
 .scoreLine input.symbol:focus{cursor:grab;box-shadow:0 0 0 2px var(--ink);background:white;color:#12372d}
 .scoreLine .words{white-space:pre;overflow-x:auto;scrollbar-width:none;height:26px;line-height:24px;outline:none;cursor:text;-webkit-user-select:text;user-select:text;border-bottom:1px dashed #dce4e1;border-radius:0}
+.scoreLine .words:not(:focus){cursor:grab}
 .scoreLine .words:empty:before{content:"Lyrics";color:#788583;pointer-events:none}
 .scoreLine .words:focus{background:#f6faf9;border-color:var(--ink)}
+.scoreLine .words.spacing{cursor:grabbing;caret-color:transparent;user-select:none;-webkit-user-select:none;background:linear-gradient(to right,transparent var(--word),var(--ink) var(--word) calc(var(--word) + 1px),#d6efe7 calc(var(--word) + 1px))}
 .scoreLine .above{position:absolute;transform:translateX(-50%);font:bold 16px Arial;color:#27524a;text-align:center}
 .scoreLine input.above{cursor:grab;touch-action:none;-webkit-user-drag:none;height:20px;background:#f5f8f7;min-width:42px}
 .scoreLine input.above:focus{box-shadow:0 0 0 1px var(--ink)}

@@ -58,7 +58,7 @@ function editedSection(){
   }
   return {emphasis:Object.keys(emphasis).length?emphasis:undefined,name:$('partName').value.trim(),body:lines.join('\n'),bold:$('bold').checked,italic:$('italic').checked,page:$('page').checked}
 }
-function editorHint(text='Drag chords for spacing or between lines. Drag cues to another measure. Use ⌘B, ⌘I or ⌘U to toggle formatting.'){
+function editorHint(text='Drag a word to shift it and the rest of the line. Click to edit or select text. Option-drag to adjust spacing while editing.'){
   $('editHint').textContent=text
   $('editHint').classList.toggle('error',!!arguments.length)
 }
@@ -236,14 +236,7 @@ function toggleFormat(key){
       if(key==='u')set('underline',enabled)
       paintWords(l)
       if(!selectedLines.size){
-        const range=document.createRange()
-        let offset=0
-        for(const child of l.input.childNodes){
-          const node=child.firstChild||child,end=offset+node.length
-          if(indices[0]>=offset&&indices[0]<end)range.setStart(node,indices[0]-offset)
-          if(indices.at(-1)<end){range.setEnd(node,indices.at(-1)+1-offset);break}
-          offset=end
-        }
+        const range=wordRange(l.input,indices[0],indices.at(-1)+1)
         const selection=window.getSelection()
         selection.removeAllRanges();selection.addRange(range)
       }
@@ -251,6 +244,78 @@ function toggleFormat(key){
     positionLine(l)
   }
   updatePartialBold()
+}
+function wordRange(input,start,stop){
+  const range=document.createRange()
+  let offset=0
+  for(const child of input.childNodes){
+    const node=child.firstChild||child,end=offset+node.length
+    if(start>=offset&&start<end)range.setStart(node,start-offset)
+    if(stop<=end){range.setEnd(node,stop-offset);break}
+    offset=end
+  }
+  return range
+}
+function lyricSpacing(l,start){
+  const text=l.lyrics,dirty=l.dirty
+  const marks=textMarks.map(key=>l[key])
+  const gap=text.slice(0,start).match(/ *$/)[0].length
+  const min=gap<start?1-gap:-gap
+  const space=width(' ',12,l.heavy)*editScale
+  const max=Math.max(0,Math.floor((parseFloat(l.input.style.width)-lyricWidth(l))/space))
+  return dx=>{
+    const by=Math.min(max,Math.max(min,Math.round(dx/space)))
+    l.lyrics=text.slice(0,start-gap)+' '.repeat(gap+by)+text.slice(start)
+    textMarks.forEach((key,k)=>{
+      l[key]=marks[k].filter(i=>i<start+by||i>=start).map(i=>i<start?i:i+by)
+    })
+    l.dirty=dirty||by!==0
+    return start+by
+  }
+}
+function grabWord(e,l){
+  const el=l.input
+  if(e.button!==0||!e.isPrimary||e.shiftKey||e.ctrlKey||e.metaKey||(!e.altKey&&document.activeElement===el))return
+  const match=[...l.lyrics.matchAll(/\S+/g)].find(m=>{
+    const r=wordRange(el,m.index,m.index+m[0].length).getBoundingClientRect()
+    return e.clientX>=r.left&&e.clientX<=r.right
+  })
+  if(!match)return
+  const move=lyricSpacing(l,match.index)
+  let moved=false
+  el.setPointerCapture(e.pointerId)
+  function slide(ev){
+    const dx=ev.clientX-e.clientX
+    if(!moved&&Math.abs(dx)<5)return
+    ev.preventDefault()
+    moved=true
+    window.getSelection().removeAllRanges()
+    el.classList.add('spacing')
+    const start=move(dx)
+    paintWords(l)
+    positionLine(l)
+    const x=wordRange(el,start,start+1).getBoundingClientRect().left-el.getBoundingClientRect().left
+    el.style.setProperty('--word',x+'px')
+  }
+  function finish(ev){
+    if(ev.type==='pointerup')slide(ev)
+    el.onpointermove=el.onpointerup=el.onlostpointercapture=el.onpointercancel=null
+    window.removeEventListener('blur',finish)
+    document.removeEventListener('keydown',escape,true)
+    if(el.hasPointerCapture(e.pointerId))el.releasePointerCapture(e.pointerId)
+    if(!moved)return
+    if(ev.type!=='pointerup'){move(0);paintWords(l);positionLine(l)}
+    el.classList.remove('spacing')
+    el.blur()
+    window.getSelection().removeAllRanges()
+  }
+  function escape(ev){
+    if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();finish(ev)}
+  }
+  el.onpointermove=slide
+  el.onpointerup=el.onpointercancel=el.onlostpointercapture=finish
+  window.addEventListener('blur',finish)
+  document.addEventListener('keydown',escape,true)
 }
 function paintWords(l){
   l.input.replaceChildren()
@@ -286,12 +351,15 @@ function keepNextPosition(l,t,before){
   const diff=width(before,12,l.heavy)-width(symbolText(t),12,l.heavy)
   next.gap=Math.max(1,next.gap+Math.round(diff/width(' ',12,l.heavy)))
 }
+function lyricWidth(l){
+  return lyricPieces(l.lyrics,l.strong,l.heavy,l.slant,l).reduce((sum,r)=>sum+width(r.t,12,r.b,r.i),0)*editScale
+}
 function positionLine(l){
   const px=(text)=>width(text,12,l.heavy)*editScale
   const offset=l.symbols[0]?.prefix&&!l.symbols[0].gap?width('||: ',12,true)*editScale:0
   l.input.style.marginLeft=parseFloat(l.track.style.marginLeft)+offset+'px'
   l.input.style.width=l.max-offset+'px'
-  const textWidth=offset+lyricPieces(l.lyrics,l.strong,l.heavy,l.slant,l).reduce((sum,r)=>sum+width(r.t,12,r.b,r.i),0)*editScale
+  const textWidth=offset+lyricWidth(l)
   let x=0
   for(const t of l.symbols){
     x+=px(' ')*t.gap
@@ -512,6 +580,8 @@ function paintEditor(focus){
     const words=l.input=editorElement(row,'div','words')
     words.contentEditable='plaintext-only'
     words.spellcheck=false
+    words.title='Drag a word to move it and the words after it · Click to edit · Option-drag while editing'
+    words.onpointerdown=e=>grabWord(e,l)
     words.setAttribute('role','textbox')
     words.setAttribute('aria-label','Line '+(i+1)+' lyrics')
     Object.assign(words.style,{marginLeft:indent+'px',width:l.max+'px',fontWeight:l.heavy?'bold':'normal',fontStyle:l.slant?'italic':'normal'})
