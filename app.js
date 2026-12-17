@@ -20,6 +20,7 @@ function start(s){
   if(!Array.isArray(s.unused)||!s.unused.every(r=>r&&['parts','order'].includes(r.k)&&Number.isInteger(r.i)&&typeof r.part?.name==='string'&&typeof r.part.body==='string'))throw Error('Invalid unused sections.')
   document.body.classList.remove('empty')
   stopMetro();resetTaps()
+  original=null;originalView=false
   song=s;preview=false;undos=[];zoom=1
   song.id??=crypto.randomUUID()
   render();$('stage').scrollTop=0;document.querySelector('.arrange').scrollTop=0
@@ -218,15 +219,25 @@ $('undo').onclick=()=>{if(undos.length){song=undos.pop();save();render()}}
 function draw(){
   if(!song)return
   if(!song.acoustic)preview=false
-  $('band').className=preview?'':'active'
-  $('guitar').className=preview?'active':''
+  $('original').hidden=!song.hasLead
+  $('original').className=originalView?'active':''
+  $('band').className=preview||originalView?'':'active'
+  $('guitar').className=preview&&!originalView?'active':''
   $('guitar').hidden=!song.acoustic
   syncTempo()
   $('summary').textContent=preview?$('capo').selectedOptions[0]?.text:song.key+'  ·  '+song.meter
+  $('reviewLead').hidden=!song.reviewSections||!song.hasLead||originalView
   $('note').textContent=song.note?.startsWith('Matched SongSelect lyric lines')?'':song.note||''
   const sheet=$('paper')
   sheet.replaceChildren();sheet.classList.remove('warning')
   $('export').disabled=$('word').disabled=!active().length
+  if(originalView){
+    $('summary').textContent='Original PDF'
+    $('count').textContent=''
+    if(original)drawOriginal(sheet,original)
+    else sheet.textContent='Opening lead sheet…'
+    return
+  }
   if(!active().length){
     sheet.textContent='Drag a section into Custom order to begin, or click Append all.'
     $('count').textContent='';return
@@ -454,8 +465,46 @@ for(const k of ['acoustic','custom','showTones','showSus','showInversions']){
     if(k==='custom')document.querySelector('.arrange').scrollTop=0
   })
 }
-$('band').onclick=()=>{preview=false;draw()}
-$('guitar').onclick=()=>{preview=true;draw()}
+let originalView=false,original,chartScroll=0
+async function drawOriginal(sheet,bytes){
+  const container=document.createElement('div')
+  sheet.append(container)
+  const scale=Math.min(($('stage').clientWidth-46)/612,1.4)*zoom
+  sheet.style.width=612*scale+'px'
+  let doc
+  try{
+    doc=await pdfjsLib.getDocument({data:bytes.slice(),isEvalSupported:false,disableFontFace:true}).promise
+    if(doc.numPages>30)throw Error()
+    for(let i=1;i<=doc.numPages&&container.isConnected;i++){
+      const page=await doc.getPage(i)
+      if(!container.isConnected)return
+      const viewport=page.getViewport({scale:1224*scale/page.getViewport({scale:1}).width})
+      if(viewport.height>10000)throw Error()
+      const canvas=document.createElement('canvas')
+      canvas.width=viewport.width;canvas.height=viewport.height
+      canvas.className='sheet';canvas.style.width='100%'
+      container.append(canvas)
+      await page.render({intent:'print',canvasContext:canvas.getContext('2d'),viewport}).promise
+    }
+  }catch{container.textContent='Could not display the original PDF.'}
+  finally{await doc?.destroy()}
+}
+$('reviewLead').onclick=()=>$('original').click()
+$('original').onclick=()=>{
+  if(originalView)return
+  chartScroll=$('stage').scrollTop
+  originalView=true
+  draw()
+  $('stage').scrollTop=0
+  if(!original)send('readLead',{id:song.id})
+}
+function showChart(acoustic){
+  const scroll=originalView?chartScroll:$('stage').scrollTop
+  originalView=false;preview=acoustic;draw()
+  $('stage').scrollTop=scroll
+}
+$('band').onclick=()=>showChart(false)
+$('guitar').onclick=()=>showChart(true)
 $('minus').onclick=()=>{zoom=Math.max(.5,zoom-.1);draw()}
 $('plus').onclick=()=>{zoom=Math.min(2,zoom+.1);draw()}
 $('fit').onclick=()=>{zoom=1;draw()}
@@ -476,18 +525,30 @@ $('partName').onkeydown=e=>{
   if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('edit').close('ok')}
 }
 $('add').onclick=()=>openEdit('parts',song.parts.length)
+$('split').onclick=()=>{
+  const n=song[editing.k].filter(p=>/^chorus\b/i.test(p.name)).length+1
+  $('splitName').value='Chorus '+n
+  $('splitDialog').returnValue=''
+  $('splitDialog').showModal()
+  $('splitName').select()
+}
+$('cancelSplit').onclick=()=>$('splitDialog').close()
+$('splitDialog').onclose=()=>{
+  if($('splitDialog').returnValue==='create')$('edit').close('split')
+}
 $('edit').onclose=()=>{
   const {k,i}=editing,action=$('edit').returnValue
-  if(action==='ok'){
-    const p=editedSection()
+  if(action==='ok'||action==='split'){
+    let parts
     try{
-      if(!p.body.trim()||!p.name)throw Error('Enter a section name and lyrics or chords.')
+      parts=action==='split'?splitSections($('splitName').value.trim()):[editedSection()]
+      if(parts.some(p=>!p.body.trim()||!p.name))throw Error('Enter a section name and lyrics or chords.')
       if(draft.some(l=>l.symbols.some(t=>!t.name)))throw Error('Type a chord or choose Remove chord.')
-      layout({...song,custom:false,parts:[p]},preview)
+      layout({...song,custom:false,parts},preview)
     }catch(e){
       editorHint(e.message);$('edit').returnValue='';$('edit').showModal();return
     }
-    change(()=>{if(k==='parts'&&song.custom&&i===song.parts.length)song.order.push(clone(p));song[k][i]=p},i)
+    change(()=>{if(k==='parts'&&song.custom&&i===song.parts.length)song.order.push(...clone(parts));song[k].splice(i,1,...parts)},i)
   }else if(action==='duplicate')change(()=>song[k].splice(i+1,0,{...clone(song[k][i]),page:false}),i+1)
   else if(action==='delete')removeSection(k,i)
 }
@@ -557,7 +618,7 @@ function openCopy(s){
   start(s);save();status('');$('stage').scrollTop=0
   if(testing){song.acoustic=true;song.capo=2;$('format').value='Both';render();exportFiles()}
 }
-async function loadFiles(files,optionalGuide=false){
+async function loadFiles(files,optionalGuide=false,sources=[]){
   try{
     if(!files.length||files.length>2)throw Error('Select one chart or a matching lead and ChordPro pair.')
     status('Reading chart…')
@@ -570,17 +631,21 @@ async function loadFiles(files,optionalGuide=false){
       reader.onerror=()=>fail(Error('Couldn’t read the Word chart.'))
       reader.readAsDataURL(file);return
     }
-    let songs=[]
-    for(let file of files){
+    let leadBytes,leadSource
+    const parsed=await Promise.all(files.map(async(file,i)=>{
       if(file.size>16000000)throw Error('Choose a file smaller than 16 MB.')
       const bytes=new Uint8Array(await file.arrayBuffer())
       if(/\.pdf$/i.test(file.name)){
-        try{songs.push(await readPDF(bytes,file.name))}
-        catch(e){if(!optionalGuide||!songs.length)throw e}
+        try{
+          const parsed=await readPDF(bytes.slice(),file.name)
+          if(parsed.parts[0]?.measures){leadBytes=bytes;leadSource=sources[i]?.bytes}
+          return parsed
+        }catch(e){if(!optionalGuide||!i)throw e}
       }
-      else if(/\.chart$/i.test(file.name))songs.push(JSON.parse(new TextDecoder().decode(bytes)))
-      else songs.push(readText(new TextDecoder().decode(bytes),file.name))
-    }
+      else if(/\.chart$/i.test(file.name))return JSON.parse(new TextDecoder().decode(bytes))
+      else return readText(new TextDecoder().decode(bytes),file.name)
+    }))
+    const songs=parsed.filter(Boolean)
     if(songs[0].parts[0]?.measures&&songs.length===2)songs.reverse()
     let s=songs[0]
     if(songs.length===2){
@@ -589,11 +654,28 @@ async function loadFiles(files,optionalGuide=false){
         if(!useLineGuide(s,songs[0])&&!optionalGuide)throw Error('Choose the lead and chord PDFs for the same arrangement.')
       }else if(!optionalGuide)s=combine(...songs)
     }
+    s.hasLead=!!leadBytes
     openCopy(s)
+    if(leadBytes&&!testing){
+      original=leadBytes
+      const id=s.id
+      if(leadSource)return send('storeLead',{id,bytes:leadSource})
+      const reader=new FileReader()
+      reader.onload=()=>send('storeLead',{id,bytes:reader.result.split(',')[1]})
+      reader.onerror=()=>fail(Error('Could not save the original PDF.'))
+      reader.readAsDataURL(new Blob([leadBytes]))
+    }
   }catch(e){fail(e)}
 }
 window.receive=(action,data)=>{
   try{
+    if(action==='original'){
+      if(data.id!==song?.id)return
+      if(!data.bytes){if(originalView)showChart(preview);return status('Original PDF unavailable.')}
+      original=Uint8Array.from(atob(data.bytes),c=>c.charCodeAt(0))
+      if(originalView)draw()
+      return
+    }
     if(action==='welcome')return $('welcome').showModal()
     if(action==='folderChosen'){
       if($('welcome').open)$('welcome').close()
@@ -610,10 +692,11 @@ window.receive=(action,data)=>{
       showLibrary();return
     }
     if(action==='matches')return showMatches(data)
+    if(action==='checkingSession')return lockSearch(data)
     if(action==='sessionError'){
+      lockSearch(data)
       $('signIn').hidden=false
       $('signIn').textContent='Retry sign-in'
-      message(data)
       return
     }
     if(action==='catalogStatus'){
@@ -621,13 +704,19 @@ window.receive=(action,data)=>{
       else if(data)status(data)
       return
     }
-    if(action==='connected'){$('signIn').hidden=true;message('Signed in to SongSelect.')}
+    if(action==='connected'&&finder.open){
+      $('query').disabled=$('submitSearch').disabled=$('matches').inert=false
+      $('signIn').hidden=true
+      message('Signed in to CCLI. Search by song title or CCLI number.')
+      $('query').focus()
+      $('query').select()
+    }
     if(action==='test')testing=true
     if(action==='error'){$('saved').textContent='';fail(data)}
     if(action==='done')status('Saved in Exports · '+data.join('  ·  '))
     if(action==='incoming'){
       if(finder.open)finder.close()
-      return loadFiles(data.map(f=>new File([Uint8Array.from(atob(f.bytes),c=>c.charCodeAt(0))],f.name)),data.length===2&&!testing)
+      return loadFiles(data.map(f=>new File([Uint8Array.from(atob(f.bytes),c=>c.charCodeAt(0))],f.name)),data.length===2&&!testing,data)
     }
     if(action==='ready'||action==='library'){
       data.sort((a,b)=>b.updated-a.updated)
@@ -647,7 +736,17 @@ const finder=$('finder')
 function message(text){
   $('searchStatus').textContent=text
 }
+function lockSearch(text){
+  $('query').disabled=$('submitSearch').disabled=$('matches').inert=true
+  $('signIn').hidden=true
+  message(text)
+}
+function checkSession(){
+  lockSearch('Checking your CCLI session before search…')
+  send('signin')
+}
 function findSongs(){
+  if($('query').disabled)return
   const query=$('query').value.trim()
   if(!query)return
   $('matches').replaceChildren()
@@ -655,12 +754,12 @@ function findSongs(){
   send('search',{query})
 }
 $('find').onclick=()=>{
+  $('matches').replaceChildren()
+  checkSession()
   finder.showModal()
-  $('query').focus()
-  $('query').select()
 }
 $('searchForm').onsubmit=e=>{e.preventDefault();findSongs()}
-$('signIn').onclick=()=>send('signin')
+$('signIn').onclick=checkSession
 $('cancelSearch').onclick=()=>finder.close()
 finder.onclose=()=>send('stop')
 $('play').onclick=()=>send('listen',{query:[song.title,song.artist].filter(Boolean).join(' ')})

@@ -42,7 +42,7 @@
 </aside>
 <section>
 <div class="tools">
-<div id="versions"><button id="band">Band</button><button id="guitar">Acoustic</button></div>
+<div id="versions"><button id="band">Band</button><button id="guitar">Acoustic</button><button id="original" hidden>Lead Sheet</button></div>
 <span id="summary"></span><button id="play" title="Search YouTube in Chrome">▶ Listen</button>
 <div class="tempo">
 <span id="tempoValue"></span>
@@ -64,7 +64,7 @@
 <div class="flex"><strong>Piano</strong><output id="pianoNote"></output><div class="spacer"></div><button class="flat" id="closePiano" aria-label="Close piano">×</button></div>
 <div id="pianoKeys" role="group" aria-label="Piano keys"></div>
 </div>
-<div class="bottom"><span id="note"></span><span id="count"></span></div>
+<div class="bottom"><span id="note"></span><button id="reviewLead" class="flat" hidden>Check lead sheet</button><span id="count"></span></div>
 </section>
 </main>
 <dialog id="keyDialog"><form method="dialog">
@@ -83,7 +83,11 @@
 <div class="flex" id="insert"><button type="button" id="addChord">＋ Chord</button><button type="button" id="addBar">＋ Measure</button><button type="button" id="addLine">＋ Line</button><button type="button" id="addNote" title="Type a note above the selected measure">＋ Note</button><button type="button" id="beat4">Beat 4</button><button type="button" id="meterMark">2/4</button><button type="button" id="partialBold" title="Click a chord or highlight lyrics · ⌘B">Bold text</button><button type="button" id="lineBold">Bold line</button><button type="button" id="clearLines" hidden>Clear selection</button></div>
 <div id="score"></div>
 <p id="editHint" role="status"></p>
-<div class="flex"><button id="delete" type="button">Remove</button><button id="duplicate" type="button">Duplicate</button><div class="spacer"></div><button value="cancel">Cancel</button><button class="primary" value="ok">Apply</button></div>
+<div class="flex"><button id="delete" type="button">Remove</button><button id="duplicate" type="button">Duplicate</button><button id="split" type="button" hidden>New section from selection…</button><div class="spacer"></div><button value="cancel">Cancel</button><button class="primary" value="ok">Apply</button></div>
+</form></dialog>
+<dialog id="splitDialog"><form method="dialog">
+<label>New section name<input id="splitName" maxlength="42" required pattern=".*\S.*"></label>
+<div class="flex"><button type="button" id="cancelSplit">Cancel</button><button class="primary" value="create">Create section</button></div>
 </form></dialog>
 <dialog id="welcome" aria-labelledby="welcomeTitle">
 <div class="cap">ChartPro</div>
@@ -100,7 +104,7 @@
 
 <dialog id="finder">
 <div class="cap">SongSelect<div><button id="signIn" class="flat">Sign in to CCLI</button> <button id="cancelSearch" class="flat">Close</button></div></div>
-<form class="flex" id="searchForm"><input class="spacer" type="search" maxlength="150" id="query" placeholder="Song title or CCLI number" aria-label="Song title or CCLI number" required><button class="primary">Search</button></form>
+<form class="flex" id="searchForm"><input class="spacer" type="search" maxlength="150" id="query" placeholder="Song title or CCLI number" aria-label="Song title or CCLI number" required><button id="submitSearch" class="primary">Search</button></form>
 <p id="searchStatus" role="status">Search for a title, then choose the recording you want.</p>
 <div id="matches"></div>
 </dialog>

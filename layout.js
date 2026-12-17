@@ -45,7 +45,7 @@ function chartChords(s,showTones=false,showSus=true,showInversions=true){
     else if(/^(?:dim|°|ø|m7b5)/.test(q))q='dim'
     else if(/^(?:aug|\+)/.test(q))q='aug'
     else if(/^(?:m(?!aj)|min|-)(?:aj)?(?:add|maj|sus|[\d#b()+-])*$/.test(q))q='m'
-    else if(/^(?:maj|Maj|M|add|[\d#b()+-])+$/.test(q))q=''
+    else if(/^(?:maj|Maj|M|add|no|[\d#b()+-])+$/.test(q))q=''
     return pre+note+q
   })
 }

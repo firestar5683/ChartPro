@@ -31,14 +31,14 @@ function makeLine({raw='',chords='',lyrics='',meters=[],cues=[],lineNo,originals
   for(const key of textMarks)format[key]=emphasis?.[key==='strong'?'lyrics':key]||[]
   return {raw,symbols,lyrics,...format,cues:[...cues,...meters],lineNo,bold:raw.startsWith('!'),dirty:lineNo==null}
 }
-function editedSection(){
-  const touched=new Set(draft.filter(l=>l.dirty).map(l=>l.lineNo))
+function editedSection(rows=draft){
+  const touched=new Set(rows.filter(l=>l.dirty).map(l=>l.lineNo))
   const lines=[],emphasis={}
-  for(const [i,l] of draft.entries()){
-    const prev=draft[i-1]
+  for(const [i,l] of rows.entries()){
+    const prev=rows[i-1]
     if(prev?.lineNo===l.lineNo&&prev?.bold!==l.bold)touched.add(l.lineNo)
   }
-  for(const [i,l] of draft.entries()){
+  for(const [i,l] of rows.entries()){
     const format={}
     for(const [key,field] of Object.entries(noteMarks)){
       const indices=l.symbols.flatMap((t,i)=>t[key]?[i]:[])
@@ -48,7 +48,7 @@ function editedSection(){
     const marked=Object.keys(format).length
     if(!touched.has(l.lineNo)){
       if(marked)emphasis[lines.length+l.before.length]=format
-      if(l.lineNo!==draft[i-1]?.lineNo)lines.push(...l.before,(l.bold?'!':'')+l.raw.replace(/^!/,''))
+      if(l.lineNo!==rows[i-1]?.lineNo)lines.push(...l.before,(l.bold?'!':'')+l.raw.replace(/^!/,''))
       continue
     }
     const top=l.symbols.map(t=>' '.repeat(t.gap)+symbolText(t,true)+(t.hold?'@':'')).join('')
@@ -58,6 +58,20 @@ function editedSection(){
     lines.push((l.bold?'!':'')+'[['+top+']]'+cleanLyrics(l.lyrics))
   }
   return {emphasis:Object.keys(emphasis).length?emphasis:undefined,name:$('partName').value.trim(),body:lines.join('\n'),bold:$('bold').checked,italic:$('italic').checked,page:$('page').checked}
+}
+function splitSections(name){
+  const first=draft.findIndex(l=>selectedLines.has(l)),end=first+selectedLines.size
+  if(first<0||draft.slice(first,end).some(l=>!selectedLines.has(l)))throw Error('Select consecutive lines to keep the song in order.')
+  for(const at of [first,end]){
+    if(at&&at<draft.length&&draft[at-1].lineNo===draft[at].lineNo)
+      for(const l of draft)if(l.lineNo===draft[at].lineNo)l.dirty=true
+  }
+  const parts=[]
+  if(first)parts.push(editedSection(draft.slice(0,first)))
+  parts.push({...editedSection(draft.slice(first,end)),name})
+  if(end<draft.length)parts.push(editedSection(draft.slice(end)))
+  for(const p of parts.slice(1))p.page=false
+  return parts
 }
 function editorHint(text='Hyphenate a word to drag its syllables apart. Click to edit or select text. Option-drag while editing.'){
   $('editHint').textContent=text
@@ -92,6 +106,7 @@ function updateLineTools(){
   button.textContent=(heavy?'Unbold ':'Bold ')+(lines.length>1?lines.length+' lines':'line')
   button.classList.toggle('active',heavy)
   $('clearLines').hidden=!selectedLines.size
+  $('split').hidden=!selectedLines.size||selectedLines.size===draft.length
   updatePartialBold()
   const repeat=repeatSpan()
   $('repeatBars').disabled=!repeat
@@ -146,7 +161,7 @@ function moveRepeat(l,marker,drop){
   l.dirty=drop.l.dirty=true
   paintEditor()
 }
-function selectLine(l,range=false,add=false){
+function selectLine(l,range=false,add=!range){
   const anchor=range&&lineAnchor
   if(!add||!selectedLines.size)selectSymbol(l,null)
   if(anchor){
@@ -520,11 +535,11 @@ function paintEditor(focus){
     const row=l.row=editorElement(box,'div','scoreLine')
     const selector=l.selector=editorElement(row,'button','lineSelect',String(i+1))
     selector.type='button'
-    selector.title='Select line '+(i+1)+' · Drag or Shift-click for a range · ⌘-click to toggle'
+    selector.title='Select line '+(i+1)+' · Click to toggle · Drag or Shift-click for a range'
     selector.setAttribute('aria-label','Select line '+(i+1))
     selector.onpointerdown=e=>{
       if(e.button!==0||!e.isPrimary)return
-      selectLine(l,e.shiftKey,e.metaKey||e.ctrlKey)
+      selectLine(l,e.shiftKey)
       selector.setPointerCapture(e.pointerId)
     }
     selector.onpointermove=e=>{
@@ -535,7 +550,7 @@ function paintEditor(focus){
       })
       if(line&&line!==picked.l)selectLine(line,true)
     }
-    selector.onclick=e=>{if(!e.detail)selectLine(l,e.shiftKey,e.metaKey||e.ctrlKey)}
+    selector.onclick=e=>{if(!e.detail)selectLine(l,e.shiftKey)}
     const indent=i?0:(width(label)+width('      '))*editScale
     l.max=464*editScale-indent
     l.heavy=l.bold||$('bold').checked

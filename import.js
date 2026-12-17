@@ -55,7 +55,7 @@ async function geometry(page){
   })
   return out
 }
-const chordRE=/^[A-G][#b]?(?:(?:maj|min|dim|add|sus|aug|m)|[0-9()#b+\-])*(?:\/[A-G][#b]?)?$/
+const chordRE=/^[A-G][#b]?(?:(?:maj|min|dim|add|sus|aug|no|m)|[0-9()#b+\-])*(?:\/[A-G][#b]?)?$/
 function versePhrases(body){
   const words=s=>s.replace(token,'').trim().split(/\s+/).filter(Boolean)
   if(!body.split('\n').some(line=>/\b(?:a|an|and|the|of|to|our|my|your|his|her|with|for|in|on)$/i.test(line.replace(token,'').trim())))return body
@@ -75,6 +75,33 @@ function versePhrases(body){
   lines.push(flat.slice(start))
   return lines.join('\n')
 }
+function expandChorusEndings(sections){
+  const letters=line=>(line||[]).map(a=>a.s).join('').replace(/[^\p{L}]/gu,'').toLowerCase()
+  const words=m=>letters(m.lyrics[0])
+  for(let i=0;i<sections.length;i++){
+    const chorus=sections[i]
+    if(!/^Chorus \d+\s*&\s*\d+$/i.test(chorus.name))continue
+    const last=chorus.measures.at(-1)
+    if(!last||!words(last))continue
+    const extra=[]
+    for(const turn of sections.slice(i+1,i+3)){
+      if(!/^Turnaround/i.test(turn.name))break
+      const cut=turn.measures.findIndex((m,j)=>j>0&&words(m)===words(last)&&m.changes.map(c=>c.s).join()===last.changes.map(c=>c.s).join())
+      if(cut<1||(extra.length&&cut!==turn.measures.length-1))break
+      const pickup=turn.measures[cut-1]
+      if(words(pickup)){
+        const verse=sections.slice(0,i).findLast(p=>/^Verse/i.test(p.name))
+        if(!verse?.measures[0]?.lyrics.some(line=>letters(line).startsWith(words(pickup))))break
+        pickup.lyrics=[]
+      }
+      extra.push(turn.measures.splice(cut))
+    }
+    if(extra.length){
+      chorus.name='Chorus'
+      sections.splice(i+2,0,{name:'Chorus',measures:chorus.measures.slice(0,-1).concat(extra[0])})
+    }
+  }
+}
 function readLead(pages,paths,file){
   let f=group(pages[0]),song=base(f.find(r=>r.items.some(i=>i.h>=14))?.text||file.split('-lead')[0])
   song.bpm=f.map(r=>r.text).join(' ').match(/=\s*(\d+)/)?.[1]||''
@@ -85,8 +112,8 @@ function readLead(pages,paths,file){
     let staves=lines.filter(l=>lines.some(o=>Math.abs(o.y-l.y-4.55)<0.6)&&!lines.some(o=>Math.abs(l.y-o.y-4.55)<0.6))
     for(let [si,staff] of staves.entries()){
       const y=staff.y
-      let labels=group(items.filter(a=>a.y<y&&a.y>y-49)).flatMap(r=>r.items.filter(a=>!/^coda$/i.test(a.s)&&(heading.test(a.s)||/^VERSE .*&/.test(a.s))))
-      let words=group(items.filter(a=>a.y>y+22&&a.y<Math.min(y+89,(staves[si+1]?.y||999)-25)&&a.h>=8&&!/[\ue000-\uf8ff]|Coda|D\.S\.|repeat|Fine|^\d+$|CCLI|©/.test(a.s)&&!heading.test(a.s)&&!/^VERSE .*&/.test(a.s)))
+      let labels=group(items.filter(a=>a.y<y&&a.y>y-49)).flatMap(r=>r.items.filter(a=>!/^coda$/i.test(a.s)&&(heading.test(a.s)||/^(?:VERSE|CHORUS) .*&/.test(a.s))))
+      let words=group(items.filter(a=>a.y>y+22&&a.y<Math.min(y+100,(staves[si+1]?.y||999)-25)&&a.h>=8&&!/[\ue000-\uf8ff]|Coda|D\.S\.|repeat|Fine|^\d+$|CCLI|©/.test(a.s)&&!heading.test(a.s)&&!/^(?:VERSE|CHORUS) .*&/.test(a.s)))
       let chords=[]
       for(let a of items.filter(a=>a.y>y-37&&a.y<y+1).sort((a,b)=>a.x-b.x)){
         if(/[\uea66\uea64\ue260\ue262]/.test(a.s)&&chords.length&&!/^[A-G]/.test(a.s)){
@@ -142,7 +169,7 @@ function readLead(pages,paths,file){
   }
   for(let i=0;i<sections.length;i++){
     const sec=sections[i],before=sections[i-1],after=sections[i+1]
-    if(sec.name.includes('&')&&/^Turnaround/i.test(after?.name)){
+    if(/^Verse/i.test(sec.name)&&sec.name.includes('&')&&/^Turnaround/i.test(after?.name)){
       const ms=after.measures
       const hasWords=m=>m.lyrics.some(l=>l.length)
       const restart=ms.findIndex((m,j)=>j>1&&hasWords(m))
@@ -165,11 +192,12 @@ function readLead(pages,paths,file){
       before.measures.pop()
     }
   }
+  expandChorusEndings(sections)
   if(!barNo||!lastChord)throw Error('Could not locate staves. Use the ChordPro download for this score.')
   song.key=song.from=key||lastChord.match(/^[A-G][b#]?/)?.[0]||'C'
   for(let sec of sections){
     const verse=sec.name.match(/^Verse(?:s)?(?:\s+(\d+))?/i)
-    const shared=sec.name.includes('&')
+    const shared=!!verse&&sec.name.includes('&')
     let rows=shared?2:1
     while((verse||rows===1)&&sec.measures.filter(m=>m.lyrics[rows]?.length).length>=2)rows++
     for(let ri=0;ri<rows;ri++){
@@ -178,7 +206,7 @@ function readLead(pages,paths,file){
       let body='',line=''
       for(let [i,bar] of measures.entries()){
         let events=(bar.lyrics[rowIndex]||[]).filter(e=>e.s)
-        if(!i&&shared)events=events.map(e=>({...e,s:e.s.replace(/\)$/,'')}))
+        if(!i&&verse)events=events.map(e=>({...e,s:e.s.replace(/\)$/,'')}))
         let cs=bar.changes
         cs.forEach((c,j)=>{
           let near=events.filter(e=>!e.ch&&!c.held&&Math.abs(e.x-c.x)<(j===0?16:8)).sort((a,b)=>Math.abs(a.x-c.x)-Math.abs(b.x-c.x))[0]
@@ -273,11 +301,14 @@ function followLyricLines(body,reference){
 }
 function useLineGuide(lead,guide){
   if((lead.ccli&&guide.ccli)?lead.ccli!==guide.ccli:lead.title.toLowerCase()!==guide.title.toLowerCase())return 0
+  const ordered=guide.parts.map(g=>lead.parts.find(p=>p.name===g.name))
+  const sameSections=ordered.length===lead.parts.length&&ordered.every(Boolean)&&new Set(ordered).size===ordered.length
+  if(sameSections)lead.parts=ordered
   let count=0
   for(const part of lead.parts){
     const match=guide.parts.find(p=>p.name===part.name)
     if(!match)continue
-    let aligned=followLyricLines(part.body,match.body)
+    let aligned=followLyricLines(part.body,match.body.replace(/^\(\s*(?:\[[^\]]+\])?[^)\n]+\)\s*/gm,''))
     if(!aligned&&/^bridge/i.test(part.name)){
       const next=lead.parts[lead.parts.indexOf(part)+1]
       const lines=part.body.split('\n')
@@ -293,6 +324,10 @@ function useLineGuide(lead,guide){
     count++
   }
   if(count)lead.note=''
+  if(!sameSections){
+    lead.reviewSections=true
+    lead.note='Section labels differ between the two sheets. Check the arrangement.'
+  }
   return count
 }
 function combine(text,lead){

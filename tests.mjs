@@ -224,10 +224,11 @@ const clickLines=actions=>vm.runInContext(`
   for(const [n,shift,cmd] of ${JSON.stringify(actions)})selectLine(draft[n-1],shift,cmd)
   Array.from(selectedLines,l=>l.n).join(',')
 `,selection)
+assert.equal(clickLines([[1],[2],[3],[1]]),'2,3')
 assert.equal(clickLines([[1],[2],[3,true]]),'2,3')
 assert.equal(clickLines([[1],[3],[1,true],[2,true]]),'2,3')
 assert.equal(clickLines([[1],[3,false,true],[4,false,true],[3,false,true]]),'1,4')
-console.log('Fresh selection, shrinking ranges and Command-click passed.')
+console.log('Line toggles, shrinking ranges and Command-click passed.')
 assert.equal(chartChords('Gsus Asus4/E Csus2 A(4) D7sus4 Am7',false,false),'G A/E C A D Am')
 assert.equal(chartChords('<Gsus/B> [Asus4] F7sus4 G2',true,false),'<G/B> [A] F7 G2')
 const styled={...base('Format'),showSus:false,parts:[{name:'Chorus 1',
@@ -357,3 +358,22 @@ for(const acoustic of [false,true]){
   assert.deepEqual(rows[i+3].map(s=>s.t),[root,'|'])
 }
 console.log('Verse transition retains the meter brackets and all three measures without a trailing bar.')
+
+const grouped=readLead([[item(2,61,'VERSE'),item(3,86,'G'),item(5,130,'Start'),
+  item(202,61,'CHORUS 1 & 2'),item(203,86,'D2(no3)'),item(204,130,'Sing')]], [staff], 'Test-lead-G.pdf')
+assert.deepEqual(grouped.parts.map(p=>p.name),['Verse 1','Chorus 1'])
+assert.equal(chartChords('D2(no3)'),'D')
+const testBar=(s,ch='C')=>({lyrics:[[{s}]],changes:[{s:ch}]})
+const sections=[
+  {name:'Verse',measures:[testBar('Up here')]},
+  {name:'Chorus 1 & 2',measures:[testBar('One'),testBar('End')]},
+  {name:'Turnaround 1',measures:[testBar(''),testBar('Up'),testBar('End'),testBar('More')]},
+  {name:'Turnaround 2',measures:[testBar(''),testBar('Up'),testBar('End')]}
+]
+expandChorusEndings(sections)
+assert.deepEqual(sections.map(p=>p.measures.length),[1,2,2,3,2])
+assert.equal(sections[3].measures.at(-1).lyrics[0][0].s,'More')
+assert.deepEqual(sections[2].measures.at(-1).lyrics,[])
+useLineGuide(grouped,{title:grouped.title,parts:[{name:'Verse 1',body:'Start'}]})
+assert.ok(grouped.reviewSections)
+console.log('Shared chorus, alternate endings, pickups and section mismatch warning passed.')

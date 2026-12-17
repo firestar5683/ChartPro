@@ -184,7 +184,11 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
             if(![u.pathExtension isEqual:@"chart"])continue;
             NSData *d=[NSData dataWithContentsOfURL:u];
             NSDictionary *s=d?[NSJSONSerialization JSONObjectWithData:d options:0 error:nil]:nil;
-            if([s isKindOfClass:NSDictionary.class]&&s[@"title"])[list addObject:s];
+            if([s isKindOfClass:NSDictionary.class]&&s[@"title"]){
+                NSMutableDictionary *entry=[s mutableCopy];
+                entry[@"hasLead"]=@([fm fileExistsAtPath:[[u.URLByDeletingPathExtension URLByAppendingPathExtension:@"pdf"] path]]);
+                [list addObject:entry];
+            }
         }
         [self send:op data:list];
         if([op isEqual:@"library"])[self scanFolder];
@@ -206,6 +210,18 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
         if(lines)[self send:@"wordRows" data:@{@"name":m[@"name"],@"rows":lines}];
         else [self fail:@"Couldn’t open this Word document. Try saving it as an unprotected DOCX."];
         return;
+    }else if([op isEqual:@"storeLead"]||[op isEqual:@"readLead"]){
+        NSUUID *uid=[[NSUUID alloc]initWithUUIDString:m[@"id"]];
+        if(!uid)return;
+        NSURL *url=child(projects,[uid.UUIDString stringByAppendingString:@".pdf"]);
+        if([op isEqual:@"storeLead"]){
+            NSData *data=[[NSData alloc]initWithBase64EncodedString:m[@"bytes"] options:0];
+            if(data.length<5||data.length>16000000||memcmp(data.bytes,"%PDF-",5)||![data writeToURL:url options:NSDataWritingAtomic error:&e])
+                [self fail:@"Couldn’t save the original lead sheet."];
+        }else{
+            NSData *data=[NSData dataWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:&e];
+            [self send:@"original" data:@{@"id":m[@"id"],@"bytes":data.length<=16000000?[data base64EncodedStringWithOptions:0]?:@"":@""}];
+        }
     }else if([op isEqual:@"save"]){
         NSDictionary *s=m[@"song"];
         NSUUID *uid=[[NSUUID alloc]initWithUUIDString:s[@"id"]];

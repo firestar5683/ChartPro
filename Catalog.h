@@ -13,7 +13,7 @@
 @property NSTimer *timer;
 @property WKDownload *download;
 @property NSURL *destination;
-@property BOOL evaluating,opened,resumed;
+@property BOOL evaluating,opened,resumed,committed;
 @property NSInteger ticks,authTicks;
 @end
 
@@ -35,7 +35,7 @@
 }
 -(void)stop:(id)sender {
     [self cancel];
-    self.result(@"catalogStatus",@"");
+    self.result(@"sessionError",@"Sign in to CCLI to search SongSelect.");
 }
 -(BOOL)checkingSession {return [_mode isEqual:@"login"]||[_mode isEqual:@"account"];}
 -(void)resetSessionCheck {
@@ -73,17 +73,17 @@
     [_window beginSheet:_panel completionHandler:nil];
 }
 -(void)begin:(NSString *)mode url:(NSURL *)url {
-    _mode=mode;_ticks=0;_authTicks=0;_evaluating=NO;_opened=NO;
+    _committed=NO;_mode=mode;_ticks=0;_authTicks=0;_evaluating=NO;_opened=NO;
     if(!_web){
         WKWebViewConfiguration *cfg=[WKWebViewConfiguration new];
         cfg.websiteDataStore=WKWebsiteDataStore.defaultDataStore;
         _web=[[WKWebView alloc]initWithFrame:NSMakeRect(0,0,960,700) configuration:cfg];
         _web.navigationDelegate=self;_web.UIDelegate=self;
     }
-    if([mode isEqual:@"login"])self.result(@"catalogStatus",@"Checking your CCLI session…");
+    if([mode isEqual:@"login"])self.result(@"checkingSession",@"Checking your CCLI session before search…");
     if(!_script)_script=[NSString stringWithContentsOfURL:[NSBundle.mainBundle URLForResource:@"songselect" withExtension:@"js"] encoding:NSUTF8StringEncoding error:nil];
     if(!_script){[self error:@"The SongSelect component is missing."];return;}
-    _timer=[NSTimer scheduledTimerWithTimeInterval:0.35 target:self selector:@selector(poll:) userInfo:nil repeats:YES];
+    _timer=[NSTimer scheduledTimerWithTimeInterval:([mode isEqual:@"download"]?0.1:0.35) target:self selector:@selector(poll:) userInfo:nil repeats:YES];
     [_web loadRequest:[NSURLRequest requestWithURL:url]];
 }
 -(void)query:(NSString *)query listen:(BOOL)listen {
@@ -125,23 +125,26 @@
     self.result(@"catalogStatus",@"Opening your SongSelect chart…");
     [self begin:@"download" url:[NSURL URLWithString:[@"https://songselect.ccli.com" stringByAppendingString:_expected]]];
 }
+-(void)webView:(WKWebView *)v didCommitNavigation:(WKNavigation *)navigation {
+    if(v==_web&&self.downloading&&[v.URL.host isEqual:@"songselect.ccli.com"]&&[v.URL.path isEqual:_expected])_committed=YES;
+}
 -(void)poll:(NSTimer *)timer {
     if(timer!=_timer)return;
-    if(_pendingLead&&++_ticks>30){[self error:@""];return;}
+    if(_pendingLead&&++_ticks*timer.timeInterval>10.5){[self error:@""];return;}
     if(_download)return;
     BOOL login=self.checkingSession;
     if(login&&_panel&&!_web.loading&&[_web.URL.host isEqual:@"profile.ccli.com"]){
         _ticks=0;
         return;
     }
-    if(!_pendingLead&&++_ticks>60){
+    if(!_pendingLead&&++_ticks*timer.timeInterval>21){
         if(login){[self error:@"CCLI didn’t finish checking your session. Retry sign-in to continue."];return;}
         [self error:[_mode isEqual:@"search"]?@"SongSelect did not return results. Check your connection and retry.":@"SongSelect did not supply the chart. Check sign-in and your sheet access, then retry."];
         return;
     }
-    if(_evaluating)return;
-    if(_web.loading){_authTicks=0;return;}
-    if(login&&!_panel&&++_authTicks>=4){
+    if(_evaluating||[_mode isEqual:@"waiting"])return;
+    if(_web.loading&&!(self.downloading&&_committed)){_authTicks=0;return;}
+    if(login&&!_panel&&++_authTicks*timer.timeInterval>=1.4){
         if([_web.URL.host isEqual:@"profile.ccli.com"]){
             _evaluating=YES;
             [_web callAsyncJavaScript:_script arguments:@{@"mode":@"remember"} inFrame:nil inContentWorld:WKContentWorld.defaultClientWorld completionHandler:^(id data,NSError *err){
@@ -151,7 +154,7 @@
             }];
             return;
         }
-        [self show:@"Sign in to CCLI · Your session stays on this Mac"];
+        if(![_web.URL.host isEqual:@"songselect.ccli.com"])[self show:@"Sign in to CCLI · Your session stays on this Mac"];
     }
     if(![_web.URL.host isEqual:@"songselect.ccli.com"])return;
     _evaluating=YES;
@@ -162,13 +165,15 @@
         NSString *state=data[@"state"];
         if(self.downloading&&![state isEqual:@"account"])self.authTicks=0;
         if([state isEqual:@"results"]){
+            if(![data[@"signedIn"] boolValue]){[self signIn];return;}
             self.items=data[@"results"];[self cancel];self.result(@"matches",data);
         }else if([state isEqual:@"account"]){
-            if(++self.authTicks<4)return;
+            if(++self.authTicks*timer.timeInterval<1.4)return;
             if(self.resumed)[self error:@"CCLI could not confirm chart access. Check your SongSelect account and try again."];
             else [self signIn];
         }else if([state isEqual:@"signingIn"]){
             self.mode=@"account";self.authTicks=0;
+            self.result(@"checkingSession",@"Opening CCLI sign-in…");
         }else if([state isEqual:@"connected"]){
             NSString *path=self.expected,*guide=self.guidePath;
             [self cancel];self.result(@"connected",@YES);
@@ -215,6 +220,7 @@
         if(_pendingLead){done(WKNavigationActionPolicyCancel);[self error:@""];return;}
         if(_resumed){done(WKNavigationActionPolicyCancel);[self error:@"CCLI could not confirm chart access. Check your SongSelect account and try again."];return;}
         _mode=@"account";_authTicks=0;_ticks=0;
+        self.result(@"checkingSession",@"Sign in to CCLI to continue downloading.");
     }
     if(!a.targetFrame){done(WKNavigationActionPolicyCancel);[v loadRequest:a.request];return;}
     done(WKNavigationActionPolicyAllow);
