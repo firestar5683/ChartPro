@@ -37,7 +37,7 @@ assert.equal(labels[1].t,'      ')
 const group=find('| G/D')
 assert.equal(group.length,4)
 assert.equal(group[1].x-group[0].x,group[3].x-group[2].x)
-assert.equal(find('| Asus').at(-1).t,'|')
+assert.equal(find('| Asus').at(-1).t,'| D')
 assert.equal(group[1].x-group[0].x,width('| G/D      '))
 assert.ok(find('| G/D      D'))
 const meter=find('2/4'),measure=find('| Asus')
@@ -325,3 +325,35 @@ assert.equal(syllable.lyrics,'Sing-ing now')
 assert.deepEqual(syllable.strong,[5,6,7])
 assert.deepEqual(syllable.underline,[4])
 console.log('Centered hyphen spacing and syllable formatting passed.')
+const introBars={name:'Intro',body:'[[| B      | B      | B      | B]]'}
+const following={name:'Verse 1',body:'[| E]Example',page:true}
+for(const explicit of [false,true]){
+  const intro={...introBars,body:explicit?introBars.body.replace(']]',' |]]'):introBars.body}
+  const chart={...base('Continuity'),from:'B',key:'B',parts:[intro,following]}
+  for(const acoustic of [false,true]){
+    const result=layout(chart,acoustic)
+    const first=result[0].find(r=>r.runs.some(s=>s.t==='Intro:')).runs
+    assert.equal(first.filter(s=>s.t==='|').length,4)
+    assert.equal(first.at(-1).t,acoustic?'A':'B')
+    assert.equal(result[1][0].runs.at(-1).t,'|')
+  }
+}
+const soloBars=layout({...base('Final'),parts:[introBars]})[0].at(-1).runs
+assert.equal(soloBars.at(-1).x-soloBars.at(-3).x,width('| B      '))
+const sequence=layout({...base('Order'),custom:true,order:[{name:'Chorus',body:'[[||: C      :||]]'},introBars]})
+assert.equal(sequence[0][2].runs.at(-1).t,':||')
+assert.equal(sequence[0].at(-1).runs.at(-1).t,'|')
+console.log('Section and page transitions, final bar spacing and repeat endings passed.')
+const verseFlow={...base('Verse transition'),key:'B',from:'B',parts:[
+  {name:'Verse 1',body:'[| E]First [B]line\n[| E]Next [B]phrase [|2/4 F#]ends [| B]here [| B][| B]'},
+  {name:'Verse 2',body:'[| B]Following verse'}
+]}
+for(const acoustic of [false,true]){
+  const rows=layout(verseFlow,acoustic)[0].map(r=>r.runs)
+  const i=rows.findIndex(r=>r.some(s=>s.t==='2/4'))
+  assert.deepEqual(rows[i].map(s=>s.t),['|','2/4','|'])
+  const root=acoustic?'| A':'| B'
+  assert.deepEqual(rows[i+1].slice(-3).map(s=>s.t),[root,root,root])
+  assert.deepEqual(rows[i+3].map(s=>s.t),[root,'|'])
+}
+console.log('Verse transition retains the meter brackets and all three measures without a trailing bar.')

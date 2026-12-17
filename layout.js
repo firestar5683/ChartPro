@@ -165,11 +165,11 @@ function layout(song,acoustic=false,capture){
             meters:meters.map(m=>({bar:top.filter(r=>/^[|:]/.test(r.t)&&r.x<=m.at.x).length-1,text:m.text}))})
         }
         if(chord.length&&cx&&!/[|:]$/.test(chord.at(-1).t.trim())){
-          const closing=run(Math.min(464,Math.max(cx,lx+width(' ',12,b))),'|',b)
-          closing.autoEnd=true
-          chord.push(closing)
+          const right=manual?cx+width('     ',12,b):cx
+          chord.push(run(Math.min(464,Math.max(right,lx+width(' ',12,b))),'|',b))
         }
         const end=chord.at(-1)
+        if(end?.t==='|'&&chord.length>1)end.closingBar=true
         if(end?.t===':||'){
           end.b=true
           end.x=Math.max(end.x,Math.min(lx+width(' '),464-width(end.t,12,true)))
@@ -366,8 +366,8 @@ function layout(song,acoustic=false,capture){
     if(i===plan.split)page()
     else if(i&&u.first)y+=plan.gap
     for(let [j,r] of u.lines.entries()){
-      const continues=plan.units[i+1]?.index===u.index
-      row(continues&&r.at(-1)?.autoEnd?r.slice(0,-1):r,plan.step)
+      const continues=i+1<plan.units.length
+      row(continues&&r.at(-1)?.closingBar?r.slice(0,-1):r,plan.step)
       if(j===0&&(u.first||i===plan.split))pages.at(-1).at(-1).section=u.index
     }
   })

@@ -26,6 +26,7 @@ function makeLine({raw='',chords='',lyrics='',meters=[],cues=[],lineNo,originals
     for(const [key,field] of Object.entries(noteMarks))style[key]=!!emphasis?.[field]?.includes(symbols.length)
     symbols.push({...splitSymbol(name),...style,original:original?splitSymbol(original).name:null,gap:m[1].length,hold:m[2].endsWith('@'),bar:/^[|:]/.test(name)})
   }
+  if(symbols.length>1&&symbols.at(-1).name==='|')symbols.pop()
   const format={}
   for(const key of textMarks)format[key]=emphasis?.[key==='strong'?'lyrics':key]||[]
   return {raw,symbols,lyrics,...format,cues:[...cues,...meters],lineNo,bold:raw.startsWith('!'),dirty:lineNo==null}
