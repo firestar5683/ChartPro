@@ -97,6 +97,7 @@
     u.percentEncodedQuery=[u.percentEncodedQuery stringByReplacingOccurrencesOfString:@"+" withString:@"%2B"];
     if(listen){
         if(!_listener)_listener=[ListenPanel new];
+        _listener.chartWindow=_window;
         [_listener search:u.URL];
         return;
     }

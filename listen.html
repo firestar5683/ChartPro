@@ -72,7 +72,7 @@ function setMode(next){
   for(const id of ['repeat','loop'])el(id).setAttribute('aria-pressed',String(mode===id))
   el('loopRow').hidden=mode!=='loop'
   el('notice').hidden=mode==='loop'
-  el('notice').textContent=mode==='repeat'?'Repeating the entire recording':'Loop A–B starts a 15-second loop at the playhead'
+  el('notice').textContent=mode==='repeat'?'Repeating the entire recording':''
   if(mode==='loop'){
     left=Math.min(player.getCurrentTime(),duration-1)
     right=Math.min(duration,left+15)

@@ -14,7 +14,9 @@ static NSString *recordingID(NSURL *url){
 @property WKWebView *web;
 @property NSURL *results,*watch;
 @property NSString *playerHTML;
-@property NSButton *backButton;
+@property NSButton *backButton,*dockButton;
+@property (weak) NSWindow *chartWindow;
+@property NSRect floatingFrame;
 @end
 @implementation ListenPanel
 -(BOOL)canBecomeKey{return YES;}
@@ -27,19 +29,60 @@ static NSString *recordingID(NSURL *url){
         _playerHTML=[NSString stringWithContentsOfURL:[NSBundle.mainBundle URLForResource:@"listen" withExtension:@"html"] encoding:NSUTF8StringEncoding error:nil];
         _backButton=[NSButton buttonWithTitle:@"‹ Results" target:self action:@selector(searchAgain:)];
         NSButton *external=[NSButton buttonWithTitle:@"Open in browser ↗" target:self action:@selector(external:)];
-        for(NSButton *button in @[_backButton,external]){
-            button.controlSize=NSControlSizeSmall;
-            [button sizeToFit];
-            BOOL right=button==external;
-            button.autoresizingMask=NSViewMinYMargin|(right?NSViewMinXMargin:NSViewMaxXMargin);
-            [button setFrameOrigin:NSMakePoint(right?760-button.frame.size.width-6:6,540-button.frame.size.height-4)];
-            [self.contentView addSubview:button];
-        }
+        _dockButton=[NSButton buttonWithTitle:@"Dock" target:self action:@selector(toggleDock:)];
+        _dockButton.toolTip=@"Attach to the bottom right of ChartPro";
+        for(NSButton *button in @[_backButton,_dockButton,external])button.controlSize=NSControlSizeSmall;
+        NSStackView *bar=[NSStackView stackViewWithViews:@[_backButton,_dockButton,external]];
+        bar.distribution=NSStackViewDistributionEqualSpacing;
+        bar.spacing=2;
+        bar.translatesAutoresizingMaskIntoConstraints=NO;
+        [self.contentView addSubview:bar];
+        [NSLayoutConstraint activateConstraints:@[
+            [bar.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor constant:10],
+            [bar.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor constant:-10],
+            [bar.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:6]
+        ]];
         [self center];
     }
     return self;
 }
+-(void)alignDock:(NSNotification *)note{
+    NSWindow *parent=self.parentWindow;
+    if(!parent)return;
+    NSRect bounds=[parent convertRectToScreen:parent.contentLayoutRect];
+    NSRect frame=[self frameRectForContentRect:NSMakeRect(0,0,356,326)];
+    frame.origin=NSMakePoint(NSMaxX(bounds)-frame.size.width-12,NSMinY(bounds)+44);
+    [self setFrame:frame display:YES];
+}
+-(void)detachPlayer{
+    NSWindow *parent=self.parentWindow;
+    if(!parent)return;
+    [NSNotificationCenter.defaultCenter removeObserver:self name:NSWindowDidResizeNotification object:parent];
+    [parent removeChildWindow:self];
+    self.movable=YES;
+    self.styleMask|=NSWindowStyleMaskResizable;
+    self.level=NSFloatingWindowLevel;
+    _dockButton.title=@"Dock";
+    _dockButton.toolTip=@"Attach to the bottom right of ChartPro";
+}
+-(void)toggleDock:(id)sender{
+    if(self.parentWindow){
+        [self detachPlayer];
+        [self setFrame:[self constrainFrameRect:_floatingFrame toScreen:self.screen] display:YES];
+    }else if(_chartWindow&&_watch){
+        _floatingFrame=self.frame;
+        self.movable=NO;
+        self.styleMask&=~NSWindowStyleMaskResizable;
+        self.level=_chartWindow.level;
+        [_chartWindow addChildWindow:self ordered:NSWindowAbove];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(alignDock:) name:NSWindowDidResizeNotification object:_chartWindow];
+        _dockButton.title=@"Pop Out";
+        _dockButton.toolTip=@"Return to a floating player";
+        [self alignDock:nil];
+    }
+}
 -(void)clearWeb{
+    [self detachPlayer];
     if(!_web)return;
     if(!_watch)[_web removeObserver:self forKeyPath:@"URL"];
     _web.navigationDelegate=nil;_web.UIDelegate=nil;
@@ -49,7 +92,7 @@ static NSString *recordingID(NSURL *url){
     [self clearWeb];
     _watch=video?[NSURL URLWithString:[@"https://www.youtube.com/watch?v=" stringByAppendingString:video]]:nil;
     self.title=video?@"ChartPro · Listen":@"Choose a recording on YouTube";
-    _backButton.hidden=!video;
+    _backButton.hidden=_dockButton.hidden=!video;
     NSRect screen=(self.screen?:NSScreen.mainScreen).visibleFrame;
     NSRect frame=[self frameRectForContentRect:NSMakeRect(0,0,video?356:MIN(780,screen.size.width-20),video?326:MIN(580,screen.size.height-50))];
     frame.origin.x=video?NSMaxX(screen)-frame.size.width-12:NSMidX(screen)-frame.size.width/2;
