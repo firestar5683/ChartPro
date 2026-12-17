@@ -870,9 +870,9 @@ function setupEditor(){
     t.gap=2;l.dirty=true
     paintEditor()
   }
-  for(const id of ['buildMark','meterMark','addNote'])$(id).onclick=()=>{
+  for(const id of ['meterMark','addNote'])$(id).onclick=()=>{
     const {l,t}=picked,bar=picked.cue?.bar??barBounds(l,t).bar
-    const text={meterMark:'2/4',buildMark:'(BUILDING)',addNote:''}[id]
+    const text=id==='meterMark'?'2/4':''
     const old=l.cues.find(c=>c.bar===bar&&c.text===text)
     if(id==='addNote'){
       if(!l.symbols.some(t=>t.bar)){editorHint('Select a measure or add one before placing a note.');return}
