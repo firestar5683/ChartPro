@@ -296,13 +296,13 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 .dark :is(.cap,label,.sourceInfo,.tip,dialog p,.entry button,#unused .entry,#emptyState p,#matches small,#orderReason,#pitchDialog p,#route small,#keyboard .flex){color:var(--muted)}
 .dark :is(.check,.entry .edit,label input:not([type=checkbox]),label select,#partName){color:var(--text)}
 .dark :is(#capo,#versions .active,.entry button:hover,.entry button.active,#tapTempo.armed,#insert button,#route li.return,.scoreLine .repeatHandle){color:var(--ink);background:#23443f}
-.dark :is(.primary,#pager button.active,#marking button.active,#insert button.active,#repeatBars.active,#piano[aria-expanded=true],#metronome[aria-pressed=true],#transport button[aria-pressed=true],#transport #play,.scoreLine.selectedLine .lineSelect){background:var(--ink);border-color:var(--ink);color:#102c27}
+.dark :is(.primary,#pager button.active,#marking button.active,#insert button.active,#repeatBars.active,#piano[aria-expanded=true],#metronome[aria-pressed=true],.scoreLine.selectedLine .lineSelect){background:var(--ink);border-color:var(--ink);color:#102c27}
 .dark .primary:hover{background:#a1f0dc}
 .dark :is(#insert #clearLines,.scoreLine .lineSelect,.scoreLine input.above){background:var(--soft);color:var(--text)}
 .dark :is(#delete,#editHint.error,#orderFit.over){color:#ff9b91}
 .dark .scoreLine{border-color:var(--line)}
 .dark .scoreLine input.symbol{background:transparent;color:var(--ink)}
-.dark .scoreLine :is(.above,.words,.lineRemove),.dark .transferPreview,.dark #transport #loopRow{color:var(--text)}
+.dark .scoreLine :is(.above,.words,.lineRemove),.dark .transferPreview{color:var(--text)}
 .dark .scoreLine :is(.groupTint,.cueLanding,input.symbol.chosen,input.symbol:hover,input.symbol:focus,.words:focus){background:#2a5149}
 .dark .scoreLine.selectedLine{background:#193630;box-shadow:-6px 0 #193630}
 .dark .scoreLine :is(input.symbol,.above,.repeatHandle).sliding,.dark .transferPreview .landing{background:var(--ink);color:#102c27}

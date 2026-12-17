@@ -27,6 +27,13 @@ button[aria-pressed=true],#play{background:#116658;color:white;border-color:#116
 #a{transform:translateX(-100%);border-radius:5px 0 0 5px}
 #b{border-radius:0 5px 5px 0}
 #notice{text-align:center;color:#526665;font-size:11px;line-height:23px}
+:host :is(button,select){background:var(--soft);border-color:var(--line)}
+:host :is(button[aria-pressed=true],#play),:host #track button{background:var(--ink);border-color:var(--ink);color:var(--panel,white)}
+:host #loopRow{color:var(--ink)}
+:host #notice{color:var(--muted,#526665)}
+:host input{accent-color:var(--ink)}
+:host #track:before{background:var(--line)}
+:host #segment{background:var(--ink)}
 [hidden]{display:none!important}
 </style>
 <div id="video"></div>
