@@ -177,19 +177,20 @@ function render(){
   }
   $('unusedPanel').hidden=!song.unused.length
   $('unused').replaceChildren()
-  song.unused.forEach(({part,k,i},index)=>{
-    const row=document.createElement('button')
-    row.className='restore'
-    row.textContent=part.name+(k==='order'?' · Custom order':'')
-    row.title='Restore '+part.name
+  song.unused.forEach(({part},index)=>{
+    const row=document.createElement('div')
+    row.className='entry'
+    row.dataset.kind=sectionKind(part.name).replaceAll(' ','')
+    row.title='Drag '+part.name+' into the song'
+    const grip=document.createElement('span')
+    grip.className='grip';grip.textContent='⠿'
+    const dot=document.createElement('span')
+    dot.className='dot'
     const label=document.createElement('span')
-    label.textContent='↶ Restore'
-    row.append(label)
-    row.onclick=()=>change(()=>{
-      song.unused.splice(index,1)
-      song[k].splice(i,0,part)
-      if(k==='order')song.custom=true
-    })
+    label.textContent=part.name
+    if(part.bold)label.style.fontWeight='bold'
+    row.append(grip,dot,label)
+    row.onpointerdown=e=>startSectionDrag(e,row,'unused',index)
     $('unused').append(row)
   })
   area.scrollTop=scroll
@@ -212,6 +213,7 @@ function startSectionDrag(e,row,k,i,source=false,onPage=false){
 function pageDropPoint({area,x,y}){
   const bounds=area.getBoundingClientRect()
   if(x<bounds.left||x>bounds.right||y<bounds.top||y>bounds.bottom)return null
+  if(!active().length)return {index:0,top:bounds.top+24,left:bounds.left+16,width:bounds.width-32}
   const rows=[...$('paper').querySelectorAll('.hot')]
   let best=null,distance=Infinity
   for(const [i,row] of rows.entries()){
@@ -230,6 +232,8 @@ function pageDropPoint({area,x,y}){
 }
 function dropPoint(d){
   if(d.onPage)return pageDropPoint(d)
+  if(d.k==='unused'&&!originalView&&d.x>=$('stage').getBoundingClientRect().left)
+    return pageDropPoint({...d,area:$('stage')})
   const area=document.querySelector('.arrange'),bounds=area.getBoundingClientRect()
   const box=$(song.custom?'order':'parts'),rect=box.getBoundingClientRect()
   const {x,y}=d
@@ -249,7 +253,8 @@ function endDrag(){
 }
 function dragFrame(){
   if(!drag?.ghost)return
-  const area=drag.area,bounds=area.getBoundingClientRect()
+  const area=drag.k==='unused'&&!originalView&&drag.x>=$('stage').getBoundingClientRect().left?$('stage'):drag.area
+  const bounds=area.getBoundingClientRect()
   if(drag.x>=bounds.left&&drag.x<=bounds.right){
     const dy=drag.y>bounds.bottom-32?drag.y-bounds.bottom+32:Math.min(0,drag.y-bounds.top-32)
     if(dy)area.scrollTop+=Math.max(-9,Math.min(9,dy/4))
@@ -273,7 +278,8 @@ document.onpointermove=e=>{
     drag.row.classList.add('dragging')
     drag.ghost=document.createElement('div')
     drag.ghost.className='ghost'
-    drag.ghost.textContent=(drag.source?'＋ ':'')+song[drag.k][drag.i].name
+    const item=song[drag.k][drag.i]
+    drag.ghost.textContent=(drag.source?'＋ ':'')+(drag.k==='unused'?item.part:item).name
     drag.indicator=document.createElement('div')
     drag.indicator.className='insertion'
     document.body.append(drag.ghost,drag.indicator)
@@ -297,7 +303,12 @@ document.onpointerup=e=>{
   setTimeout(()=>document.removeEventListener('click',stopClick,true),0)
   if(!point)return
   const j=point.index
-  if(source)addCopy(i,j)
+  if(k==='unused'){
+    change(()=>{
+      const [{part}]=song.unused.splice(i,1)
+      active().splice(j,0,part)
+    },j)
+  }else if(source)addCopy(i,j)
   else{
     const to=j>i?j-1:j
     move(k,i,to)
