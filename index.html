@@ -42,7 +42,12 @@
 <section>
 <div class="tools">
 <div id="versions"><button id="band">Band</button><button id="guitar">Acoustic</button></div>
-<span id="summary"></span><button id="play" title="Search YouTube in Chrome">▶ Listen</button><div class="spacer"></div>
+<span id="summary"></span><button id="play" title="Search YouTube in Chrome">▶ Listen</button>
+<div class="tempo">
+<span id="tempoValue"></span>
+<button id="tapTempo" aria-label="Tap Tempo" title="Tap twice or more to set BPM. Press Space to keep tapping.">Tap Tempo</button>
+<button id="metronome" aria-label="Metronome" aria-pressed="false" title="Start metronome"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21 9 3h5l5 18H4Zm1-4h13M11 17 21 4m-5 4 3 2"/></svg></button>
+</div><div class="spacer"></div>
 <button class="flat" id="undo" title="Undo arrangement change">↶ Undo</button>
 <button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button>
 </div>

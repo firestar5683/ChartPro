@@ -19,6 +19,7 @@ function start(s){
   s.unused??=[]
   if(!Array.isArray(s.unused)||!s.unused.every(r=>r&&['parts','order'].includes(r.k)&&Number.isInteger(r.i)&&typeof r.part?.name==='string'&&typeof r.part.body==='string'))throw Error('Invalid unused sections.')
   document.body.classList.remove('empty')
+  stopMetro();resetTaps()
   song=s;preview=false;undos=[];zoom=1
   song.id??=crypto.randomUUID()
   render();$('stage').scrollTop=0;document.querySelector('.arrange').scrollTop=0
@@ -220,7 +221,8 @@ function draw(){
   $('band').className=preview?'':'active'
   $('guitar').className=preview?'active':''
   $('guitar').hidden=!song.acoustic
-  $('summary').textContent=preview?$('capo').selectedOptions[0]?.text:song.key+'  ·  '+song.meter+(song.bpm?'  ·  '+song.bpm+' BPM':'')
+  syncTempo()
+  $('summary').textContent=preview?$('capo').selectedOptions[0]?.text:song.key+'  ·  '+song.meter
   $('note').textContent=song.note?.startsWith('Matched SongSelect lyric lines')?'':song.note||''
   const sheet=$('paper')
   sheet.replaceChildren();sheet.classList.remove('warning')
@@ -258,6 +260,88 @@ function draw(){
     sheet.classList.add('warning')
     sheet.textContent=e.message
     if(testing)fail(e)
+  }
+}
+const tap=$('tapTempo'),metro=$('metronome')
+let taps=[],tapReset,tapRecorded=false,audio,clockTimer,nextBeat,tempo
+function resetTaps(){
+  clearTimeout(tapReset)
+  taps=[];tapRecorded=false
+  tap.classList.remove('armed')
+  tap.textContent='Tap Tempo'
+}
+function tapBeat(now){
+  if(taps.length&&now-taps.at(-1)<120)return
+  if(taps.length&&now-taps.at(-1)>3000)resetTaps()
+  taps.push(now)
+  if(taps.length>9)taps.shift()
+  clearTimeout(tapReset)
+  tapReset=setTimeout(resetTaps,3000)
+  tap.classList.add('armed')
+  tap.textContent='Tap · Space'
+  if(taps.length<2)return
+  const bpm=Math.round(60000*(taps.length-1)/(now-taps[0]))
+  if(bpm===Number(song.bpm))return
+  if(!tapRecorded){record();tapRecorded=true}
+  $('bpm').value=bpm
+  $('bpm').dispatchEvent(new Event('input'))
+}
+tap.onclick=()=>{
+  tap.focus({preventScroll:true})
+  tapBeat(performance.now())
+}
+tap.onkeydown=e=>{
+  if(e.key==='Escape'){tap.blur();return}
+  if(e.code!=='Space'||e.metaKey||e.ctrlKey||e.altKey)return
+  e.preventDefault()
+  if(!e.repeat)tapBeat(performance.now())
+}
+tap.onblur=resetTaps
+function stopMetro(){
+  clearInterval(clockTimer)
+  if(audio)audio.close()
+  audio=null
+  metro.setAttribute('aria-pressed','false')
+  metro.title='Start metronome'
+}
+function scheduleClicks(){
+  const now=audio.currentTime
+  if(nextBeat<now)nextBeat=now
+  while(nextBeat<now+0.08){
+    const tick=audio.createOscillator(),level=audio.createGain()
+    tick.frequency.value=1150
+    level.gain.setValueAtTime(0,nextBeat)
+    level.gain.linearRampToValueAtTime(0.22,nextBeat+0.002)
+    level.gain.exponentialRampToValueAtTime(0.0001,nextBeat+0.045)
+    tick.connect(level).connect(audio.destination)
+    tick.start(nextBeat);tick.stop(nextBeat+0.05)
+    nextBeat+=60/tempo
+  }
+}
+function syncTempo(){
+  const bpm=Number(song.bpm)
+  const valid=bpm>=1&&bpm<=500
+  $('tempoValue').textContent=valid?bpm+' BPM':'— BPM'
+  metro.disabled=!valid
+  if(!valid&&audio)stopMetro()
+  if(audio&&tempo!==bpm)nextBeat=audio.currentTime+Math.max(0,nextBeat-audio.currentTime)*tempo/bpm
+  tempo=bpm
+  if(!audio)metro.title=valid?'Start metronome':'Tap or enter a BPM first'
+}
+metro.onclick=async()=>{
+  if(audio){stopMetro();return}
+  try{
+    const context=audio=new AudioContext()
+    await context.resume()
+    if(audio!==context)return
+    metro.setAttribute('aria-pressed','true')
+    metro.title='Stop metronome'
+    nextBeat=context.currentTime
+    scheduleClicks()
+    clockTimer=setInterval(scheduleClicks,25)
+  }catch{
+    stopMetro()
+    status('Could not start the metronome. Check your Mac’s audio output.')
   }
 }
 for(let k of ['title','meter','bpm']){

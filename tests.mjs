@@ -265,3 +265,19 @@ assert.equal(topRow[1].x,bottomRow[2].x)
 assert.deepEqual([...bottomRow.slice(2),topRow[2]].map(({b,i,u})=>[b,i,u]),[[false,false,true],[true,true,false],[false,true,true]])
 assert.ok(docx(layout(toggles)).includes('<w:i/><w:u w:val="single"/>'))
 console.log('Independent repeat signs and inherited formatting overrides passed.')
+const tempoSource=fs.readFileSync('app.js','utf8')
+const tapInput={},tapButton={classList:{add(){},remove(){}}}
+let recordings=0
+const timing=vm.createContext({song:{},performance:{now:()=>0},Event,clearTimeout,setTimeout:()=>0,record:()=>recordings++,
+  $:id=>id==='tapTempo'?tapButton:tapInput})
+tapInput.dispatchEvent=()=>{timing.song.bpm=tapInput.value}
+vm.runInContext(tempoSource.slice(tempoSource.indexOf('const tap='),tempoSource.indexOf('tap.onclick=')),timing)
+for(const time of [0,50,500,1000,1500])timing.tapBeat(time)
+assert.equal(timing.song.bpm,120)
+assert.equal(recordings,1)
+timing.tapBeat(5000)
+assert.equal(timing.song.bpm,120)
+timing.tapBeat(5600)
+assert.equal(timing.song.bpm,100)
+assert.equal(recordings,2)
+console.log('Tap averaging, double tap rejection, reset and grouped undo passed.')
