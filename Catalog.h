@@ -15,7 +15,7 @@
 @property NSTimer *timer;
 @property WKDownload *download;
 @property NSURL *destination;
-@property BOOL evaluating,opened,resumed,committed;
+@property BOOL evaluating,opened,resumed,committed,retriedSearch;
 @property NSInteger ticks,authTicks;
 @end
 
@@ -76,7 +76,7 @@
     [_window beginSheet:_panel completionHandler:nil];
 }
 -(void)begin:(NSString *)mode url:(NSURL *)url {
-    _committed=NO;_mode=mode;_ticks=0;_authTicks=0;_evaluating=NO;_opened=NO;
+    _retriedSearch=NO;_committed=NO;_mode=mode;_ticks=0;_authTicks=0;_evaluating=NO;_opened=NO;
     if(!_web){
         WKWebViewConfiguration *cfg=[WKWebViewConfiguration new];
         cfg.websiteDataStore=WKWebsiteDataStore.defaultDataStore;
@@ -157,10 +157,10 @@
     if(!_pendingLead&&++_ticks*timer.timeInterval>21){
         if(!login&&[_kind isEqual:@"vocal"]){[self error:@"SongSelect didn’t return the vocal sheet."];return;}
         if(login){[self error:@"CCLI didn’t finish checking your session. Retry sign-in to continue."];return;}
-        [self error:[_mode isEqual:@"search"]?@"SongSelect did not return results. Check your connection and retry.":@"SongSelect did not supply the chart. Check sign-in and your sheet access, then retry."];
+        [self error:[_mode isEqual:@"search"]?@"SongSelect took too long to return results. Try searching again.":@"SongSelect did not supply the chart. Check sign-in and your sheet access, then retry."];
         return;
     }
-    if(_evaluating||[_mode isEqual:@"waiting"])return;
+    if(_evaluating||([_mode isEqual:@"waiting"]&&_ticks%10))return;
     if(_web.loading&&!(self.downloading&&_committed&&![_kind isEqual:@"vocal"])){_authTicks=0;return;}
     if(login&&!_panel&&++_authTicks*timer.timeInterval>=1.4){
         if([_web.URL.host isEqual:@"profile.ccli.com"]){
@@ -181,6 +181,19 @@
         self.evaluating=NO;
         if(err||![data isKindOfClass:NSDictionary.class])return;
         NSString *state=data[@"state"];
+        if([state isEqual:@"serviceError"]){
+            if([self.mode isEqual:@"search"]&&!self.retriedSearch&&!self.lookup){
+                self.retriedSearch=YES;
+                self.evaluating=YES;
+                self.result(@"catalogStatus",@"SongSelect returned an error. Retrying once…");
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{
+                    if(self.timer!=timer)return;
+                    [self.web reloadFromOrigin];
+                    self.evaluating=NO;
+                });
+            }else [self error:@"SongSelect returned an error. Please try again in a moment."];
+            return;
+        }
         if(self.downloading&&![state isEqual:@"account"])self.authTicks=0;
         if([state isEqual:@"results"]){
             if(self.lookup){

@@ -442,7 +442,7 @@ function useLineGuide(lead,guide){
   if(count||sameSections)lead.note=''
   if(!sameSections){
     lead.reviewSections=true
-    lead.note='Section labels differ between the two sheets. Check the arrangement.'
+    lead.note=''
   }
   return count||Number(sameSections)
 }

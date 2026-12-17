@@ -6,6 +6,9 @@ if (mode === 'remember') {
   return
 }
 if (location.origin !== 'https://songselect.ccli.com') return {state:'account'}
+if (document.title === 'Error' && /error occurred while processing your request/i.test(document.body?.innerText))
+  return {state:'serviceError'}
+if (mode === 'waiting') return {state:'wait'}
 const visible = el => el && el.getClientRects().length && !el.disabled
 const clean = text => text.replace(/\s+/g, ' ').trim()
 const signIn = [...document.querySelectorAll('a,button')].find(el =>

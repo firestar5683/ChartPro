@@ -38,6 +38,7 @@ function start(s,isSaved=false,pdf=null,bytes=null){
   if(originalView==='vocal'&&!vocal)send('stop')
   vocal=null;pendingVocal=null
   original=bytes;originalView=false;both=false;focusNote=null;jumpPage=null
+  $('sectionWarning').setAttribute('aria-expanded','false')
   song=s;preview=false;undos=[];redos=[];zoom=1
   artist.textContent=String(song.artist||'').trim().replace(/\s*[-–—]\s*original key\s+[A-G][#b]?m?\s*$/i,'')
   artist.setAttribute('aria-expanded','false')
@@ -415,8 +416,10 @@ function draw(){
   $('guitar').hidden=!song.acoustic
   syncTempo()
   $('summary').textContent=preview?$('capo').selectedOptions[0]?.text:song.key+'  ·  '+song.meter
-  $('reviewLead').hidden=!song.reviewSections||!song.hasLead||originalView
-  $('note').textContent=song.note?.startsWith('Matched SongSelect lyric lines')?'':song.note||''
+  $('sectionWarning').hidden=!song.reviewSections
+  $('sectionDetails').hidden=!song.reviewSections||$('sectionWarning').getAttribute('aria-expanded')!=='true'
+  $('reviewLead').hidden=!song.hasLead||originalView===true
+  $('note').textContent=song.note?.startsWith('Matched SongSelect lyric lines')||song.note?.startsWith('Section labels differ between the two sheets')?'':song.note||''
   const sheet=$('paper')
   sheet.replaceChildren();sheet.classList.remove('warning','pair')
   $('pager').replaceChildren()
@@ -736,6 +739,11 @@ async function drawOriginal(sheet,bytes){
     }
   }catch{container.textContent='Could not display the original PDF.'}
   finally{await doc?.destroy()}
+}
+$('sectionWarning').onclick=()=>{
+  const details=$('sectionDetails')
+  details.hidden=!details.hidden
+  $('sectionWarning').setAttribute('aria-expanded',String(!details.hidden))
 }
 $('reviewLead').onclick=()=>$('original').click()
 $('original').onclick=()=>{

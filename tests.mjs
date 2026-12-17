@@ -249,6 +249,11 @@ for(const acoustic of [false,true]){
   assert.equal(restored.symbols.at(-1).name,':||')
 }
 const site=fs.readFileSync('songselect.js','utf8')
+for(const mode of ['search','download','waiting']){
+  const document={title:'Error',body:{innerText:'Sorry, an error occurred while processing your request.'}}
+  const result=vm.runInNewContext('(function(){'+site+'})()',{mode,location:{origin:'https://songselect.ccli.com'},document})
+  assert.equal(result.state,'serviceError')
+}
 const remember=(origin,checked,label='Keep me signed in')=>{
   let clicks=0
   const box={checked,labels:[{innerText:label,getClientRects:()=>[1]}],click:()=>clicks++}
@@ -376,6 +381,7 @@ assert.equal(sections[3].measures.at(-1).lyrics[0][0].s,'More')
 assert.deepEqual(sections[2].measures.at(-1).lyrics,[])
 useLineGuide(grouped,{title:grouped.title,parts:[{name:'Verse 1',body:'Start'}]})
 assert.ok(grouped.reviewSections)
+assert.equal(grouped.note,'')
 console.log('Shared chorus, alternate endings, pickups and section mismatch warning passed.')
 
 const lineGroup=(name,n)=>({name,body:Array.from({length:n},(_,i)=>'[[| C]]A longer line to avoid merging with '+name+i).join('\n')})
