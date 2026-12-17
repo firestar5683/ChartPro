@@ -117,8 +117,45 @@ static NSDictionary *pcItem(void){
     NSString *path=m[@"path"]?:@"";
     BOOL upload=[op isEqual:@"upload"],write=[op isEqual:@"create"];
     NSString *pattern=@"^/songs(/[0-9]+/arrangements(/[0-9]+/keys(/[0-9]+/attachments)?)?)?$";
+    if([op isEqual:@"folderPDF"]){
+        if([path rangeOfString:@"^/service_types/[0-9]+/plans/[0-9]+/all_attachments/[0-9]+/open$" options:NSRegularExpressionSearch].location==NSNotFound){reply(nil,@"Invalid plan attachment.");return;}
+        NSURL *endpoint=[NSURL URLWithString:[pcHost stringByAppendingFormat:@"/services/v2%@",path]];
+        NSMutableURLRequest *request=[NSMutableURLRequest requestWithURL:endpoint];
+        request.HTTPMethod=@"POST";
+        [request setValue:[@"Bearer " stringByAppendingString:_tokens[@"access"]] forHTTPHeaderField:@"Authorization"];
+        [self request:request reply:^(id result,NSString *failure){
+            if(failure){reply(nil,failure);return;}
+            id link=result[@"data"][@"attributes"][@"attachment_url"];
+            NSURL *url=[link isKindOfClass:NSString.class]?[NSURL URLWithString:link]:nil;
+            if(![url.scheme isEqual:@"https"]){reply(nil,@"Missing PDF download link.");return;}
+            NSURLSessionConfiguration *cfg=NSURLSessionConfiguration.ephemeralSessionConfiguration;
+            cfg.timeoutIntervalForRequest=45;
+            NSURLSession *download=[NSURLSession sessionWithConfiguration:cfg];
+            [[download dataTaskWithURL:url completionHandler:^(NSData *bytes,NSURLResponse *r,NSError *error){
+                dispatch_async(dispatch_get_main_queue(),^{
+                    if(error||bytes.length>32000000||bytes.length<5||memcmp(bytes.bytes,"%PDF-",5)!=0)
+                        reply(nil,@"Could not download the PDF. Choose another file.");
+                    else reply([bytes base64EncodedStringWithOptions:0],nil);
+                });
+            }] resume];
+            [download finishTasksAndInvalidate];
+        }];return;
+    }
+    if([op isEqual:@"folderOutput"]){
+        NSData *bytes=[[NSData alloc]initWithBase64EncodedString:m[@"bytes"] options:0];
+        if(bytes.length<5||memcmp(bytes.bytes,"%PDF-",5)!=0){reply(nil,@"Invalid folder PDF.");return;}
+        NSString *stem=[[m[@"name"] componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"/:\r\n"]] componentsJoinedByString:@"-"];
+        if(stem.length>100)stem=[stem substringToIndex:100];
+        NSURL *file=child(exports,[NSString stringWithFormat:@"Folder - %@.pdf",stem]);
+        for(int i=2;[fm fileExistsAtPath:file.path];i++)file=child(exports,[NSString stringWithFormat:@"Folder - %@ (%d).pdf",stem,i]);
+        NSError *err=nil;
+        if(![bytes writeToURL:file options:NSDataWritingWithoutOverwriting error:&err]){reply(nil,err.localizedDescription);return;}
+        if(![NSWorkspace.sharedWorkspace openURL:file]){reply(nil,@"Saved in Exports. Open the PDF there to print.");return;}
+        reply(@YES,nil);return;
+    }
+    BOOL plans=[op isEqual:@"list"]&&[path rangeOfString:@"^/service_types(/[0-9]+/plans(/[0-9]+/(items|all_attachments|plan_times))?)?$" options:NSRegularExpressionSearch].location!=NSNotFound;
     BOOL root=[op isEqual:@"list"]&&[path isEqual:@""];
-    if(!upload&&!root&&((!write&&![op isEqual:@"list"])||[path rangeOfString:pattern options:NSRegularExpressionSearch].location==NSNotFound)){reply(nil,@"Invalid Services destination.");return;}
+    if(!upload&&!root&&!plans&&((!write&&![op isEqual:@"list"])||[path rangeOfString:pattern options:NSRegularExpressionSearch].location==NSNotFound)){reply(nil,@"Invalid Services destination.");return;}
     NSString *url=upload?@"https://upload.planningcenteronline.com/v2/files":[NSString stringWithFormat:@"%@/services/v2%@?%@",pcHost,path,pcQuery(m[@"query"]?:@{})];
     NSMutableURLRequest *r=[NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]];
     [r setValue:[@"Bearer " stringByAppendingString:_tokens[@"access"]] forHTTPHeaderField:@"Authorization"];

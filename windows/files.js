@@ -162,6 +162,16 @@ async function library(root,win,send,testing){
     case 'export':return exportCharts(m)
     }
   }
-  return {command,storage,exportCharts}
+  async function folderOutput(m){
+    const stem='Folder - '+m.name.replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').slice(0,100)
+    const bytes=Buffer.from(m.bytes,'base64')
+    if(bytes.subarray(0,5).toString()!=='%PDF-')throw Error('Invalid folder PDF.')
+    let file=path.join(exports,stem+'.pdf')
+    for(let i=2;await exists(file);i++)file=path.join(exports,stem+' ('+i+').pdf')
+    await fs.writeFile(file,bytes,{flag:'wx'})
+    if(!testing&&await shell.openPath(file))throw Error('Saved in Exports. Open the PDF there to print.')
+    return true
+  }
+  return {command,storage,exportCharts,folderOutput}
 }
 module.exports={library,pdf,readWord}

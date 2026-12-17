@@ -82,3 +82,11 @@ The offline piano uses excerpts of [Salamander Grand Piano V2](https://github.co
 **Squeeze** (⇥⇤) pairs adjacent lyric lines across all sections of the same kind. If a pair is too wide in one verse, it stays separate in the other verses too. Click again to restore the original lines.
 
 **Give Choruses Extra Space** adds one blank line between a chorus and its neighbors by default. This also applies when the chorus is squeezed. Adjacent squeezed sections share a smaller base gap. Turn it off to save space. Suggested order checks page counts for each selected version before you apply it. Sections stay on one page. The preview shows overflow in red and blocks export if either requested version exceeds two pages or a section is too tall. Use the page buttons to jump, choose **Both** for a spread, or drag the sidebar divider. Double-click the divider to reset.
+
+## Print folders
+
+Use **File → Accounts** to check or disconnect SongSelect and Planning Center on this computer. **File → Build Folders** lists upcoming Services plans. Choose one or more, then optionally check **Also print acoustic** beside each plan. Review PDFs to adjust included items or choose another attachment. The cover includes the full order, scheduled times and page numbers. The music uses the plan’s PDF attachments. Acoustic folders reuse the band copy wherever there is no acoustic sheet.
+
+**Build Print PDF** opens a single PDF and saves it in Exports. Print collated copies, double-sided, flipping on the long edge. Leave blank pages enabled. Use ordinary page order and one page per side. Each cover starts a fresh sheet. Two consecutive single-page pieces share a spread. A lone single page goes on the right. Each two-page piece starts on the left. Files longer than two pages need a shorter attachment.
+
+Folder assembly uses pdf-lib 1.17.1 under the MIT license in vendor/pdf-lib-LICENSE.

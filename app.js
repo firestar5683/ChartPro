@@ -931,6 +931,26 @@ function moveBetweenRows(e){
     enterMeasure()
     if(input.value)return true
   }
+  if(lyrics&&step===0){
+    const line=draft[index],selection=getSelection()
+    const caret=selection.rangeCount?selection.getRangeAt(0).cloneRange():null
+    let x=line.input.getBoundingClientRect().left
+    if(caret&&line.input.contains(caret.startContainer)){
+      caret.collapse(true)
+      caret.setStart(line.input,0)
+      x=Array.from(caret.getClientRects()).at(-1)?.right||x
+    }
+    const starts=measureStarts(line)
+    const first=starts.findLast(t=>{
+      const bar=line.symbols[barBounds(line,t).start]
+      return (bar?.el||t.el).getBoundingClientRect().left<=x+1
+    })||starts[0]
+    if(first){
+      if(quick)pickMeasure(line,first,starts)
+      else first.el.focus()
+      return true
+    }
+  }
   if(e.target.matches('input.symbol'))e.target.blur()
   if(quick)quickLine(step,lyrics?'chords':'lyrics')
   else if(!lyrics)draft[index].input.focus()
@@ -945,19 +965,27 @@ function moveBetweenRows(e){
   }
   return true
 }
+function measureStarts(l){
+  return l.symbols.filter((t,i)=>!t.bar&&(!i||l.symbols[i-1].bar))
+}
 function browseMeasure(e){
   if(!['ArrowLeft','ArrowRight'].includes(e.key)||e.shiftKey||e.metaKey||e.altKey||e.ctrlKey)return false
   const input=$('quickMeasure')
   if(e.target===input&&input.value&&(!quick.replacing||input.selectionStart!==0||input.selectionEnd!==input.value.length))return false
   e.preventDefault()
   const l=picked.l
-  const starts=l.symbols.filter((t,i)=>!t.bar&&(!i||l.symbols[i-1].bar))
+  const starts=measureStarts(l)
   if(!starts.length)return true
   const step=e.key==='ArrowRight'?1:-1
   const current=starts.indexOf(quick.replacing||quick.cursor)
   const index=current>=0?current+step:step>0?0:starts.length-1
   const first=starts[index]
   if(!first)return true
+  pickMeasure(l,first,starts)
+  return true
+}
+function pickMeasure(l,first,starts){
+  const input=$('quickMeasure'),index=starts.indexOf(first)
   const {start,end}=barBounds(l,first)
   quick.replacing=first
   selectSymbol(l,first)
@@ -1417,6 +1445,13 @@ async function loadFiles(files,optionalGuide=false,sources=[]){
 const appearanceButtons=$('appearance').querySelectorAll('button')
 for(const button of appearanceButtons)button.onclick=()=>send('appearance',{mode:button.dataset.mode})
 window.receive=async(action,data)=>{
+  if(action==='accounts')return openAccounts()
+  if(action==='accountCCLI')return accountState('ccli',data)
+  if($('accounts').open){
+    if(action==='connected')return accountState('ccli',true)
+    if(action==='checkingSession'||action==='catalogStatus')return $('ccliState').textContent=data
+    if(action==='sessionError'){accountState('ccli',false,'Unable to verify');$('accountInfo').textContent=data;return}
+  }
   if(action==='appearance'){
     document.documentElement.classList.toggle('dark',data!=='light')
     document.documentElement.classList.toggle('fullMoon',data==='full')
@@ -1459,6 +1494,7 @@ window.receive=async(action,data)=>{
       }
       return
     }
+    if(action==='folders')return openFolders()
     if(['newSong','openChart','closeChart'].includes(action))return fileCommand(action)
     if(action==='welcome')return $('welcome').showModal()
     if(action==='folderChosen'){

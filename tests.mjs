@@ -788,3 +788,17 @@ assert.match(beatError('3/4',4),/4 beats/)
   assert.throws(()=>verify({version:'1.0.43',sha256,signature},key))
   assert.throws(()=>verify({version,sha256:'b'.repeat(64),signature},key))
 }
+
+{
+  const ctx=vm.createContext({})
+  vm.runInContext(fs.readFileSync('folders.js','utf8'),ctx)
+  const spread=pieces=>Array.from(ctx.folderSpreads(pieces))
+  assert.deepEqual(spread([[1],[2,3],[4],[5],[6]]),[null,1,2,3,4,5,null,6])
+  assert.throws(()=>spread([[1,2,3]]))
+  const item={attributes:{title:'Example',key_name:'A'},relationships:{key:{data:{id:'2'}}}}
+  const file=(filename,id)=>({attributes:{filename},relationships:{attachable:{data:{type:'Key',id}}}})
+  const [row]=ctx.folderItems([item],[file('Wrong (BAND).pdf','1'),file('Right (BAND).pdf','2'),file('G (Acoustic).pdf','2')])
+  assert.equal(row.options.length,2)
+  assert.equal(row.band.attributes.filename,'Right (BAND).pdf')
+  assert.equal(row.acoustic.attributes.filename,'G (Acoustic).pdf')
+}

@@ -340,3 +340,18 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 #shortcutGroups>div>div{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid var(--line);padding:3px 0;font-size:12px}
 #shortcutGroups kbd{white-space:pre;min-width:24px;text-align:center;font:600 12px -apple-system,sans-serif;padding:2px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--soft)}
 #shortcutDialog p{background:var(--soft);border-radius:7px;padding:10px 12px;margin:0}
+
+#folders{width:min(790px,93vw)}
+#folderPlans{padding:0;margin:0;max-height:58vh;overflow:auto;border:0;min-width:0}
+#folderPlans section,.accountLine{border-bottom:1px solid var(--line)}
+.planLine,.accountLine,.planItems>div{display:grid;align-items:center;gap:8px 14px;padding:12px 6px;grid-template-columns:1fr auto}
+.planLine{font-weight:600}
+#folderPlans label{display:flex;align-items:center;gap:8px;color:inherit}
+.planItems{background:var(--soft);padding:5px 10px;border-radius:8px}
+.planItems>div{grid-template-columns:1fr 46%;padding:5px}
+.planItems small{grid-column:2;color:var(--ink)}
+#folderPlans input{flex:none}
+#folderInfo,#accountInfo{color:var(--ink)}
+.accountLine{grid-template-columns:1fr 1fr auto;padding:18px 0}
+#folderPlans section{background:transparent}
+#folderPlans summary{cursor:pointer;color:var(--ink);padding:0 6px 12px 32px;font-weight:500}

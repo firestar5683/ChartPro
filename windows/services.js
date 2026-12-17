@@ -58,6 +58,20 @@ module.exports=app=>{
       body.append('file',new Blob([await pdf(pages)],{type:'application/pdf'}),name)
       return api('https://upload.planningcenteronline.com/v2/files',{method:'POST',headers,body})
     }
+    if(op==='folderPDF'){
+      if(!/^\/service_types\/\d+\/plans\/\d+\/all_attachments\/\d+\/open$/.test(path))throw Error('Invalid plan attachment.')
+      const result=await api(host+'/services/v2'+path,{method:'POST',headers})
+      const url=result.data.attributes.attachment_url
+      if(new URL(url).protocol!=='https:')throw Error('Missing PDF download link.')
+      const res=await fetch(url,{signal:AbortSignal.timeout(45000)})
+      if(!res.ok||Number(res.headers.get('content-length'))>32000000)throw Error('Could not download the PDF.')
+      const bytes=Buffer.from(await res.arrayBuffer())
+      if(bytes.length>32000000||bytes.subarray(0,5).toString()!=='%PDF-')throw Error('Choose a PDF under 32 MB.')
+      return bytes.toString('base64')
+    }
+    if(op==='list'&&/^\/service_types(\/\d+\/plans(\/\d+\/(items|all_attachments|plan_times))?)?$/.test(path)){
+      return api(host+'/services/v2'+path+'?'+new URLSearchParams(query),{headers})
+    }
     if(!['list','create'].includes(op)||!(op==='list'&&!path||/^\/songs(\/\d+\/arrangements(\/\d+\/keys(\/\d+\/attachments)?)?)?$/.test(path)))throw Error('Invalid Services destination.')
     const options=op==='create'?post({data}):{}
     return api(host+'/services/v2'+path+'?'+new URLSearchParams(query),{...options,headers:{...options.headers,...headers}})

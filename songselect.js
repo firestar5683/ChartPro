@@ -14,6 +14,7 @@ const clean = text => text.replace(/\s+/g, ' ').trim()
 const signIn = [...document.querySelectorAll('a,button')].find(el =>
   visible(el) && (/^sign in$/i.test(clean(el.innerText)) || /^sign in$/i.test(el.title)))
 const profile = !!document.querySelector('button[title="Profile"], #ProfileNavUpgradeLink')
+if (mode === 'probe') return profile || signIn ? {state:'probe',signedIn:profile&&!signIn} : {state:'wait'}
 if (mode === 'login' || mode === 'account') {
   if (profile && !signIn) return {state:'connected'}
   if (signIn && mode === 'login') {

@@ -104,6 +104,8 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
         if([title isEqual:@"File"]){
             [sub addItemWithTitle:@"New Song…" action:@selector(newSong:) keyEquivalent:@"n"].target=self;
             [sub addItemWithTitle:@"Open…" action:@selector(openChart:) keyEquivalent:@"o"].target=self;
+            [sub addItemWithTitle:@"Accounts…" action:@selector(accounts:) keyEquivalent:@""].target=self;
+            [sub addItemWithTitle:@"Build Folders…" action:@selector(buildFolders:) keyEquivalent:@""].target=self;
             [sub addItemWithTitle:@"Close Chart" action:@selector(closeChart:) keyEquivalent:@""].target=self;
         }else if([title isEqual:@"Edit"]){
             for(NSString *name in @[@"Undo",@"Redo",@"Cut",@"Copy",@"Paste",@"Select All"]){
@@ -160,6 +162,8 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
 }
 -(void)newSong:(id)sender {[self send:@"newSong" data:nil];}
 -(void)closeChart:(id)sender {[self send:@"closeChart" data:nil];}
+-(void)accounts:(id)sender {[self send:@"accounts" data:nil];}
+-(void)buildFolders:(id)sender {[self send:@"folders" data:nil];}
 -(void)openChart:(id)sender {[self send:@"openChart" data:nil];}
 -(void)webView:(WKWebView *)v runOpenPanelWithParameters:(WKOpenPanelParameters *)params initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(NSArray<NSURL *> *))done{
     [self chooseChartFiles:done];
@@ -335,6 +339,8 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
     else if([op isEqual:@"closePlayer"]){[_catalog.listener close];}
     else if([op isEqual:@"transport"]){[_catalog.listener control:m];}
     else if([op isEqual:@"search"]||[op isEqual:@"listen"]){[_catalog query:m[@"query"] listen:[op isEqual:@"listen"]];}
+    else if([op isEqual:@"checkCCLI"]){[_catalog cancel];[_catalog begin:@"probe" url:[NSURL URLWithString:@"https://songselect.ccli.com/"]];}
+    else if([op isEqual:@"unlinkCCLI"])[_catalog unlink];
     else if([op isEqual:@"signin"]){[_catalog signIn];}
     else if([op isEqual:@"checkVocal"])[_catalog checkVocal:m[@"number"]];
     else if([op isEqual:@"openVocal"])[_catalog openVocal:m[@"path"]];

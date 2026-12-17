@@ -5,7 +5,7 @@
 <script id="pianoSamples" type="application/json"><!-- piano --></script>
 <!-- pdf.worker -->
 <!-- pdf -->
-<script defer src="music.js"></script><script defer src="import.js"></script><script defer src="layout.js"></script><script defer src="editor.js"></script><script defer src="home.js"></script><script defer src="app.js"></script><script defer src="planning.js"></script></head>
+<script defer src="pdf-lib.min.js"></script><script defer src="folders.js"></script><script defer src="music.js"></script><script defer src="import.js"></script><script defer src="layout.js"></script><script defer src="editor.js"></script><script defer src="home.js"></script><script defer src="app.js"></script><script defer src="planning.js"></script></head>
 <body class="empty">
 <header>
 <div class="brand"><svg width="32" height="32" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#116658"/><path d="M8 13v11m5-16v19m5-14v10m5-14v18m5-14v10" stroke="#d1fcde" stroke-width="2.7" stroke-linecap="round"/></svg>ChartPro</div>
@@ -98,6 +98,20 @@
 <form method="dialog" class="flex"><h2 class="spacer" id="shortcutTitle">Keyboard Shortcuts</h2><button autofocus>Done</button></form>
 <div id="shortcutGroups"></div>
 <p>Try <strong>M</strong>, type <strong>B//D</strong> and press <strong>Enter</strong> for B on beat 1 and D on beat 4 in 4/4.</p>
+</dialog>
+<dialog id="folders">
+<div class="cap">Build Folders</div>
+<p>Each folder starts with the service order. Acoustic folders use the band PDF when there’s no acoustic version.</p>
+<fieldset id="folderPlans"></fieldset>
+<p id="folderInfo" role="status"></p>
+<div class="flex"><div class="spacer"></div><button onclick="this.closest('dialog').close()">Close</button><button class="primary" id="printFolders" disabled>Build Print PDF</button></div>
+</dialog>
+<dialog id="accounts">
+<div class="cap">Accounts</div>
+<div class="accountLine"><strong>SongSelect</strong><span id="ccliState"></span><button id="ccliLink"></button></div>
+<div class="accountLine"><strong>Planning Center</strong><span id="pcState"></span><button id="pcLink"></button></div>
+<p id="accountInfo" role="status"></p>
+<div class="flex"><div class="spacer"></div><button onclick="this.closest('dialog').close()">Done</button></div>
 </dialog>
 <dialog id="pcDialog">
 <div class="cap">Planning Center Services<button class="flat" id="pcDisconnect" hidden>Disconnect this Mac</button></div>

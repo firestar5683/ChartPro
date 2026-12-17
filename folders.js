@@ -1,0 +1,291 @@
+function folderItems(items,files){
+  return items.slice().sort((a,b)=>a.attributes.sequence-b.attributes.sequence).map(item=>{
+    const a=item.attributes,ref=name=>item.relationships[name]?.data?.id
+    const owners={Item:item.id,Key:ref('key'),Arrangement:ref('arrangement'),Song:ref('song'),Media:ref('media')}
+    const options=files.filter(f=>{
+      const target=f.relationships.attachable?.data
+      return target?.id&&target.id===owners[target.type]&&!f.attributes.deleted_at&&
+        (/\.pdf$/i.test(f.attributes.filename)||f.attributes.filetype==='pdf')
+    }).sort((a,b)=>String(b.attributes.updated_at).localeCompare(String(a.attributes.updated_at)))
+    const acoustic=f=>/\bacoustic\b|\bcapo\b/i.test(f.attributes.filename)
+    const band=options.filter(f=>!acoustic(f))
+    const best=band.find(f=>/\bband\b/i.test(f.attributes.filename))||
+      band.find(f=>/\bhymn\b/i.test(f.attributes.filename))||
+      band.find(f=>!/\b(vocal|lead sheet|piano|choir|bass|drums|strings|lyrics)\b/i.test(f.attributes.filename))
+    const title=a.title||'Untitled',header=a.item_type==='header'
+    const include=!header&&!!(a.key_name||/responsive reading/i.test(title)||best&&/\b(band|hymn)\b/i.test(best.attributes.filename))
+    return {title,header,key:a.key_name||'',duration:a.length||0,pre:a.service_position==='pre',
+      description:a.description||'',options,include,band:best,acoustic:options.find(acoustic)}
+  })
+}
+function folderSpreads(pieces){
+  const pages=[]
+  for(let i=0;i<pieces.length;i++){
+    const piece=pieces[i]
+    if(piece.length===2)pages.push(...piece)
+    else if(piece.length!==1)throw Error('Each piece needs one or two pages.')
+    else if(pieces[i+1]?.length===1)pages.push(piece[0],pieces[++i][0])
+    else pages.push(null,piece[0])
+  }
+  return pages
+}
+async function folderCover(doc,plan,acoustic,refs){
+  const page=doc.addPage([612,792])
+  const regular=await doc.embedFont('Helvetica'),bold=await doc.embedFont('Helvetica-Bold')
+  const clean=s=>String(s||'').replace(/♭/g,'b').replace(/♯/g,'#').replace(/\s+/g,' ').trim()
+    .replace(/[^\x20-\x7e]/gu,c=>{try{regular.encodeText(c);return c}catch{return '?' }})
+  const ink=PDFLib.grayscale
+  function text(value,x,y,size=10,font=regular,shade=0,max=510){
+    const s=clean(value)
+    page.drawText(s,{x,y:792-y,size:Math.min(size,max/(font.widthOfTextAtSize(s,1)||1)),font,color:ink(shade)})
+  }
+  const line=y=>page.drawLine({start:{x:53,y:792-y},end:{x:565,y:792-y},thickness:0.6,color:ink(.67)})
+  text(plan.name,54,59,20,bold,0,acoustic?285:505)
+  if(acoustic)text('(ACOUSTIC)',353,60,34,bold,0,212)
+  text([plan.date,plan.title].filter(Boolean).join('   ·   '),54,79,11,regular,.26)
+  const times=plan.times.slice(0,3)
+  const clock=(start,seconds)=>new Date(Date.parse(start)+1000*seconds).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(/ [AP]M/,'')
+  const tx=54+times.length*45
+  times.forEach((t,i)=>text(clock(t,0),54+i*45,108,9,bold))
+  text('MIN',tx,108,9,bold);text('SERVICE ORDER',tx+42,108,9,bold)
+  text('KEY',490,108,9,bold);text('PAGE',529,108,9,bold)
+  line(116)
+  let seconds=-plan.rows.reduce((sum,r)=>sum+(r.pre?r.duration:0),0)
+  const rows=plan.rows.map(r=>{
+    const extra=[]
+    for(const word of clean(r.description).split(' ').filter(Boolean)){
+      const next=(extra.at(-1)||'')+' '+word
+      if(extra.length&&regular.widthOfTextAtSize(next,9)<510-tx)extra[extra.length-1]=next
+      else extra.push(word)
+    }
+    return {r,extra}
+  })
+  const total=rows.reduce((h,{r,extra})=>h+(r.header?24:20)+extra.length*12,0)
+  const scale=Math.min(1,625/total)
+  if(scale<.68)throw Error('The service order is too long for a readable single cover page.')
+  let y=117
+  for(const {r,extra} of rows){
+    const height=(r.header?24:20)*scale
+    if(r.header){
+      page.drawRectangle({x:53,y:792-y-height,width:512,height:height-3,color:ink(.93)})
+      text(r.title.toUpperCase(),58,y+height*.74,10,bold)
+    }else{
+      const at=y+height*.7
+      times.forEach((t,i)=>text(clock(t,seconds),54+i*45,at,10))
+      text(Math.floor(r.duration/60)+':'+String(r.duration%60).padStart(2,'0'),tx,at,10,regular,.3)
+      text(r.title,tx+42,at,10,refs.has(r)?bold:regular,0,440-tx)
+      text(r.key,490,at,10,bold,0,35)
+      text(refs.get(r),529,at,10,bold,0,35)
+      seconds+=r.duration
+    }
+    y+=height
+    for(const s of extra){text(s,tx+42,y+6*scale,9,regular,.3,510-tx);y+=12*scale}
+  }
+}
+async function buildFolders(plans,download,progress=()=>{}){
+  const doc=await PDFLib.PDFDocument.create(),cache=new Map()
+  for(const plan of plans){
+    for(const acoustic of plan.also?[false,true]:[false]){
+      if(doc.getPageCount())doc.addPage([612,792])
+      const pieces=[]
+      for(const row of plan.rows.filter(r=>r.include)){
+        const file=acoustic&&row.acoustic||row.band
+        if(!file)throw Error('Choose a PDF or skip “'+row.title+'”.')
+        progress('Preparing '+row.title+'…')
+        if(!cache.has(file.id)){
+          try{
+            const src=await PDFLib.PDFDocument.load(await download(plan,file))
+            if(src.getPageCount()<1||src.getPageCount()>2)throw Error('Choose a one- or two-page PDF.')
+            cache.set(file.id,src)
+          }catch(e){throw Error(row.title+' — '+e.message)}
+        }
+        const source=cache.get(file.id)
+        pieces.push(source.getPageIndices().map(index=>({row,index,source})))
+      }
+      const pages=folderSpreads(pieces),refs=new Map()
+      pages.forEach((p,i)=>{
+        if(!p)return
+        const n=doc.getPageCount()+2+i
+        refs.set(p.row,p.index?refs.get(p.row)+'–'+n:String(n))
+      })
+      await folderCover(doc,plan,acoustic,refs)
+      for(const p of pages){
+        if(!p){doc.addPage([612,792]);continue}
+        if(!p.index){
+          const copies=await doc.copyPages(p.source,p.source.getPageIndices())
+          for(const page of copies)doc.addPage(page)
+        }
+      }
+    }
+  }
+  return doc
+}
+
+const planCall=m=>webkit.messageHandlers.planning.postMessage(m)
+async function openFolders(){
+  const dialog=$('folders'),body=$('folderPlans'),build=$('printFolders'),info=$('folderInfo')
+  if(dialog.open)return
+  dialog.showModal()
+  const session={}
+  dialog.folderSession=session
+  const active=()=>dialog.open&&dialog.folderSession===session
+  body.replaceChildren()
+  let loading=0
+  const selected=new Map(),lib=servicesLibrary(planCall)
+  function add(parent,tag,label=''){
+    const el=document.createElement(tag)
+    el.textContent=label;parent.append(el);return el
+  }
+  const message=s=>{if(active())info.textContent=s}
+  function update(){
+    if(loading){build.disabled=true;message('Loading order and charts…');return}
+    const plans=[...selected.values()]
+    const rows=plans.flatMap(p=>p.rows.filter(r=>r.include))
+    const missing=rows.filter(r=>!r.band)
+    build.disabled=!rows.length||!!missing.length||plans.some(p=>!p.rows.some(r=>r.include))
+    message(missing.length?'Choose a PDF or uncheck '+missing[0].title:plans.length?
+      plans.reduce((n,p)=>n+1+Number(p.also),0)+' selected · Print double-sided, flip on long edge':'Select a service to see its music.')
+  }
+  function check(parent,label){
+    const el=add(parent,'label'),input=add(el,'input')
+    input.type='checkbox';el.append(label)
+    return input
+  }
+  function showRows(box,plan){
+    const chosen=plan.rows.filter(r=>r.include)
+    const swaps=chosen.filter(r=>r.acoustic).length
+    plan.summary.textContent=chosen.length+' pieces'+(plan.also?' · '+swaps+' acoustic substitutions':'')+' · Review PDFs'
+    box.replaceChildren()
+    for(const r of plan.rows.filter(r=>!r.header)){
+      const line=add(box,'div')
+      const include=check(line,r.title+(r.key?' · '+r.key:''))
+      include.checked=r.include
+      include.onchange=()=>{r.include=include.checked;showRows(box,plan);update()}
+      const pick=add(line,'select')
+      pick.setAttribute('aria-label',r.title+' PDF')
+      pick.add(new Option(r.options.length?'Choose PDF…':'No matching PDF',''))
+      for(const f of r.options)pick.add(new Option(f.attributes.filename,f.id))
+      pick.value=r.band?.id||''
+      pick.onchange=()=>{
+        r.band=r.options.find(f=>f.id===pick.value)
+        if(r.band)include.checked=r.include=true
+        showRows(box,plan);update()
+      }
+      if(plan.also&&include.checked)add(line,'small',r.acoustic?.attributes.filename||'Same PDF for acoustic')
+    }
+  }
+  function show(plan){
+    const box=add(body,'section'),line=add(box,'div')
+    line.className='planLine'
+    const include=check(line,plan.name+' · '+plan.date+(plan.title?' · '+plan.title:''))
+    const also=check(line,'Also print acoustic')
+    const details=add(box,'details')
+    details.hidden=true
+    const summary=add(details,'summary','Review PDFs')
+    const list=add(details,'div')
+    list.className='planItems'
+    plan.summary=summary
+    also.onchange=()=>{
+      plan.also=also.checked
+      if(!include.checked&&also.checked){include.click();return}
+      if(plan.rows)showRows(list,plan)
+      update()
+    }
+    include.onchange=async()=>{
+      if(!include.checked){
+        plan.also=also.checked=false;selected.delete(plan.path);details.hidden=true;update();return
+      }
+      details.hidden=false
+      loading++;update()
+      try{
+        if(!plan.rows){
+          include.disabled=also.disabled=true
+          summary.textContent='Loading order and charts…'
+          const [items,files,times]=await Promise.all(['items','all_attachments','plan_times'].map(k=>lib.list(plan.path+'/'+k)))
+          if(!active())return
+          plan.rows=folderItems(items,files)
+          plan.times=times.filter(t=>t.attributes.time_type==='service').map(t=>t.attributes.starts_at).sort()
+        }
+        selected.set(plan.path,plan);showRows(list,plan)
+        details.open=plan.rows.some(r=>r.include&&!r.band)
+      }catch(e){summary.textContent=e.message;include.checked=also.checked=plan.also=false}
+      finally{loading--;include.disabled=also.disabled=false;if(active())update()}
+    }
+  }
+  build.onclick=async()=>{
+    build.disabled=body.disabled=true
+    try{
+      const chosen=[...selected.values()].sort((a,b)=>a.sort.localeCompare(b.sort)||a.name.localeCompare(b.name))
+      const doc=await buildFolders(chosen,(plan,f)=>{
+        if(!active())throw Error('Canceled')
+        return planCall({op:'folderPDF',path:plan.path+'/all_attachments/'+f.id+'/open'})
+      },message)
+      if(!active())return
+      const bytes=await doc.saveAsBase64()
+      if(!active())return
+      await planCall({op:'folderOutput',name:chosen.map(p=>p.name+' '+p.date).join(' + '),bytes})
+      message(doc.getPageCount()+' pages · Saved in Exports · Print double-sided, flip on long edge')
+    }catch(e){message(e.message)}
+    finally{if(active())body.disabled=build.disabled=false}
+  }
+  body.disabled=false;build.disabled=true
+  message('Checking Planning Center…')
+  try{
+    if(!(await planCall({op:'status'})).signedIn){
+      message('Sign in to Planning Center to see your services.')
+      const login=add(body,'button','Link Planning Center')
+      login.onclick=async()=>{
+        login.disabled=true
+        try{await planCall({op:'login'});if(active()){dialog.close();openFolders()}}
+        catch(e){message(e.message);login.disabled=false}
+      }
+      return
+    }
+    message('Loading upcoming services…')
+    const types=await lib.list('/service_types'),plans=[]
+    for(const type of types){
+      if(!active())return
+      const path='/service_types/'+type.id+'/plans'
+      let upcoming
+      try{upcoming=await lib.list(path,{filter:'future',order:'sort_date'})}
+      catch(e){if(!String(e.message).includes('403'))throw e;continue}
+      for(const p of upcoming){
+        const a=p.attributes
+        if(a.can_view_order===false)continue
+        plans.push({path:path+'/'+p.id,name:type.attributes.name,title:a.title,date:a.dates,sort:a.sort_date||a.dates||''})
+      }
+    }
+    if(!active())return
+    plans.sort((a,b)=>a.sort.localeCompare(b.sort)||a.name.localeCompare(b.name)).forEach(show)
+    update()
+    if(!plans.length)message('No upcoming service plans found.')
+  }catch(e){message(e.message)}
+}
+
+function accountState(service,linked,description){
+  const button=$(service+'Link')
+  $(service+'State').textContent=description||(linked?'Linked':'Not linked')
+  button.textContent=linked?'Unlink':'Link'
+  button.disabled=linked==null
+  button.onclick=async()=>{
+    $('accountInfo').textContent=''
+    accountState(service,null,linked?'Unlinking…':'Signing in…')
+    if(service==='ccli')return send(linked?'unlinkCCLI':'signin')
+    try{
+      await planCall({op:linked?'disconnect':'login'})
+      accountState('pc',!linked)
+    }catch(e){accountState('pc',linked);$('accountInfo').textContent=e.message}
+  }
+}
+async function openAccounts(){
+  const dialog=$('accounts')
+  if(dialog.open)return
+  dialog.showModal()
+  dialog.onclose=()=>send('stop')
+  $('accountInfo').textContent=''
+  accountState('pc',null,'Checking…')
+  accountState('ccli',null,'Checking…')
+  send('checkCCLI')
+  try{accountState('pc',(await planCall({op:'status'})).signedIn)}
+  catch(e){accountState('pc',false,'Unavailable');$('accountInfo').textContent=e.message}
+}

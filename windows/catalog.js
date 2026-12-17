@@ -50,13 +50,14 @@ module.exports=(win,send)=>{
       }
       if(w!==current||w.isDestroyed()||web.isLoadingMainFrame()||!web.getURL().startsWith('https:'))continue
       const login=new URL(web.getURL()).origin==='https://profile.ccli.com'
+      if(login&&mode==='probe')return {signedIn:false}
       if(login&&mode==='login'&&!w.isVisible()){w.show();until=Date.now()+240000}
       const args=JSON.stringify([login?'remember':mode,expected,opened])
       const code='((mode,expected,opened)=>{'+script+'\n})(...'+args+')'
       const result=await web.executeJavaScriptInIsolatedWorld(1001,[{code}],true).catch(()=>null)
       if(!result)continue
       if(result.state==='account'&&mode!=='login')throw Error('Sign in to CCLI again.')
-      if(result.state==='connected'||result.state==='results')return result
+      if(result.state==='probe'||result.state==='connected'||result.state==='results')return result
       if(result.state==='serviceError')throw Error('SongSelect reported a service error.')
       if(result.state==='menu')opened=true
       if(result.state==='requested'){mode='waiting';key=result.key}
@@ -72,7 +73,14 @@ module.exports=(win,send)=>{
     web.setWindowOpenHandler(()=>({action:'deny'}))
     for(const event of ['will-redirect','will-navigate'])web.on(event,(e,url)=>{if(!allowed(url))e.preventDefault()})
     try{
-      if(m.op==='signin'){
+      if(m.op==='unlinkCCLI'){
+        matches=[]
+        await store.clearStorageData()
+        send('accountCCLI',false)
+      }else if(m.op==='checkCCLI'){
+        const result=await visit(w,'probe','/')
+        if(w===current)send('accountCCLI',result.signedIn)
+      }else if(m.op==='signin'){
         send('checkingSession','Checking your CCLI session before search…')
         await visit(w,'login','/')
         if(w===current)send('connected')

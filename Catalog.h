@@ -35,6 +35,16 @@
     if(_destination)[NSFileManager.defaultManager removeItemAtURL:_destination error:nil];
     _lookup=nil;_destination=nil;_pendingLead=nil;_guidePath=nil;_suggestion=nil;_mode=nil;_resumed=NO;_expected=nil;_opened=NO;_evaluating=NO;
 }
+-(void)unlink {
+    [self cancel];_web=nil;_items=nil;
+    WKWebsiteDataStore *store=WKWebsiteDataStore.defaultDataStore;
+    NSSet *types=WKWebsiteDataStore.allWebsiteDataTypes;
+    [store fetchDataRecordsOfTypes:types completionHandler:^(NSArray<WKWebsiteDataRecord *> *records){
+        NSMutableArray *ccli=[NSMutableArray new];
+        for(WKWebsiteDataRecord *r in records)if([r.displayName isEqual:@"ccli.com"]||[r.displayName hasSuffix:@".ccli.com"])[ccli addObject:r];
+        [store removeDataOfTypes:types forDataRecords:ccli completionHandler:^{self.result(@"accountCCLI",@NO);}];
+    }];
+}
 -(void)stop:(id)sender {
     [self cancel];
     self.result(@"sessionError",@"Sign in to CCLI to search SongSelect.");
@@ -46,6 +56,7 @@
 }
 -(void)error:(NSString *)text {
     if(_lookup){[self cancel];return;}
+    if([_mode isEqual:@"probe"]){[self cancel];self.result(@"sessionError",text);return;}
     if(self.checkingSession){
         [self resetSessionCheck];
         self.result(@"sessionError",text);
@@ -174,6 +185,7 @@
         }
         if(![_web.URL.host isEqual:@"songselect.ccli.com"])[self show:@"Sign in to CCLI · Your session stays on this Mac"];
     }
+    if([_mode isEqual:@"probe"]&&[_web.URL.host isEqual:@"profile.ccli.com"]){[self cancel];self.result(@"accountCCLI",@NO);return;}
     if(![_web.URL.host isEqual:@"songselect.ccli.com"])return;
     _evaluating=YES;
     [_web callAsyncJavaScript:_script arguments:@{@"mode":_mode,@"expected":_expected?:@"",@"opened":@(_opened)} inFrame:nil inContentWorld:WKContentWorld.defaultClientWorld completionHandler:^(NSDictionary *data,NSError *err){
@@ -181,6 +193,7 @@
         self.evaluating=NO;
         if(err||![data isKindOfClass:NSDictionary.class])return;
         NSString *state=data[@"state"];
+        if([state isEqual:@"probe"]){[self cancel];self.result(@"accountCCLI",data[@"signedIn"]);return;}
         if([state isEqual:@"serviceError"]){
             if([self.mode isEqual:@"search"]&&!self.retriedSearch&&!self.lookup){
                 self.retriedSearch=YES;
