@@ -521,7 +521,18 @@ for(const chorusSpace of [true,false]){
   assert.deepEqual(pages.squeezed,[1,2,4,5])
   const rows=pages[0].filter(r=>r.section!=null)
   assert.equal(rows[1].y-rows[0].y,14+7)
-  assert.equal(rows[2].y-rows[1].y,4*14+(chorusSpace?14:7))
+  assert.equal(rows[2].y-rows[1].y,4*14+7+(chorusSpace?14:0))
+}
+const squeezedChorus={...base('Spacing'),parts:[
+  lineGroup('Verse 1',2),matching.parts[2],{name:'Turnaround 1',body:'[| A][| D]'}
+]}
+for(const acoustic of [false,true]){
+  for(const chorusSpace of [false,true]){
+    const pages=layout({...squeezedChorus,chorusSpace},acoustic)
+    assert.deepEqual(pages.squeezed,[1])
+    const rows=pages[0].filter(r=>r.section!=null)
+    for(const i of [1,2])assert.equal(rows[i].y-rows[i-1].y,4*14+23+(chorusSpace?14:0))
+  }
 }
 assert.equal(sectionKind('Pre-Chorus 2'),sectionKind('Pre Chorus 1'))
 assert.notEqual(sectionKind('Chorus 1'),sectionKind('Pre-Chorus 1'))

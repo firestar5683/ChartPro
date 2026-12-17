@@ -338,14 +338,16 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
   if(capture)return
   const unitsFor=list=>list.filter(g=>g.blocks.length).map(({part,index,blocks,squeezed})=>({
     squeezed,
-    chorus:song.chorusSpace!==false&&/^chorus\b/i.test(part.name),
+    chorus:/^chorus\b/i.test(part.name),
     index,lines:blocks.flat(),forced:part.page&&index>0,count:blocks.length,lastRows:blocks.at(-1).length
   }))
   function spaceBefore(units,i,gap,step){
     if(!i)return 0
-    const prev=units[i-1],next=units[i],extra=prev.chorus||next.chorus
-    if(prev.squeezed||next.squeezed)return extra?step:Math.min(gap,step/2)
-    return gap+(extra?step:0)
+    const prev=units[i-1],next=units[i]
+    const chorus=prev.chorus||next.chorus
+    const compactGap=chorus?prev.squeezed&&next.squeezed:prev.squeezed||next.squeezed
+    const baseGap=compactGap?Math.min(gap,step/2):gap
+    return baseGap+(chorus&&song.chorusSpace!==false?step:0)
   }
   function fit(list,gap,step) {
     const units=unitsFor(list)
