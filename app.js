@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id)
 const send=(op,options={})=>webkit.messageHandlers.master.postMessage({op,...options})
-let song,preview=false,zoom=1,drag=null,undos=[],testing=false,timer,editing
+let song,preview=false,zoom=1,drag=null,undos=[],redos=[],testing=false,timer,editing
 const active=()=>song.custom?song.order:song.parts
 function status(t){
   $('status').hidden=!t;$('status').textContent=t
@@ -25,7 +25,7 @@ function start(s,isSaved=false,pdf=null,bytes=null){
   if(originalView==='vocal'&&!vocal)send('stop')
   vocal=null;pendingVocal=null
   original=bytes;originalView=false;both=false;focusNote=null;jumpPage=null
-  song=s;preview=false;undos=[];zoom=1
+  song=s;preview=false;undos=[];redos=[];zoom=1
   song.id??=crypto.randomUUID()
   render();$('stage').scrollTop=0;document.querySelector('.arrange').scrollTop=0
   if(stored&&song.hasLead&&!song.melody)send('readLead',{id:song.id})
@@ -87,6 +87,7 @@ window.prepareToQuit=async()=>{
   return canLeave()
 }
 function record(){
+  redos.length=0
   undos.push(clone(song))
   if(undos.length>35)undos.shift()
 }
@@ -99,6 +100,7 @@ function render(){
   for(let k of ['acoustic','custom','showTones','showSus','showInversions','chorusSpace'])$(k).checked=song[k]??(k==='showSus'||k==='showInversions'||k==='chorusSpace')
   saveLabel()
   $('undo').disabled=!undos.length
+  $('redo').disabled=!redos.length
   $('sourceKey').textContent=song.from
   updatePitch()
   $('capo').replaceChildren()
@@ -278,7 +280,17 @@ document.onpointerup=e=>{
   }
 }
 $('copyAll').onclick=()=>change(()=>song.order.push(...clone(song.parts)))
-$('undo').onclick=()=>{if(undos.length){song=undos.pop();edited();render()}}
+function restoreChange(from,to){
+  if(!from.length)return
+  resetTaps()
+  to.push(clone(song))
+  song=from.pop()
+  if(!song.acoustic)preview=false
+  edited()
+  render()
+}
+$('undo').onclick=()=>restoreChange(undos,redos)
+$('redo').onclick=()=>restoreChange(redos,undos)
 let both=false
 function pageControls(count,container){
   const pair=both&&count>1
@@ -589,8 +601,15 @@ metro.onclick=async()=>{
   }
 }
 for(let k of ['title','meter','bpm']){
-  $(k).onfocus=()=>record()
-  $(k).oninput=e=>{song[k]=e.target.value;edited();draw();$('undo').disabled=false}
+  let recorded=false
+  $(k).onblur=()=>{recorded=false}
+  $(k).oninput=e=>{
+    if(!recorded&&!(k==='bpm'&&tapRecorded)){record();recorded=true}
+    song[k]=e.target.value
+    edited();draw()
+    $('undo').disabled=false
+    $('redo').disabled=true
+  }
 }
 const recommendedCapo={Bb:3,Eb:3,Ab:1,Db:1,B:4,E:2,D:2,'F#':2,F:5}
 function transposeTo(key,delta){
