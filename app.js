@@ -157,6 +157,7 @@ function render(){
         row.append(el);return el
       }
       const edit=button('Edit '+p.name,p.name,()=>openEdit(k,i),'edit')
+      if(!source)edit.title+=' · Drop in the middle to merge or at the edge to reorder'
       if(p.chordReview){
         edit.classList.add('chordReview')
         edit.title+=' · '+p.chordReview
@@ -226,7 +227,13 @@ function startSectionDrag(e,row,k,i,source=false,onPage=false){
   drag={k,i,x:e.clientX,y:e.clientY,source,row,onPage,area:onPage?$('stage'):document.querySelector('.arrange')}
   e.target.setPointerCapture(e.pointerId)
 }
-function pageDropPoint({area,x,y}){
+function mergePoint(d,row,index,rect){
+  if(d.source||d.k==='unused'||d.i===index||d.x<rect.left||d.x>rect.right)return null
+  if(Math.abs(d.y-rect.top-rect.height/2)>rect.height*.22)return null
+  return {index,merge:row}
+}
+function pageDropPoint(d){
+  const {area,x,y}=d
   const bounds=area.getBoundingClientRect()
   if(x<bounds.left||x>bounds.right||y<bounds.top||y>bounds.bottom)return null
   if(!active().length)return {index:0,top:bounds.top+24,left:bounds.left+16,width:bounds.width-32}
@@ -235,6 +242,8 @@ function pageDropPoint({area,x,y}){
   for(const [i,row] of rows.entries()){
     const rect=row.getBoundingClientRect()
     if($('paper').classList.contains('pair')&&(x<rect.left-25||x>rect.right+25))continue
+    const merge=mergePoint(d,row,Number(row.dataset.section),rect)
+    if(merge)return merge
     for(const after of [false,true]){
       if(rows[i+(after?1:-1)]?.dataset.section===row.dataset.section)continue
       const top=after?rect.bottom:rect.top
@@ -255,6 +264,10 @@ function dropPoint(d){
   const {x,y}=d
   if(x<rect.left-9||x>rect.right+9||y<Math.max(rect.top-9,bounds.top)||y>Math.min(rect.bottom+20,bounds.bottom))return null
   const rows=[...box.children]
+  for(const [i,row] of rows.entries()){
+    const merge=mergePoint(d,row,i,row.getBoundingClientRect())
+    if(merge)return merge
+  }
   let index=rows.findIndex(row=>{const r=row.getBoundingClientRect();return y<r.top+r.height/2})
   if(index<0)index=rows.length
   return {index,left:rect.left,width:rect.width,top:rows[index]?.getBoundingClientRect().top??rows.at(-1)?.getBoundingClientRect().bottom??rect.top+5}
@@ -263,6 +276,7 @@ function endDrag(){
   cancelAnimationFrame(drag?.frame)
   drag?.ghost?.remove()
   drag?.indicator?.remove()
+  drag?.target?.classList.remove('mergeTarget')
   drag?.row.classList.remove('dragging')
   document.body.classList.remove('sorting')
   drag=null
@@ -276,8 +290,14 @@ function dragFrame(){
     if(dy)area.scrollTop+=Math.max(-9,Math.min(9,dy/4))
   }
   const p=dropPoint(drag)
-  drag.indicator.hidden=!p
-  if(p)Object.assign(drag.indicator.style,{left:p.left+'px',top:(p.top-1)+'px',width:p.width+'px'})
+  if(drag.target!==p?.merge){
+    drag.target?.classList.remove('mergeTarget')
+    drag.target=p?.merge
+    drag.target?.classList.add('mergeTarget')
+    drag.ghost.textContent=drag.target?'Merge into '+visibleSection(active()[Math.min(drag.i,p.index)]).name:drag.label
+  }
+  drag.indicator.hidden=!p||!!p.merge
+  if(p&&!p.merge)Object.assign(drag.indicator.style,{left:p.left+'px',top:(p.top-1)+'px',width:p.width+'px'})
   drag.frame=requestAnimationFrame(dragFrame)
 }
 window.addEventListener('pointercancel',endDrag)
@@ -295,7 +315,7 @@ document.onpointermove=e=>{
     drag.ghost=document.createElement('div')
     drag.ghost.className='ghost'
     const item=song[drag.k][drag.i]
-    drag.ghost.textContent=(drag.source?'＋ ':'')+(drag.k==='unused'?item.part:item).name
+    drag.ghost.textContent=drag.label=(drag.source?'＋ ':'')+(drag.k==='unused'?item.part:item).name
     drag.indicator=document.createElement('div')
     drag.indicator.className='insertion'
     document.body.append(drag.ghost,drag.indicator)
@@ -319,7 +339,15 @@ document.onpointerup=e=>{
   setTimeout(()=>document.removeEventListener('click',stopClick,true),0)
   if(!point)return
   const j=point.index
-  if(k==='unused'){
+  if(point.merge){
+    const list=song[k],to=j-Number(i<j)
+    const merged=mergeSections(list[Math.min(i,j)],list[Math.max(i,j)])
+    change(()=>{
+      list.splice(i,1)
+      list[to]=merged
+    },to)
+    if(onPage)$('paper').querySelector('.hot[data-section="'+to+'"]')?.scrollIntoView({block:'nearest'})
+  }else if(k==='unused'){
     change(()=>{
       const [{part}]=song.unused.splice(i,1)
       active().splice(j,0,part)
@@ -478,7 +506,7 @@ function draw(){
       let labels=rows.filter(r=>r.section!=null)
       labels.forEach((r,i)=>{
         const el=document.createElement('div')
-        el.className='hot';el.dataset.section=r.section;el.title=visible[r.section].name+' · Click to edit or drag to reorder'
+        el.className='hot';el.dataset.section=r.section;el.title=visible[r.section].name+' · Click to edit · Drop in the middle to merge or at the edge to reorder'
         el.style.top=(r.y-4)*scale+'px';el.style.height=((labels[i+1]?.y||rows.at(pages.length>1?-2:-1).y+19)-r.y)*scale+'px'
         el.onpointerdown=e=>startSectionDrag(e,el,song.custom?'order':'parts',r.section,false,true)
         d.append(el)

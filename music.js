@@ -174,3 +174,18 @@ function splitAcousticEdits(previous,parts){
     })
   }
 }
+function mergeSections(first,second){
+  function joined(a,b){
+    const emphasis={...a.emphasis},offset=a.body.split('\n').length
+    for(const [line,style] of Object.entries(b.emphasis||{}))emphasis[offset+Number(line)]=style
+    return {body:a.body+'\n'+b.body,emphasis}
+  }
+  const result={...clone(first),...joined(first,second)}
+  delete result.route
+  if(second.chordReview&&!result.chordReview)result.chordReview=second.chordReview
+  for(const key of Object.keys({...first.acousticEdits,...second.acousticEdits})){
+    const a=acousticSection(first,key),b=acousticSection(second,key)
+    setAcousticEdit(result,key,joined(a,b))
+  }
+  return result
+}

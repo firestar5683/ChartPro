@@ -670,3 +670,25 @@ console.log('Unused keeps the latest duplicate and distinct section edits.')
   assert.ok(good.chordReview)
   assert.equal(good.body,'[| D][| D][A/C#][| G]')
 }
+{
+  const first={name:'Bridge 1',body:'^Start\n[[| C]]First',emphasis:{1:{lyrics:[0]}},squeeze:true}
+  const second={name:'Bridge 2',body:'^Solo\n[[| G]]Next',emphasis:{1:{typed:[1]}},page:true,route:{repeat:true}}
+  setAcousticEdit(first,'A',{body:'^Start\n[[| C    ]]First',emphasis:first.emphasis})
+  setAcousticEdit(second,'A',{body:'^Solo\n[[| G      ]]Next',emphasis:second.emphasis})
+  const merged=mergeSections(first,second)
+  assert.equal(merged.name,'Bridge 1')
+  assert.equal(merged.body,first.body+'\n'+second.body)
+  assert.ok(merged.squeeze&&!merged.page&&!merged.route)
+  assert.deepEqual(merged.emphasis,{1:{lyrics:[0]},3:{typed:[1]}})
+  const guitar=acousticSection(merged,'A')
+  assert.equal(guitar.body,'^Start\n[[| C    ]]First\n^Solo\n[[| G      ]]Next')
+  assert.deepEqual(guitar.emphasis,merged.emphasis)
+  assert.deepEqual(guitar.localLines,[1,3])
+  for(const acoustic of [true,false]){
+    const rows=layout({...base('Test'),capo:3,parts:[merged]},acoustic).flat()
+    assert.equal(rows.filter(r=>r.section!=null).length,1)
+    const text=rows.flatMap(r=>r.runs.map(t=>t.t)).join(' ')
+    assert.match(text,/Bridge 1:/)
+    assert.doesNotMatch(text,/Bridge 2:/)
+  }
+}
