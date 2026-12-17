@@ -263,33 +263,40 @@ function draw(){
   }
 }
 const piano=$('piano'),keyboard=$('keyboard')
-let pianoAudio,pianoOutput
-function playNote(context,output,midi){
-  const now=context.currentTime,hz=440*2**((midi-69)/12)
-  for(const [partial,volume,decay] of [[1,0.53,1.9],[2,0.21,1.2],[3,0.12,0.85],[4,0.06,0.5],[6,0.04,0.22]]){
-    const tone=context.createOscillator(),level=context.createGain()
-    tone.frequency.value=hz*partial
-    level.gain.setValueAtTime(0,now)
-    level.gain.linearRampToValueAtTime(volume,now+0.005)
-    level.gain.exponentialRampToValueAtTime(0.0001,now+decay)
-    tone.connect(level).connect(output)
-    tone.start(now);tone.stop(now+decay)
-  }
+let pianoAudio,pianoSamples,previousNote
+function loadPiano(){
+  const decoder=new OfflineAudioContext(2,1,44100)
+  const samples=JSON.parse($('pianoSamples').textContent)
+  return Promise.all(samples.map(encoded=>{
+    const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
+    return decoder.decodeAudioData(bytes.buffer)
+  }))
 }
-function pianoKey(midi,button,label){
+function playNote(context,samples,midi){
+  const index=Math.round((midi-48)/3)
+  const note=context.createBufferSource(),gain=context.createGain()
+  note.buffer=samples[index]
+  note.playbackRate.value=2**((midi-48-3*index)/12)
+  const now=context.currentTime
+  if(previousNote){
+    previousNote.gain.setTargetAtTime(0,now,0.018)
+    previousNote.note.stop(now+0.12)
+  }
+  note.connect(gain).connect(context.destination)
+  note.start(now)
+  previousNote={note,gain:gain.gain}
+  note.onended=()=>{if(previousNote?.note===note)previousNote=null}
+}
+async function pianoKey(midi,button,label){
   try{
-    if(!pianoAudio){
-      pianoAudio=new AudioContext()
-      pianoOutput=pianoAudio.createWaveShaper()
-      pianoOutput.curve=Float32Array.from({length:2049},(_,i)=>0.48*Math.tanh(2.4*(i/1024-1)))
-      pianoOutput.connect(pianoAudio.destination)
-    }
-    if(pianoAudio.state==='suspended')pianoAudio.resume().catch(()=>status('Could not start the piano. Check your audio output.'))
-    playNote(pianoAudio,pianoOutput,midi)
+    const context=pianoAudio??=new AudioContext()
     $('pianoNote').textContent=label
     button.classList.add('sounding')
     clearTimeout(button.release)
     button.release=setTimeout(()=>button.classList.remove('sounding'),260)
+    if(context.state==='suspended')await context.resume()
+    const samples=await pianoSamples
+    if(context===pianoAudio&&samples)playNote(context,samples,midi)
   }catch{
     status('Could not play this note. Check your audio output.')
   }
@@ -320,7 +327,12 @@ piano.onclick=()=>{
   if(keyboard.hidden){
     $('pianoNote').textContent=''
     if(pianoAudio)pianoAudio.close()
-    pianoAudio=pianoOutput=null
+    pianoAudio=previousNote=null
+  }else if(!pianoSamples){
+    pianoSamples=loadPiano().catch(()=>{
+      pianoSamples=null
+      status('Could not load the piano recordings. Close and reopen the piano to retry.')
+    })
   }
 }
 $('closePiano').onclick=()=>{piano.click();piano.focus()}

@@ -1,0 +1,9 @@
+Salamander Grand Piano V2 by Alexander Holm
+Yamaha C5 grand piano recordings, licensed under Creative Commons Attribution 3.0 Unported.
+https://creativecommons.org/licenses/by/3.0/
+Source recordings and original attribution
+https://github.com/Tonejs/audio/tree/master/salamander
+
+ChartPro uses nine excerpts from C3 through C5, trimmed to three seconds,
+level adjusted, faded and encoded as AAC. Playback changes pitch by up to
+one semitone for adjacent keys.

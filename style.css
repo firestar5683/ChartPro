@@ -51,10 +51,10 @@ section{flex:1;min-width:0;background:#e6ebeb}
 .tempo{display:flex;align-items:center;gap:4px;margin-left:4px;padding-left:12px;border-left:1px solid var(--line);color:var(--ink)}
 #tempoValue{white-space:nowrap;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;min-width:53px;margin-right:3px}
 #tapTempo{width:86px}
-#metronome{display:grid;place-items:center;padding:4px 6px}
+#metronome,#piano{display:grid;place-items:center;padding:4px 6px}
 #tapTempo.armed{background:#ddf2eb;border-color:#69ab99}
-#metronome[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
-@media(max-width:1100px){.tools{gap:5px;flex-wrap:wrap}.tools button{padding-inline:6px}.tempo{padding-left:6px;margin-left:0}#summary{display:none}}
+#metronome[aria-pressed=true],#piano[aria-expanded=true]{background:var(--ink);color:white;border-color:var(--ink)}
+@media(max-width:1170px){.tools{gap:5px;flex-wrap:wrap}.tools button{padding-inline:6px}.tempo{padding-left:6px;margin-left:0}#summary{display:none}}
 @media(max-width:945px){.tools{gap:4px}.tools button{padding-inline:4px}.tempo{padding-left:4px}#tapTempo{width:76px}}
 #stage{overflow:auto;flex:1;padding:24px 18px;position:relative}
 #paper{margin:auto}
@@ -188,9 +188,7 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 .scoreLine .repeatHandle{color:var(--ink);font-weight:bold;cursor:grab;touch-action:none;background:#e4f4ed;border-radius:3px}
 .scoreLine .repeatHandle.sliding{position:fixed;z-index:10;cursor:grabbing;color:white;background:var(--ink);box-shadow:0 0 0 3px var(--ink)}
 
-#piano{display:flex;gap:6px;align-items:center;color:var(--ink)}
-#piano[aria-expanded=true]{background:var(--ink);color:white;border-color:var(--ink)}
-@media(max-width:1030px){header{gap:5px;padding-inline:10px}.brand{margin:0}header button{padding-inline:6px}#piano svg{display:none}}
+@media(max-width:1030px){header{gap:5px;padding-inline:10px}.brand{margin:0}header button{padding-inline:6px}}
 #keyboard{padding:4px 16px 12px;border-top:1px solid var(--line);background:#f8fafa}
 #keyboard .flex{height:30px;font-size:12px;color:#526565}
 #pianoNote{font-size:14px;color:var(--ink);font-weight:650}

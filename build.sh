@@ -19,13 +19,14 @@ if [[ -n "${GITHUB_RUN_NUMBER:-}" ]]; then
   plutil -replace CFBundleVersion -string "$((999+GITHUB_RUN_NUMBER))" "$app/Contents/Info.plist"
   plutil -replace CFBundleShortVersionString -string "1.0.$((GITHUB_RUN_NUMBER-1))" "$app/Contents/Info.plist"
 fi
-cp app.js editor.js home.js import.js layout.js music.js songselect.js style.css Chart.icns Credits.rtf vendor/pdfjs-LICENSE "$res/"
+cp app.js editor.js home.js import.js layout.js music.js songselect.js style.css Chart.icns Credits.rtf vendor/piano/Piano-LICENSE vendor/pdfjs-LICENSE "$res/"
 cp "$sparkle/LICENSE" "$res/Sparkle-LICENSE"
 ditto --norsrc --noextattr "$sparkle/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
 python3 - "$res" <<'PY'
-import sys,pathlib
+import sys,pathlib,base64,json
 read=lambda s:pathlib.Path(s).read_text()
-s=read('index.html')
+samples=[base64.b64encode(pathlib.Path(f'vendor/piano/{n}.m4a').read_bytes()).decode() for n in range(48,73,3)]
+s=read('index.html').replace('<!-- piano -->',json.dumps(samples))
 for name in ('pdf.worker','pdf'):
     s=s.replace('<!-- '+name+' -->','<script type="module">'+read('vendor/'+name+'.min.mjs')+'</script>')
 pathlib.Path(sys.argv[1],'index.html').write_text(s)
