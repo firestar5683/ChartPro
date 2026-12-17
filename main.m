@@ -1,5 +1,6 @@
 #import <Cocoa/Cocoa.h>
 #import <PDFKit/PDFKit.h>
+#import <CoreImage/CoreImage.h>
 #import "Catalog.h"
 #import <Sparkle/Sparkle.h>
 
@@ -76,6 +77,14 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
 @property NSUInteger scan;
 @end
 @implementation Master
+-(void)updateMarkingsAppearance {
+    if(!_markings)return;
+    _markings.appearance=_window.appearance;
+    PDFView *pdf=(PDFView *)_markings.contentView;
+    BOOL invert=[[NSUserDefaults.standardUserDefaults stringForKey:@"ChartAppearance"] isEqual:@"full"];
+    pdf.documentView.wantsLayer=YES;
+    pdf.documentView.contentFilters=invert?@[[CIFilter filterWithName:@"CIColorInvert"]]:@[];
+}
 -(void)send:(NSString *)action data:(id)obj{
     [_view callAsyncJavaScript:@"return window.receive(action,data)" arguments:@{@"action":action,@"data":obj?:@""} inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id x,NSError *e){if(e)NSLog(@"%@",e.localizedDescription);}];
 }
@@ -246,6 +255,7 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
         NSString *mode=[prefs stringForKey:@"ChartAppearance"]?:@"light";
         _window.appearance=[NSAppearance appearanceNamed:[mode isEqual:@"light"]?NSAppearanceNameAqua:NSAppearanceNameDarkAqua];
         _catalog.listener.appearance=_window.appearance;
+        [self updateMarkingsAppearance];
         [self send:@"appearance" data:mode];
         if([op isEqual:@"appearance"])return;
     }
@@ -303,6 +313,7 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
             _markings.releasedWhenClosed=NO;
             PDFView *pdf=[[PDFView alloc]initWithFrame:_markings.contentView.bounds];
             _markings.contentView=pdf;pdf.document=doc;pdf.autoScales=YES;
+            [self updateMarkingsAppearance];
             [_markings center];
         }
         [_markings makeKeyAndOrderFront:nil];

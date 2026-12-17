@@ -33,7 +33,7 @@ for name in ('pdf.worker','pdf'):
     s=s.replace('<!-- '+name+' -->','<script type="module">'+read('vendor/'+name+'.min.mjs')+'</script>')
 pathlib.Path(sys.argv[1],'index.html').write_text(s)
 PY
-xcrun clang -arch arm64 -arch x86_64 -isysroot "$(xcrun --show-sdk-path)" -O2 -fobjc-arc -mmacosx-version-min=15.0 -framework AuthenticationServices -framework Security -framework PDFKit -framework Cocoa -framework WebKit -F"$sparkle" -framework Sparkle -Wl,-rpath,@executable_path/../Frameworks main.m -o "$app/Contents/MacOS/ChartPro"
+xcrun clang -arch arm64 -arch x86_64 -isysroot "$(xcrun --show-sdk-path)" -O2 -fobjc-arc -mmacosx-version-min=15.0 -framework AuthenticationServices -framework Security -framework CoreImage -framework PDFKit -framework Cocoa -framework WebKit -F"$sparkle" -framework Sparkle -Wl,-rpath,@executable_path/../Frameworks main.m -o "$app/Contents/MacOS/ChartPro"
 xattr -cr "$app"
 codesign --force --sign - "$app"
 codesign --verify --strict --deep "$app"
