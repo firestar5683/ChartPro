@@ -32,6 +32,13 @@ function makeLine({raw='',chords='',lyrics='',meters=[],cues=[],lineNo,originals
   for(const key of textMarks)format[key]=emphasis?.[key==='strong'?'lyrics':key]||[]
   return {raw,symbols,lyrics,...format,cues:[...cues,...meters],lineNo,bold:raw.startsWith('!'),dirty:lineNo==null}
 }
+function spaceBeats(notes,heavy){
+  if(!notes.some(t=>t.name==='/'))return
+  const space=width(' ',12,heavy)
+  const sizes=notes.slice(0,-1).map(t=>width(symbolText(t),12,(heavy||t.bold)&&!t.plain))
+  const step=Math.max(...sizes)+2*space
+  for(const [i,size] of sizes.entries())notes[i+1].gap=Math.round((step-size)/space)
+}
 function editedSection(rows=draft){
   const touched=new Set(rows.filter(l=>l.dirty).map(l=>l.lineNo))
   const lines=[],emphasis={}
@@ -115,7 +122,7 @@ function updateLineTools(){
   button.classList.toggle('active',heavy)
   $('clearLines').hidden=!selectedLines.size&&!multi.length
   button.hidden=!!multi.length
-  $('split').hidden=!selectedLines.size||selectedLines.size===draft.length
+  $('split').textContent=selectedLines.size&&selectedLines.size<draft.length?'New section from selection…':'New section…'
   updatePartialBold()
   const repeat=repeatSpan()
   $('repeatBars').disabled=!repeat
@@ -677,6 +684,8 @@ function paintEditor(focus){
         continue
       }
       el.setAttribute('aria-label','Line '+(i+1)+' chord '+symbolText(t))
+      el.onbeforeinput=filterChordInput
+      el.measureEntry=t.entering
       el.onfocus=()=>{selectSymbol(l,t);el.select()}
       el.title='Drag sideways or between lines · Click to edit'
       el.onpointerdown=e=>grabChord(e,l,t)
@@ -685,6 +694,7 @@ function paintEditor(focus){
         const before=symbolText(t)
         t.original=null
         t.typed=true
+        if(el.value.includes('//'))t.entering=true
         const v=el.value.replace(t.entering?/[|:@]/g:/[\s|:@]/g,'')
         if(v!==el.value)el.value=v
         if(/^[<\[]/.test(v))Object.assign(t,splitSymbol(v))
@@ -694,10 +704,11 @@ function paintEditor(focus){
         selectSymbol(l,t)
       }
       el.onkeydown=e=>{
-        if(t.entering){
+        if(t.entering||el.value.endsWith('/')&&el.value!=='/'){
           if(e.key==='Enter'&&!e.isComposing){
             e.preventDefault()
             if(!quickBar(el.value)){editorHint('Type one measure, such as C or B//D.');return}
+            t.entering=true
             $('score').focus({preventScroll:true})
           }
           return
@@ -707,12 +718,14 @@ function paintEditor(focus){
       el.onblur=()=>{
         if(t.entering){
           delete t.entering
+          el.measureEntry=false
           const bar=quickBar(el.value)
           if(bar){
             const notes=makeLine({chords:bar}).symbols.slice(1)
             notes.forEach(n=>n.typed=n.name!=='/')
             Object.assign(t,{name:notes[0].name,typed:true,original:null})
             if(notes.length>1){
+              spaceBeats([t,...notes.slice(1)],l.heavy)
               l.symbols.splice(l.symbols.indexOf(t)+1,0,...notes.slice(1))
               paintEditor()
             }else positionLine(l)
@@ -993,7 +1006,7 @@ function movePickedDown(){
 const editorKeys=[
   ['addBar','M','Insert a measure and edit it'],
   ['addLine','L','Add a line and type lyrics'],
-  ['split','S','Make selected lines a section'],
+  ['split','S','Add a section or split selected lines'],
   ['ring',', or .','Hit and ring'],
   ['stop','[ or ]','Hit and stop'],
   ['hold','2','Toggle fermata']
@@ -1023,7 +1036,16 @@ function editorShortcut(e){
   $(action).click()
   if(['ring','stop','hold'].includes(action))$('score').focus({preventScroll:true})
 }
+function filterChordInput(e){
+  const el=e.target
+  if(!e.inputType.startsWith('insert')||e.isComposing||e.data==null)return
+  const value=el.value.slice(0,el.selectionStart)+e.data+el.value.slice(el.selectionEnd)
+  const single=el.classList.contains('symbol')&&!el.measureEntry
+  if(single&&value==='/')return
+  if((single&&/\s/.test(value))||!validChordInput(single?value.replace(/^[<\[]|[>\]]$/g,''):value))e.preventDefault()
+}
 function setupEditor(){
+  $('quickMeasure').onbeforeinput=filterChordInput
   for(const [id,key] of editorKeys)
     $(id).title='Shortcut · '+key
   $('edit').addEventListener('keydown',editorShortcut)

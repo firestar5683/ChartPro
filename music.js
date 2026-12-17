@@ -189,9 +189,23 @@ function mergeSections(first,second){
   }
   return result
 }
-function quickBar(value){
-  const tokens=value.trim().replace(/\/{2,}/g,s=>' '+[...s].join(' ')+' ').replaceAll('♯','#').replaceAll('♭','b').split(/\s+/)
+function measureTokens(value){
+  return value.replace(/\/{2,}|\/(?=\s|$)/g,s=>' '+[...s].join(' ')+' ').replaceAll('♯','#').replaceAll('♭','b').trim().split(/\s+/)
     .map(s=>s.replace(/(^|\/)([a-g])/g,(_,prefix,n)=>prefix+n.toUpperCase()))
+}
+function validChordInput(value){
+  if(!value.trim())return true
+  const tokens=measureTokens(value)
+  return tokens.every((t,i)=>{
+    if(t==='/')return i>0
+    if(chordRE.test(t))return true
+    if(i!==tokens.length-1)return false
+    return ['maj','min','dim','add','sus','aug','no'].some(word=>
+      [1,2].some(n=>t.endsWith(word.slice(0,n))&&chordRE.test(t+word.slice(n))))
+  })
+}
+function quickBar(value){
+  const tokens=measureTokens(value)
   if(!chordRE.test(tokens[0])||tokens.some(t=>t!=='/'&&!chordRE.test(t)))return null
   return '| '+tokens.join(tokens.length===2&&!tokens.includes('/')?'      ':'  ')
 }

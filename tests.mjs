@@ -710,3 +710,11 @@ for(const text of ['','/ / G','C | F','Hello','C something'])assert.equal(quickB
 }
 assert.equal(quickBar('B//D'),'| B  /  /  D')
 assert.equal(quickBar('Gsus//G'),'| Gsus  /  /  G')
+assert.equal(quickBar('Bm//C'),'| Bm  /  /  C')
+assert.equal(quickBar('A////A/C#'),'| A  /  /  /  /  A/C#')
+assert.equal(quickBar('Bm/'),'| Bm  /')
+assert.equal(quickBar('A/C#'),'| A/C#')
+for(const entry of ['Bm//C','A////A/C#','Gsus / / G','Dm7','F#maj7#11','A/C#','Bbadd9','Gdim','Caug','Cno3']){
+  for(let i=1;i<=entry.length;i++)assert.ok(validChordInput(entry.slice(0,i)),entry.slice(0,i))
+}
+for(const bad of ['H','Ch','G / / H','G/H','1','Q7','A////X'])assert.equal(validChordInput(bad),false,bad)

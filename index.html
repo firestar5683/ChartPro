@@ -137,18 +137,20 @@
 <div class="flex" id="insert"><button type="button" id="addChord">＋ Chord</button><button type="button" id="addBar">＋ Measure</button><button type="button" id="addLine">＋ Line</button><button type="button" id="addNote" title="Type a note above the selected measure">＋ Note</button><button type="button" id="beat4">Beat 4</button><button type="button" id="meterMark">2/4</button><button type="button" id="partialBold" title="Click a chord or highlight lyrics · ⌘B">Bold text</button><button type="button" id="lineBold">Bold line</button><button type="button" id="clearLines" hidden>Clear selection</button></div>
 <div id="score" tabindex="-1"></div>
 <p id="editHint" role="status"></p>
-<div class="flex"><button id="inherit" value="inherit" formnovalidate hidden>Reset to Band</button><button id="delete" type="button">Remove</button><button id="duplicate" type="button">Duplicate</button><button id="split" type="button" hidden>New section from selection…</button><div class="spacer"></div><button value="cancel">Cancel</button><button class="primary" value="ok">Apply</button></div>
+<div class="flex"><button id="inherit" value="inherit" formnovalidate hidden>Reset to Band</button><button id="delete" type="button">Remove</button><button id="duplicate" type="button">Duplicate</button><button id="split" type="button">New section…</button><div class="spacer"></div><button value="cancel">Cancel</button><button class="primary" value="ok">Apply</button></div>
 </form></dialog>
 <dialog id="splitDialog"><form method="dialog">
-<label>New section name<input id="splitName" maxlength="42" required pattern=".*\S.*"></label>
+<label>New section name<input id="splitName" placeholder="Intro, Verse 1, Chorus 1…" maxlength="42" required pattern=".*\S.*"></label>
 <div class="flex"><button type="button" id="cancelSplit">Cancel</button><button class="primary" value="create">Create section</button></div>
 </form></dialog>
 <dialog id="newDialog" aria-labelledby="newHeading"><form method="dialog">
 <h2 id="newHeading">New Song</h2>
 <label>Song title<input id="newTitle" required pattern=".*\S.*" maxlength="140" autocomplete="off" autofocus></label>
+<label>Opening section<input id="newSection" required maxlength="42" pattern=".*\S.*" value="Verse 1" list="openingNames" autocomplete="off"></label>
+<datalist id="openingNames"><option value="Intro"><option value="Verse 1"><option value="Chorus 1"></datalist>
 <div class="grid"><label>Key<select id="newKey"></select></label><label>Meter<input id="newMeter" list="times" value="4/4" required pattern="[1-9][0-9]?/(1|2|4|8|16|32)" maxlength="6"></label><label>BPM<input id="newBpm" type="number" min="1" max="500" step="any" placeholder="Optional"></label></div>
 <label class="check"><input id="newQuick" type="checkbox" checked> Quick Input Mode</label>
-<p>Start in Verse 1. Press M for measures or L for lyrics.</p>
+<p>Press M for measures, L for lyrics or S for a new section.</p>
 <div class="flex"><div class="spacer"></div><button type="button" id="cancelNew">Cancel</button><button class="primary" value="create">Start Writing</button></div>
 </form></dialog>
 <dialog id="welcome" aria-labelledby="welcomeTitle">

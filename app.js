@@ -83,12 +83,13 @@ async function saveNow(){
 $('save').onclick=saveNow
 document.addEventListener('keydown',e=>{
   if(!e.defaultPrevented&&!e.repeat&&!e.isComposing&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&
-    ['l','m','p'].includes(e.key.toLowerCase())&&song&&!drag&&
+    ['l','m','p','s'].includes(e.key.toLowerCase())&&song&&!drag&&
     !document.querySelector('dialog[open]')&&!e.target.isContentEditable&&!e.target.closest('input,textarea,select')){
     e.preventDefault()
     const key=e.key.toLowerCase()
     if(key==='p')return piano.click()
     if(originalView||!active().length)return
+    if(key==='s')return promptSection()
     if(!quick)quickStart(active().length-1)
     quickMode(key==='m'?'chords':'lyrics')
     return
@@ -879,6 +880,11 @@ function quickSync(){
 }
 function quickDisplay(mode){
   const input=$('quickMeasure'),l=picked.l
+  if(mode!=='chords')quick.cursor=null
+  if(mode!=='chords'&&quick.replacing){
+    quick.replacing=null
+    input.value=''
+  }
   input.hidden=mode!=='chords'
   $('quickChords').setAttribute('aria-pressed',String(mode==='chords'))
   $('quickLyrics').setAttribute('aria-pressed',String(mode==='lyrics'))
@@ -886,7 +892,7 @@ function quickDisplay(mode){
   $('quickInfo').textContent='Line '+(draft.indexOf(l)+1)+' · '+({
     chords:'Enter adds a measure · Esc exits',
     lyrics:'Enter moves to the next line · Esc exits',
-    ready:'M measures · L lyrics · ↑ ↓ change lines'
+    ready:'M measures · L lyrics · S section · ↑ ↓ change lines'
   })[mode]
 }
 function quickMode(mode){
@@ -909,6 +915,28 @@ function quickLine(step,mode){
   selectSymbol(draft[i],null)
   quickMode(mode)
 }
+function browseMeasure(e){
+  if(!['ArrowLeft','ArrowRight'].includes(e.key)||e.shiftKey||e.metaKey||e.altKey||e.ctrlKey)return false
+  const input=$('quickMeasure')
+  if(e.target===input&&input.value&&(!quick.replacing||input.selectionStart!==0||input.selectionEnd!==input.value.length))return false
+  e.preventDefault()
+  const l=picked.l
+  const starts=l.symbols.filter((t,i)=>!t.bar&&(!i||l.symbols[i-1].bar))
+  if(!starts.length)return true
+  const step=e.key==='ArrowRight'?1:-1
+  const current=starts.indexOf(quick.replacing||quick.cursor)
+  const index=current>=0?current+step:step>0?0:starts.length-1
+  const first=starts[index]
+  if(!first)return true
+  const {start,end}=barBounds(l,first)
+  quick.replacing=first
+  selectSymbol(l,first)
+  quickMode('chords')
+  input.value=l.symbols.slice(start+1,end).map(t=>t.name).join(' ')
+  input.select()
+  $('quickInfo').textContent='Measure '+(index+1)+' of '+starts.length+' · Enter replaces · Esc cancels'
+  return true
+}
 function enterMeasure(){
   const input=$('quickMeasure'),l=picked.l
   if(!input.value.trim())return
@@ -917,16 +945,42 @@ function enterMeasure(){
     $('quickInfo').textContent='Enter one measure, such as Gsus / / G'
     return
   }
-  const at=picked.t?barBounds(l,picked.t).end:l.symbols.length
-  const gap=at?6:0
-  const entries=makeLine({chords:' '.repeat(gap)+bar}).symbols
-  const current=l.symbols.map(t=>' '.repeat(t.gap)+symbolText(t)).join('')
-  if(width(current+' '.repeat(gap)+bar+' ',12,l.heavy)*editScale>l.max){
-    $('quickInfo').textContent='Line full · Press ↓ to continue on the next line'
+  const replacing=quick.replacing
+  if(replacing&&!l.symbols.includes(replacing)){
+    quickMode('ready')
     return
   }
+  const target=replacing||picked.t
+  const {start,end}=target?barBounds(l,target):{end:l.symbols.length}
+  const at=replacing?start+1:end
+  const entries=makeLine({chords:bar}).symbols
   for(const t of entries)if(!t.bar&&t.name!=='/')t.typed=true
-  l.symbols.splice(at,0,...entries)
+  if(replacing){
+    entries.shift()
+    if(entries.length===end-at&&entries.every((t,i)=>t.name===l.symbols[at+i].name)){
+      quick.cursor=replacing
+      quick.replacing=null
+      input.value=''
+      quickMode('chords')
+      return
+    }
+    for(const [i,t] of entries.entries()){
+      if(at+i>=end)break
+      const prev=l.symbols[at+i]
+      if(prev.name===t.name)entries[i]={...prev}
+      else if(t.name!=='/'&&prev.name!=='/')entries[i]={...prev,name:t.name,original:null,typed:true}
+    }
+  }else entries[0].gap=at?6:0
+  spaceBeats(replacing?entries:entries.slice(1),l.heavy)
+  const result=[...l.symbols.slice(0,at),...entries,...l.symbols.slice(end)]
+  const text=result.map(t=>' '.repeat(t.gap)+symbolText(t)).join('')
+  if(width(text+' ',12,l.heavy)*editScale>l.max){
+    $('quickInfo').textContent=replacing?'Measure too wide · Shorten it or press Esc':'Line full · Press ↓ to continue on the next line'
+    return
+  }
+  quick.cursor=replacing?entries[0]:null
+  quick.replacing=null
+  l.symbols=result
   l.dirty=true
   input.value=''
   selectSymbol(l,entries.at(-1))
@@ -939,11 +993,13 @@ $('quickSection').onchange=()=>quickStart(Number($('quickSection').value))
 $('quickChords').onclick=()=>quickMode('chords')
 $('quickLyrics').onclick=()=>quickMode('lyrics')
 $('quickMeasure').onkeydown=e=>{
-  if(e.isComposing)return
+  if(e.isComposing||browseMeasure(e))return
   if(e.key==='Enter'){e.preventDefault();if(!e.repeat)enterMeasure()}
   if(e.key==='Escape'){e.preventDefault();e.target.value='';quickMode('ready')}
   if(['ArrowDown','ArrowUp'].includes(e.key)){
     e.preventDefault()
+    if(e.key==='ArrowUp'&&picked.l===draft[0])return
+    if(quick.replacing)quickDisplay('ready')
     quickLine(e.key==='ArrowDown'?1:-1,'chords')
   }
 }
@@ -956,17 +1012,13 @@ $('score').addEventListener('keydown',e=>{
   }
   if(e.target.isContentEditable)return
   if(e.target.tagName==='INPUT'&&(!e.target.matches('.symbol')||e.target.selectionStart!==0||e.target.selectionEnd!==e.target.value.length))return
+  if(browseMeasure(e))return
   if(['m','l'].includes(e.key.toLowerCase())){
     e.preventDefault()
     quickMode(e.key.toLowerCase()==='m'?'chords':'lyrics')
   }else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
     e.preventDefault()
     quickLine(e.key==='ArrowDown'?1:-1,'ready')
-  }else if(e.key==='s'&&!$('split').hidden){
-    e.preventDefault()
-    closeQuick()
-    $('edit').showModal()
-    $('split').click()
   }else{
     editorShortcut(e)
     if(e.defaultPrevented)quickSync()
@@ -998,21 +1050,33 @@ $('partName').onkeydown=e=>{
   if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('edit').close('ok')}
 }
 $('add').onclick=()=>openEdit('parts',song.parts.length)
-$('split').onclick=()=>{
-  const n=song[editing.k].filter(p=>/^chorus\b/i.test(p.name)).length+1
-  $('splitName').value='Chorus '+n
-  $('splitDialog').returnValue=''
-  $('splitDialog').showModal()
-  $('splitName').select()
+$('split').onclick=promptSection
+function promptSection(){
+  const modal=$('edit').open
+  const split=(modal||quick)&&selectedLines.size>0&&selectedLines.size<draft.length
+  const dialog=$('splitDialog')
+  const name=$('splitName')
+  name.value=split?'Chorus '+(song[editing.k].filter(p=>/^chorus\b/i.test(p.name)).length+1):''
+  dialog.returnValue=''
+  dialog.onclose=()=>{
+    if(dialog.returnValue!=='create')return
+    if(split&&quick){
+      closeQuick()
+      $('edit').showModal()
+    }
+    if(split||modal)return $('edit').close(split?'split':'next')
+    const at=quick?quick.i+1:active().length
+    change(()=>active().splice(at,0,{name:name.value.trim(),body:''}),at)
+    quickStart(at)
+  }
+  dialog.showModal()
+  name.select()
 }
 $('cancelSplit').onclick=()=>$('splitDialog').close()
-$('splitDialog').onclose=()=>{
-  if($('splitDialog').returnValue==='create')$('edit').close('split')
-}
 $('edit').onclose=()=>{
   const {k,i,key}=editing,action=$('edit').returnValue
   if(action==='inherit')return change(()=>resetAcoustic(song[k][i],key),i)
-  if(action==='ok'||action==='split'){
+  if(action==='ok'||action==='split'||action==='next'){
     let parts
     try{
       if(action==='split'&&key)throw Error('Switch to Band to split sections for both charts.')
@@ -1031,10 +1095,17 @@ $('edit').onclose=()=>{
     }
     if(song[k][i]?.squeeze!=null)for(const part of parts)part.squeeze=song[k][i].squeeze
     if(parts.length===1&&song[k][i]?.route)parts[0].route=song[k][i].route
+    const at=editing.insertAt??i
     change(()=>{
       if(k==='parts'&&song.custom&&i===song.parts.length)song.order.push(...clone(parts))
-      song[k].splice(i,1,...parts)
-    },i)
+      song[k].splice(at,editing.insertAt==null?1:0,...parts)
+    },at)
+    if(action==='next'){
+      openEdit(k,song[k].length)
+      editing.insertAt=at+1
+      $('partName').value=$('splitName').value.trim()
+      $('score').focus()
+    }
   }else if(action==='duplicate')change(()=>song[k].splice(i+1,0,{...clone(song[k][i]),page:false}),i+1)
   else if(action==='delete')removeSection(k,i)
 }
@@ -1065,8 +1136,8 @@ const shortcutGroups={
     ['⌘ Z','Undo'],['⇧ ⌘ Z','Redo'],['P','Toggle piano'],['Space','Tap after clicking Tap Tempo']
   ],
   'Quick input':[
-    ['M','Start entering measures'],['Enter','Add the measure and keep going'],
-    ['↑  ↓','Change lines outside lyrics'],['L','Start typing lyrics'],
+    ['S','Name a new section'],['M','Start entering measures'],['Enter','Add or replace a measure'],
+    ['←  →','Load a measure to edit'],['↑  ↓','Change lines outside lyrics'],['L','Start typing lyrics'],
     ['Enter','Advance to the next lyric line'],['Esc','Leave measure or lyric entry']
   ],
   'Section editor':[
@@ -1188,7 +1259,7 @@ $('newDialog').onclose=async()=>{
   if($('newDialog').returnValue!=='create'||!await canLeave())return
   const key=$('newKey').value,fast=$('newQuick').checked
   start({...base($('newTitle').value.trim()),from:key,key,meter:$('newMeter').value,bpm:$('newBpm').value,
-    parts:[{name:'Verse 1',body:fast?'':'[| '+key+']'}]})
+    parts:[{name:$('newSection').value.trim(),body:fast?'':'[| '+key+']'}]})
   edited()
   if(fast)return quickStart()
   openEdit('parts',0)
