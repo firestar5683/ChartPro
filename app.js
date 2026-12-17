@@ -19,7 +19,7 @@ function start(s,isSaved=false,pdf=null,bytes=null){
   s.unused??=[]
   if(!Array.isArray(s.unused)||!s.unused.every(r=>r&&['parts','order'].includes(r.k)&&Number.isInteger(r.i)&&typeof r.part?.name==='string'&&typeof r.part.body==='string'))throw Error('Invalid unused sections.')
   document.body.classList.remove('empty')
-  stopMetro();resetTaps()
+  stopMetro();resetTaps();$('subdivision').checked=false
   clearTimeout(autosave);autosave=null
   stored=isSaved;dirty=false;revision=0;pendingPDF=pdf
   original=bytes;originalView=false;both=false;focusNote=null;jumpPage=null
@@ -519,14 +519,21 @@ function scheduleClicks(){
     nextBeat+=60/tempo
   }
 }
+$('subdivision').onchange=syncTempo
 function syncTempo(){
   const bpm=Number(song.bpm)
   const valid=bpm>=1&&bpm<=500
-  $('tempoValue').textContent=valid?bpm+' BPM':'— BPM'
+  const meter=String(song.meter).trim()
+  const factor=meter==='6/8'?3:meter==='4/4'?2:1
+  $('subdivisionControl').hidden=factor===1
+  if(factor===1)$('subdivision').checked=false
+  const subdivide=$('subdivision').checked
+  const rate=subdivide?Number((bpm*factor).toFixed(6)):bpm
+  $('tempoValue').textContent=valid?rate+(subdivide?' BPM click':' BPM'):'— BPM'
   metro.disabled=!valid
   if(!valid&&audio)stopMetro()
-  if(audio&&tempo!==bpm)nextBeat=audio.currentTime+Math.max(0,nextBeat-audio.currentTime)*tempo/bpm
-  tempo=bpm
+  if(audio&&tempo!==rate)nextBeat=audio.currentTime+Math.max(0,nextBeat-audio.currentTime)*tempo/rate
+  tempo=rate
   if(!audio)metro.title=valid?'Start metronome':'Tap or enter a BPM first'
 }
 metro.onclick=async()=>{
