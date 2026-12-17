@@ -11,7 +11,7 @@
 <div class="brand"><svg width="32" height="32" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#116658"/><path d="M8 13v11m5-16v19m5-14v10m5-14v18m5-14v10" stroke="#d1fcde" stroke-width="2.7" stroke-linecap="round"/></svg>ChartPro</div>
 <button id="library">Library</button><button id="import">Import…</button><input type="file" multiple hidden id="source" accept=".docx,.doc,.pdf,.txt,.pro,.chopro,.cho,.chordpro,.chart">
 <button id="find" class="primary" aria-label="Search SongSelect">Search SongSelect…</button>
-<div class="spacer"></div><button id="save" title="Save chart · ⌘S">Save</button><button id="word">Open in Word</button><select id="format" aria-label="Output format"><option>PDF</option><option>DOCX</option><option>Both</option></select><button class="primary" id="export">Export Band</button>
+<div class="spacer"></div><div class="toolGroup" id="chartActions"><button id="save" title="Save chart · ⌘S">Save</button><button id="word">Open in Word</button><select id="format" aria-label="Output format"><option>PDF</option><option>DOCX</option><option>Both</option></select><button id="planning">Add To Planning Center</button><button class="primary" id="export">Export Band</button></div>
 </header>
 <main>
 <aside>
@@ -35,7 +35,6 @@
 </div>
 
 <div class="arrange">
-<button id="planning">Planning Center…</button>
 <div class="cap">Song sections<button class="flat" id="add">＋ Add</button></div>
 <div class="flex"><label class="check"><input type="checkbox" id="custom">Custom order</label><button id="suggest" class="flat">Suggested order…</button></div>
 <div id="parts"></div>

@@ -9,7 +9,7 @@ button:disabled{opacity:.44;cursor:default}
 .primary{color:white;background:var(--ink);border-color:var(--ink);font-weight:600;padding-inline:17px}
 .primary:hover{background:#104a43}
 header,.flex,.tools,.bottom,footer,.cap,.brand,.check,.entry{display:flex;align-items:center;gap:8px}
-header{padding:14px 19px;border-bottom:1px solid var(--line);background:white}
+header{flex-wrap:wrap;padding:14px 19px;border-bottom:1px solid var(--line);background:white}
 .brand{font-size:17px;letter-spacing:-.55px;font-weight:680;margin-right:14px}
 .spacer{flex:1}
 main{flex:1;display:flex;min-height:0}
@@ -184,7 +184,7 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 #list .cap{margin:15px 0 6px}
 #list .tip{display:block;margin-top:3px;font-weight:400}
 #pairHint{margin-left:auto;color:var(--ink)}
-#emptyState,.empty :is(.settings,.arrange,.tools,.bottom,#paper,#save,#word,#format,#export){display:none}
+#emptyState,.empty :is(.settings,.arrange,.tools,.bottom,#paper,#chartActions){display:none}
 .empty main{position:relative}
 .empty aside{position:absolute;bottom:0;left:0;width:100%;border:none;background:white;border-top:1px solid var(--line)}
 .empty footer{justify-content:center;gap:20px}
@@ -257,7 +257,7 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 #orderFit.over{color:#a3241b}
 @media(max-height:700px){body:not(.empty) aside{overflow:auto}.arrange{min-height:165px}}
 
-#planning{width:100%;margin-bottom:14px}
+#chartActions{margin-left:auto}
 #pcDialog{width:min(490px,90vw);overflow-wrap:anywhere}
 #pcBody{display:grid;gap:11px;border:0;padding:0;margin:18px 0 0;min-width:0}
 #pcBody p,#pcStatus{white-space:pre-line}

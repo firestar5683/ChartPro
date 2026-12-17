@@ -36,7 +36,7 @@ Files live in `~/Documents/ChartPro/Songs` and `Exports`. Importing a .chart sta
 
 ChartPro includes its public OAuth client ID and uses PKCE. Each user signs in with their own Planning Center account and authorizes Services access. No personal token or client secret is needed.
 
-1. Open a chart and choose **Planning Center** above Song sections. Sign in through macOS. ChartPro stores the session in Keychain. **Disconnect this Mac** removes the local session.
+1. Open a chart and choose **Add To Planning Center** beside Export. Sign in through macOS. ChartPro stores the session in Keychain. **Disconnect this Mac** removes the local session.
 2. Choose a matching song and arrangement or create new ones. Matching checks CCLI number and title. Verify the destination before uploading.
 3. Review the concert key and choose **Upload PDFs**. Acoustic Version adds a second PDF under the same key. Matching filenames start unchecked. Uploading another copy leaves the old file in place.
 
