@@ -670,7 +670,7 @@ function transposeTo(key,delta){
 $('key').oninput=$('key').onchange=()=>transposeTo($('key').value)
 $('keyDown').onclick=()=>transposeTo(keys[(pitch(song.key)+11)%12],-1)
 $('keyUp').onclick=()=>transposeTo(keys[(pitch(song.key)+1)%12],1)
-$('correctKey').onclick=()=>{
+$('sourceKey').onclick=()=>{
   $('from').value=song.from
   $('keyDialog').returnValue=''
   $('keyDialog').showModal()

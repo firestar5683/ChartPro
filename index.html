@@ -20,7 +20,7 @@
 <label>Song title<input id="title" maxlength="140"></label>
 <div id="artistRow" class="sourceInfo" hidden>Artist: <button id="artist" aria-expanded="false"></button></div>
 <div class="grid"><div><label for="key">Transpose to</label><div class="keyPicker"><button id="keyDown" aria-label="Transpose down one semitone" title="Down one semitone">−</button><select id="key"></select><button id="keyUp" aria-label="Transpose up one semitone" title="Up one semitone">+</button></div></div><label>Meter<input id="meter" list="times" maxlength="6"></label><label>BPM<input id="bpm" type="number" min="1" max="500" step="any" placeholder="—"></label></div>
-<div class="sourceInfo">Original key <strong id="sourceKey"></strong> <button id="correctKey" class="flat">Correct…</button></div>
+<div class="sourceInfo">Original key <button id="sourceKey" class="flat" title="Correct original key"></button></div>
 <div class="sourceInfo">Highest melody note <button id="high" class="flat" title="Correct highest melody note"></button><button id="viewHigh" class="flat">View highest note</button></div>
 <label class="check"><input type="checkbox" id="acoustic"> Acoustic Version <span class="tip" id="pairHint" hidden>Exports both</span></label>
 <select id="capo" aria-label="Acoustic capo"></select>

@@ -244,7 +244,7 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 #route li.return{background:#e4f3ed;font-weight:600}
 #route small{display:block;font-size:12px;font-weight:400;color:#385c53;line-height:1.4;margin-top:3px}
 #orderReason,#pitchDialog p{line-height:1.5;color:#526565}
-#high{font-weight:700;padding-inline:3px}
+#sourceKey,#high{font-weight:700;padding-inline:3px}
 #viewHigh{font-size:11px;padding-inline:2px}
 #suggest{margin:7px 0 0 auto}
 @media(max-height:755px){.settings{padding-block:9px}.settings .check{margin:7px 0 3px}}
