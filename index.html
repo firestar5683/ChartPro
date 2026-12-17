@@ -9,7 +9,7 @@
 <body class="empty">
 <header>
 <div class="brand"><svg width="32" height="32" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#116658"/><path d="M8 13v11m5-16v19m5-14v10m5-14v18m5-14v10" stroke="#d1fcde" stroke-width="2.7" stroke-linecap="round"/></svg>ChartPro</div>
-<button id="library">Library</button><button id="import">Import…</button><input type="file" multiple hidden id="source" accept=".docx,.doc,.pdf,.txt,.pro,.chopro,.cho,.chordpro,.chart">
+<button id="newSong" title="New Song · ⌘N">＋ New</button><button id="library">Library</button><button id="import">Import…</button><input type="file" multiple hidden id="source" accept=".docx,.doc,.pdf,.txt,.pro,.chopro,.cho,.chordpro,.chart">
 <button id="find" class="primary" aria-label="Search SongSelect">Search SongSelect…</button>
 <div class="spacer"></div><div class="toolGroup" id="chartActions"><button id="save" title="Save chart · ⌘S">Save</button><button id="word">Open in Word</button><select id="format" aria-label="Output format"><option>PDF</option><option>DOCX</option><option>Both</option></select><button id="planning">Add To Planning Center</button><button class="primary" id="export">Export Band</button></div>
 </header>
@@ -51,13 +51,13 @@
 <section>
 <div class="tools">
 <div id="versions"><button id="band">Band</button><button id="guitar">Acoustic</button><button id="original" hidden>Lead Sheet</button><button id="harmonies" hidden>Harmonies</button></div>
-<span id="summary"></span><button id="play" title="Choose a recording in the floating YouTube player">▶ Listen</button>
+<label class="check" id="quickLabel"><input type="checkbox" id="quickToggle"> Quick Input Mode</label><span id="summary"></span><button id="play" title="Choose a recording in the floating YouTube player">▶ Listen</button>
 <div class="tempo">
 <span id="tempoValue"></span>
 <button id="tapTempo" aria-label="Tap Tempo" title="Tap twice or more to set BPM. Press Space to keep tapping.">Tap Tempo</button>
 <label id="subdivisionControl" hidden title="Double the chart and click BPM in 4/4 or triple it in 6/8."><input type="checkbox" id="subdivision"> Apply Subdivision</label>
 <button id="metronome" aria-label="Metronome" aria-pressed="false" title="Start metronome"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21 9 3h5l5 18H4Zm1-4h13M11 17 21 4m-5 4 3 2"/></svg></button>
-<button id="piano" title="Piano" aria-label="Piano" aria-controls="keyboard" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 12v8m6-8v8"/><path stroke-width="3.5" d="M9 4v9m6-9v9"/></svg></button>
+<button id="piano" title="Piano · P" aria-label="Piano" aria-controls="keyboard" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 12v8m6-8v8"/><path stroke-width="3.5" d="M9 4v9m6-9v9"/></svg></button>
 </div><div class="spacer"></div>
 <div class="toolGroup" role="group" aria-label="Chart history">
 <button class="flat" id="undo" title="Undo chart change">↶ Undo</button>
@@ -67,20 +67,26 @@
 <button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button>
 </div>
 </div>
+<div id="quickPanel" hidden>
+<div class="flex"><select id="quickSection" aria-label="Quick input section"></select>
+<button id="quickChords" title="Enter measures (M)">Measures</button><button id="quickLyrics" title="Enter lyrics (L)">Lyrics</button>
+<input id="quickMeasure" aria-label="Measure" placeholder="Gsus / / G" autocomplete="off" spellcheck="false" hidden>
+<span id="quickInfo" role="status"></span></div>
+</div>
 <div id="status" hidden></div>
 <div id="overflow" role="alert" hidden></div>
 <div id="stage"><div id="emptyState">
 <svg width="54" height="54" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#116658"/><path d="M8 13v11m5-16v19m5-14v10m5-14v18m5-14v10" stroke="#d1fcde" stroke-width="2.7" stroke-linecap="round"/></svg>
-<h1>Open your first chart</h1>
+<h1>Start a chart</h1>
 <p>Drop a Word document, PDF, ChordPro or ChartPro file here.</p>
-<div><button id="emptyImport">Import a file…</button> <button id="emptyLibrary">Open Library</button> <button class="primary" id="emptySearch">Search SongSelect…</button></div>
+<div><button id="emptyNew">New Song…</button> <button id="emptyImport">Import a file…</button> <button id="emptyLibrary">Open Library</button> <button class="primary" id="emptySearch">Search SongSelect…</button></div>
 </div><div id="paper"></div></div>
 <div id="keyboard" hidden>
 <div class="flex"><strong>Piano</strong><output id="pianoNote"></output><div class="spacer"></div><button class="flat" id="closePiano" aria-label="Close piano">×</button></div>
 <div id="pianoKeys" role="group" aria-label="Piano keys"></div>
 </div>
 <div id="transport" hidden><template id="transportUI"><!-- transport --></template></div>
-<div class="bottom"><nav id="pager" aria-label="Preview pages"></nav><span id="note"></span><span id="count"></span><div class="flex chartTools"><button class="flat" id="markings" title="Rhythmic Markings Key Chart">Rhythmic Markings</button>
+<div class="bottom"><nav id="pager" aria-label="Preview pages"></nav><span id="note"></span><span id="count"></span><div class="flex chartTools"><button class="flat" id="markings" title="Rhythmic Markings Key Chart">Rhythmic Markings</button><button class="flat" id="shortcuts" aria-haspopup="dialog">Shortcuts</button>
 <div id="appearance" role="group" aria-label="Appearance">
 <button data-mode="light" title="Light mode" aria-label="Light mode" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
 <button data-mode="moon" title="Dark mode with white paper" aria-label="Dark mode with white paper" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z"/></svg></button>
@@ -88,6 +94,11 @@
 </div></div></div>
 </section>
 </main>
+<dialog id="shortcutDialog" aria-labelledby="shortcutTitle">
+<form method="dialog" class="flex"><h2 class="spacer" id="shortcutTitle">Keyboard Shortcuts</h2><button autofocus>Done</button></form>
+<div id="shortcutGroups"></div>
+<p>Try <strong>M</strong>, type <strong>B//D</strong> and press <strong>Enter</strong> for B on beat 1 and D on beat 4 in 4/4. Use <strong>B/D</strong> for a slash chord.</p>
+</dialog>
 <dialog id="pcDialog">
 <div class="cap">Planning Center Services<button class="flat" id="pcDisconnect" hidden>Disconnect this Mac</button></div>
 <fieldset id="pcBody"></fieldset>
@@ -124,7 +135,7 @@
 <div class="flex" id="marking"><button type="button" id="ring">Hit &amp; ring</button><button type="button" id="stop">Hit &amp; stop</button><button type="button" id="push">Syncopation</button><button type="button" id="hold">@ Fermata</button>
 <div class="spacer"></div><button type="button" id="earlier" hidden>← Measure</button><button type="button" id="later" hidden>Measure →</button><button type="button" id="cutChord">Remove chord</button></div>
 <div class="flex" id="insert"><button type="button" id="addChord">＋ Chord</button><button type="button" id="addBar">＋ Measure</button><button type="button" id="addLine">＋ Line</button><button type="button" id="addNote" title="Type a note above the selected measure">＋ Note</button><button type="button" id="beat4">Beat 4</button><button type="button" id="meterMark">2/4</button><button type="button" id="partialBold" title="Click a chord or highlight lyrics · ⌘B">Bold text</button><button type="button" id="lineBold">Bold line</button><button type="button" id="clearLines" hidden>Clear selection</button></div>
-<div id="score"></div>
+<div id="score" tabindex="-1"></div>
 <p id="editHint" role="status"></p>
 <div class="flex"><button id="inherit" value="inherit" formnovalidate hidden>Reset to Band</button><button id="delete" type="button">Remove</button><button id="duplicate" type="button">Duplicate</button><button id="split" type="button" hidden>New section from selection…</button><div class="spacer"></div><button value="cancel">Cancel</button><button class="primary" value="ok">Apply</button></div>
 </form></dialog>
@@ -132,14 +143,22 @@
 <label>New section name<input id="splitName" maxlength="42" required pattern=".*\S.*"></label>
 <div class="flex"><button type="button" id="cancelSplit">Cancel</button><button class="primary" value="create">Create section</button></div>
 </form></dialog>
+<dialog id="newDialog" aria-labelledby="newHeading"><form method="dialog">
+<h2 id="newHeading">New Song</h2>
+<label>Song title<input id="newTitle" required pattern=".*\S.*" maxlength="140" autocomplete="off" autofocus></label>
+<div class="grid"><label>Key<select id="newKey"></select></label><label>Meter<input id="newMeter" list="times" value="4/4" required pattern="[1-9][0-9]?/(1|2|4|8|16|32)" maxlength="6"></label><label>BPM<input id="newBpm" type="number" min="1" max="500" step="any" placeholder="Optional"></label></div>
+<label class="check"><input id="newQuick" type="checkbox" checked> Quick Input Mode</label>
+<p>Start in Verse 1. Press M for measures or L for lyrics.</p>
+<div class="flex"><div class="spacer"></div><button type="button" id="cancelNew">Cancel</button><button class="primary" value="create">Start Writing</button></div>
+</form></dialog>
 <dialog id="welcome" aria-labelledby="welcomeTitle">
 <div class="cap">ChartPro</div>
 <h2 id="welcomeTitle">Bring in your charts</h2>
 <p>Choose the folder where you keep your Word charts, PDFs and ChordPro files. They’ll appear in Library along with charts in any subfolders.</p>
 <p>Your originals stay untouched. Editable copies and exports live in Documents/ChartPro. You can change the folder in Library anytime.</p>
-<div class="flex"><button class="primary" id="welcomeChoose">Choose charts folder…</button><button class="flat" id="skipFolder">Skip for now</button></div>
+<div class="flex"><button class="primary" id="welcomeChoose">Choose charts folder…</button><button id="welcomeNew">New Song…</button><button class="flat" id="skipFolder">Skip for now</button></div>
 </dialog>
-<dialog id="songs"><div class="cap">Local library<button class="flat" onclick="this.closest('dialog').close()">Close</button></div>
+<dialog id="songs"><div class="cap">Local library<button id="libraryNew" class="flat">＋ New Song</button><button class="flat" onclick="this.closest('dialog').close()">Close</button></div>
 <div class="flex"><input id="filterSongs" type="search" placeholder="Search charts" aria-label="Search charts"><button id="chooseFolder">Choose charts folder…</button></div>
 <div class="flex" id="folderBar" hidden><span class="tip" id="homePath"></span><button class="flat" id="forgetFolder">Disconnect</button></div>
 <div id="list"></div><div class="tip">Charts stay in memory until you save or export. Originals stay untouched.</div>

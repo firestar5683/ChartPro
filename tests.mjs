@@ -692,3 +692,21 @@ console.log('Unused keeps the latest duplicate and distinct section edits.')
     assert.doesNotMatch(text,/Bridge 2:/)
   }
 }
+assert.deepEqual(['c','Am','Gsus / / G','d/f#','B♭2','f g'].map(quickBar),
+  ['| C','| Am','| Gsus  /  /  G','| D/F#','| Bb2','| F      G'])
+for(const text of ['','/ / G','C | F','Hello','C something'])assert.equal(quickBar(text),null)
+{
+  const hits=[]
+  const ctx=vm.createContext({$:id=>({click:()=>hits.push(id),focus(){}})})
+  vm.runInContext(fs.readFileSync('editor.js','utf8'),ctx)
+  const chord={matches:()=>true,value:'G',selectionStart:0,selectionEnd:1}
+  for(const [key,action] of Object.entries({',':'ring','.':'ring','[':'stop',']':'stop',l:'addLine',m:'addBar','2':'hold',s:'split'})){
+    ctx.editorShortcut({key,target:chord,preventDefault(){}})
+    assert.equal(hits.pop(),action)
+    ctx.editorShortcut({key,target:{isContentEditable:true}})
+    ctx.editorShortcut({key,target:{...chord,selectionStart:1}})
+    assert.equal(hits.length,0)
+  }
+}
+assert.equal(quickBar('B//D'),'| B  /  /  D')
+assert.equal(quickBar('Gsus//G'),'| Gsus  /  /  G')

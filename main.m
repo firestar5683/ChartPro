@@ -98,10 +98,13 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
     if(!mkdirp(projects,&err)||!mkdirp(exports,&err)){[NSApp presentError:err];[NSApp terminate:nil];return;}
     if(!testing)_updates=[[SPUStandardUpdaterController alloc] initWithStartingUpdater:YES updaterDelegate:nil userDriverDelegate:nil];
     NSMenu *menu=[NSMenu new];
-    for(NSString *title in @[@"ChartPro",@"Edit",@"Window"]){
+    for(NSString *title in @[@"ChartPro",@"File",@"Edit",@"Window"]){
         NSMenu *sub=[[NSMenu alloc]initWithTitle:title];
         [menu addItemWithTitle:title action:nil keyEquivalent:@""].submenu=sub;
-        if([title isEqual:@"Edit"]){
+        if([title isEqual:@"File"]){
+            [sub addItemWithTitle:@"New Song…" action:@selector(newSong:) keyEquivalent:@"n"].target=self;
+            [sub addItemWithTitle:@"Open…" action:@selector(openChart:) keyEquivalent:@"o"].target=self;
+        }else if([title isEqual:@"Edit"]){
             for(NSString *name in @[@"Undo",@"Redo",@"Cut",@"Copy",@"Paste",@"Select All"]){
                 NSString *cmd=[name isEqual:@"Select All"]?@"selectAll":name.lowercaseString;
                 NSMenuItem *item=[sub addItemWithTitle:name action:NSSelectorFromString([cmd stringByAppendingString:@":"]) keyEquivalent:@{@"Undo":@"z",@"Redo":@"Z",@"Cut":@"x",@"Copy":@"c",@"Paste":@"v",@"Select All":@"a"}[name]];
@@ -154,7 +157,12 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
 -(void)webView:(WKWebView *)v decidePolicyForNavigationAction:(WKNavigationAction *)a decisionHandler:(void (^)(WKNavigationActionPolicy))done{
     done(a.request.URL.isFileURL&&[a.request.URL.lastPathComponent isEqual:@"index.html"]?WKNavigationActionPolicyAllow:WKNavigationActionPolicyCancel);
 }
+-(void)newSong:(id)sender {[self send:@"newSong" data:nil];}
+-(void)openChart:(id)sender {[self send:@"openChart" data:nil];}
 -(void)webView:(WKWebView *)v runOpenPanelWithParameters:(WKOpenPanelParameters *)params initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(NSArray<NSURL *> *))done{
+    [self chooseChartFiles:done];
+}
+-(void)chooseChartFiles:(void (^)(NSArray<NSURL *> *))done {
     NSOpenPanel *panel=NSOpenPanel.openPanel;panel.allowsMultipleSelection=YES;
     panel.message=@"Choose a Word chart, PDF, ChordPro or ChartPro file. You can select a lead sheet and a matching chord chart together.";
     panel.directoryURL=[fm URLsForDirectory:NSDownloadsDirectory inDomains:NSUserDomainMask].firstObject;
@@ -278,6 +286,10 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
         else if(![NSUserDefaults.standardUserDefaults boolForKey:@"Welcomed"]&&![NSUserDefaults.standardUserDefaults URLForKey:@"ChartsFolder"])[self send:@"welcome" data:nil];
     }else if([op isEqual:@"welcomed"]){
         [NSUserDefaults.standardUserDefaults setBool:YES forKey:@"Welcomed"];
+    }else if([op isEqual:@"openChart"]){
+        [self chooseChartFiles:^(NSArray<NSURL *> *urls){
+            if(urls.count)[self incoming:urls];
+        }];
     }else if([op isEqual:@"chooseFolder"])[self chooseFolder];
     else if([op isEqual:@"forgetFolder"]){
         [NSUserDefaults.standardUserDefaults removeObjectForKey:@"ChartsFolder"];

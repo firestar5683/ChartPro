@@ -618,6 +618,7 @@ function paintEditor(focus){
     selector.setAttribute('aria-label','Select line '+(i+1))
     selector.onpointerdown=e=>{
       if(e.button!==0||!e.isPrimary)return
+      $('score').focus({preventScroll:true})
       selectLine(l,e.shiftKey)
       selector.setPointerCapture(e.pointerId)
     }
@@ -684,7 +685,7 @@ function paintEditor(focus){
         const before=symbolText(t)
         t.original=null
         t.typed=true
-        const v=el.value.replace(/[\s|:@]/g,'')
+        const v=el.value.replace(t.entering?/[|:@]/g:/[\s|:@]/g,'')
         if(v!==el.value)el.value=v
         if(/^[<\[]/.test(v))Object.assign(t,splitSymbol(v))
         else t.name=v
@@ -693,10 +694,37 @@ function paintEditor(focus){
         selectSymbol(l,t)
       }
       el.onkeydown=e=>{
-        if(e.key==='Enter'){e.preventDefault();el.blur()}
+        if(t.entering){
+          if(e.key==='Enter'&&!e.isComposing){
+            e.preventDefault()
+            if(!quickBar(el.value)){editorHint('Type one measure, such as C or B//D.');return}
+            $('score').focus({preventScroll:true})
+          }
+          return
+        }
         if(e.key===' '){e.preventDefault();nudge(e.shiftKey?-1:1)}
       }
-      el.onblur=()=>{el.value=symbolText(t)}
+      el.onblur=()=>{
+        if(t.entering){
+          delete t.entering
+          const bar=quickBar(el.value)
+          if(bar){
+            const notes=makeLine({chords:bar}).symbols.slice(1)
+            notes.forEach(n=>n.typed=n.name!=='/')
+            Object.assign(t,{name:notes[0].name,typed:true,original:null})
+            if(notes.length>1){
+              l.symbols.splice(l.symbols.indexOf(t)+1,0,...notes.slice(1))
+              paintEditor()
+            }else positionLine(l)
+          }
+        }
+        if(quick&&!t.name){
+          l.symbols.splice(l.symbols.indexOf(t),1)
+          if(l.symbols.at(-1)?.bar)l.symbols.pop()
+          selectSymbol(l,null)
+          paintEditor()
+        }else el.value=symbolText(t)
+      }
     }
     const words=l.input=editorElement(row,'div','words')
     words.contentEditable='plaintext-only'
@@ -743,7 +771,7 @@ function paintEditor(focus){
       }
     }
     words.onfocus=()=>{if(picked.l!==l||picked.t||multi.length||selectedLines.size)selectSymbol(l,null)}
-    words.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addLine()}}
+    words.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(quick)quickLine(1,'lyrics');else splitLyrics(l)}}
     const remove=editorElement(row,'button','lineRemove','×')
     remove.type='button';remove.title='Remove line '+(i+1);remove.setAttribute('aria-label',remove.title)
     remove.onclick=()=>{
@@ -907,8 +935,8 @@ function grabChord(e,l,t){
   window.addEventListener('blur',finish)
   document.addEventListener('keydown',escape,true)
 }
-function addLine(){
-  const l=makeLine({chords:'| '+chartKey(song,preview)}),i=draft.indexOf(picked.l)
+function addLine(l=makeLine({chords:'| '+chartKey(song,preview)})){
+  const i=draft.indexOf(picked.l)
   picked.l.dirty=true
   draft.splice(i+1,0,l)
   selectSymbol(l,null)
@@ -920,13 +948,85 @@ function addSymbol(bar){
   const at=t?(bar?barBounds(l,t).end:a.indexOf(t)+1):a.length
   const entries=[]
   if(bar||!a.length)entries.push({name:'|',bar:true,gap:at?6:0})
-  const note={name:t?.name||chartKey(song,preview),gap:entries.length?1:6,mark:''}
+  const note={name:t?.name||chartKey(song,preview),gap:entries.length?1:6,mark:'',entering:bar}
   entries.push(note)
   a.splice(at,0,...entries)
   l.dirty=true
   paintEditor(note)
 }
+function splitLyrics(l){
+  const selection=getSelection()
+  if(!selection.rangeCount||!l.input.contains(selection.anchorNode))return addLine()
+  const range=selection.getRangeAt(0).cloneRange()
+  range.selectNodeContents(l.input)
+  range.setEnd(selection.anchorNode,selection.anchorOffset)
+  const at=range.toString().length
+  const rest=l.lyrics.slice(at).trimStart(),start=l.lyrics.length-rest.length
+  if(!rest)return addLine()
+  l.lyrics=l.lyrics.slice(0,at).trimEnd()
+  const next=makeLine({chords:'| '+chartKey(song,preview),lyrics:rest})
+  next.bold=l.bold
+  for(const mark of textMarks){
+    next[mark]=l[mark].filter(i=>i>=start).map(i=>i-start)
+    l[mark]=l[mark].filter(i=>i<l.lyrics.length)
+  }
+  addLine(next)
+}
+function movePickedDown(){
+  const {l,t,cue}=picked
+  const i=draft.indexOf(l)+1
+  if(!draft[i]){
+    draft.push(makeLine({chords:cue?'| '+chartKey(song,preview):''}))
+    paintEditor()
+  }
+  const to=draft[i]
+  if(cue){
+    if(!to.symbols.some(s=>s.bar))return editorHint('Add a measure to the next line first.')
+    moveCue({l:to,bar:0})
+  }else{
+    const transfer=lineTransfer(l,t,to,false)
+    if(!transfer)return editorHint('That chord won’t fit on the next line.')
+    transfer.apply()
+    paintEditor(transfer.moving.at(-1))
+  }
+}
+const editorKeys=[
+  ['addBar','M','Insert a measure and edit it'],
+  ['addLine','L','Add a line and type lyrics'],
+  ['split','S','Make selected lines a section'],
+  ['ring',', or .','Hit and ring'],
+  ['stop','[ or ]','Hit and stop'],
+  ['hold','2','Toggle fermata']
+]
+const editorActions=new Map(editorKeys.flatMap(([id,keys])=>keys.toLowerCase().split(' or ').map(k=>[k,id])))
+function editorShortcut(e){
+  if(e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return
+  const el=e.target,key=e.key
+  const typing=el.isContentEditable||el.matches('input:not([type=checkbox])')
+  if(key==='Escape'&&typing){
+    e.preventDefault()
+    $('score').focus({preventScroll:true})
+    return
+  }
+  if(el.isContentEditable||el===$('partName'))return
+  const chord=el.matches('input.symbol')
+  if(key==='Enter'&&(chord||el.matches('input.above')||el===$('score'))){
+    e.preventDefault()
+    if(!e.repeat&&(picked.t||picked.cue))movePickedDown()
+    return
+  }
+  if(typing&&(!chord||!el.value||el.selectionStart!==0||el.selectionEnd!==el.value.length))return
+  const action=editorActions.get(key.toLowerCase())
+  if(!action||$(action).disabled||$(action).hidden)return
+  e.preventDefault()
+  if(e.repeat)return
+  $(action).click()
+  if(['ring','stop','hold'].includes(action))$('score').focus({preventScroll:true})
+}
 function setupEditor(){
+  for(const [id,key] of editorKeys)
+    $(id).title='Shortcut · '+key
+  $('edit').addEventListener('keydown',editorShortcut)
   $('score').addEventListener('pointerdown',e=>{
     if(e.shiftKey)return
     anchorWord=null
@@ -965,7 +1065,7 @@ function setupEditor(){
   }
   $('addChord').onclick=()=>addSymbol(false)
   $('addBar').onclick=()=>addSymbol(true)
-  $('addLine').onclick=addLine
+  $('addLine').onclick=()=>addLine()
   $('beat4').onclick=()=>{
     const {l,t}=picked,a=l.symbols,i=a.indexOf(t)
     if(!t||i<=0||a[i-1].bar){editorHint('Select the second chord in a measure for beat 4.');return}

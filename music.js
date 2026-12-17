@@ -189,3 +189,9 @@ function mergeSections(first,second){
   }
   return result
 }
+function quickBar(value){
+  const tokens=value.trim().replace(/\/{2,}/g,s=>' '+[...s].join(' ')+' ').replaceAll('♯','#').replaceAll('♭','b').split(/\s+/)
+    .map(s=>s.replace(/(^|\/)([a-g])/g,(_,prefix,n)=>prefix+n.toUpperCase()))
+  if(!chordRE.test(tokens[0])||tokens.some(t=>t!=='/'&&!chordRE.test(t)))return null
+  return '| '+tokens.join(tokens.length===2&&!tokens.includes('/')?'      ':'  ')
+}

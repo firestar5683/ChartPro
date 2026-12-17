@@ -14,7 +14,7 @@ function fail(e){
   if(testing)send('error',{text})
 }
 function option(parent,value,text=value){$(parent).add(new Option(text,value))}
-for(let key of ['C','C#','Db','D','Eb','E','F','F#','Gb','G','Ab','A','Bb','B'])for(let k of ['from','key'])option(k,key)
+for(let key of ['C','C#','Db','D','Eb','E','F','F#','Gb','G','Ab','A','Bb','B'])for(let k of ['from','key','newKey'])option(k,key)
 const artist=$('artist')
 function artistOverflow(){
   const expanded=artist.getAttribute('aria-expanded')==='true'
@@ -82,6 +82,17 @@ async function saveNow(){
 }
 $('save').onclick=saveNow
 document.addEventListener('keydown',e=>{
+  if(!e.defaultPrevented&&!e.repeat&&!e.isComposing&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&
+    ['l','m','p'].includes(e.key.toLowerCase())&&song&&!drag&&
+    !document.querySelector('dialog[open]')&&!e.target.isContentEditable&&!e.target.closest('input,textarea,select')){
+    e.preventDefault()
+    const key=e.key.toLowerCase()
+    if(key==='p')return piano.click()
+    if(originalView||!active().length)return
+    if(!quick)quickStart(active().length-1)
+    quickMode(key==='m'?'chords':'lyrics')
+    return
+  }
   if(e.metaKey&&e.key.toLowerCase()==='s'&&song&&!document.querySelector('dialog[open]')){
     e.preventDefault()
     saveNow()
@@ -121,6 +132,7 @@ function changeStyle(part,changes){
   else Object.assign(part,changes)
 }
 function render(){
+  closeQuick()
   if(!song.acoustic)preview=false
   for(let k of ['title','from','key','meter','bpm'])$(k).value=song[k]
   for(let k of ['acoustic','custom','showTones','showSus','showInversions','chorusSpace'])$(k).checked=song[k]??(k==='showSus'||k==='showInversions'||k==='chorusSpace')
@@ -156,7 +168,7 @@ function render(){
         el.title=title;el.setAttribute('aria-label',title);el.textContent=text;el.className=cls;el.onclick=action
         row.append(el);return el
       }
-      const edit=button('Edit '+p.name,p.name,()=>openEdit(k,i),'edit')
+      const edit=button('Edit '+p.name,p.name,()=>quick&&!source?quickStart(i):openEdit(k,i),'edit')
       if(!source)edit.title+=' · Drop in the middle to merge or at the edge to reorder'
       if(p.chordReview){
         edit.classList.add('chordReview')
@@ -331,7 +343,7 @@ document.onpointerup=e=>{
   const point=ghost&&dropPoint({...drag,x:e.clientX,y:e.clientY})
   endDrag()
   if(!ghost){
-    if(onPage)openEdit(k,i)
+    if(onPage)quick?quickStart(i):openEdit(k,i)
     return
   }
   function stopClick(ev){ev.preventDefault();ev.stopImmediatePropagation()}
@@ -363,11 +375,13 @@ $('copyAll').onclick=()=>change(()=>song.order.push(...clone(song.parts)))
 function restoreChange(from,to){
   if(!from.length)return
   resetTaps()
+  const current=quick?.i
   to.push(clone(song))
   song=from.pop()
   if(!song.acoustic)preview=false
   edited()
   render()
+  if(current!=null&&active()[current])quickStart(current)
 }
 $('undo').onclick=()=>restoreChange(undos,redos)
 $('redo').onclick=()=>restoreChange(redos,undos)
@@ -435,6 +449,7 @@ function fitSuggestion(chart){
 function draw(){
   if(!song)return
   if(!song.acoustic)preview=false
+  $('quickToggle').disabled=!!originalView||!active().length
   $('original').hidden=!song.hasLead
   $('original').className=originalView===true?'active':''
   $('harmonies').hidden=!song.vocalPath&&!song.hasVocal
@@ -452,7 +467,8 @@ function draw(){
   sheet.replaceChildren();sheet.classList.remove('warning','pair')
   $('pager').replaceChildren()
   let pages,issue,warning=''
-  if(active().length)for(const guitar of song.acoustic?[preview,!preview]:[preview]){
+  const hasMusic=active().some(p=>p.body.trim())
+  if(hasMusic)for(const guitar of song.acoustic?[preview,!preview]:[preview]){
     try{
       const result=layout(song,guitar,null,true)
       if(guitar===preview)pages=result
@@ -476,7 +492,7 @@ function draw(){
   })
   $('overflow').hidden=!warning
   $('overflow').textContent=warning?warning+'Export blocked. '+(fitSuggestion(song)||'Shorten the chart or adjust page breaks.'):''
-  $('export').disabled=$('word').disabled=!active().length||!!warning
+  $('export').disabled=$('word').disabled=!hasMusic||!!warning
   if(originalView){
     const harmony=originalView==='vocal'
     $('summary').textContent=harmony?'Vocal PDF':'Original PDF'
@@ -486,6 +502,7 @@ function draw(){
     else sheet.textContent=harmony?'Opening SongSelect vocal sheet…':'Opening lead sheet…'
     return
   }
+  if(!hasMusic&&active().length){$('count').textContent='';sheet.textContent='';return}
   if(!active().length){
     sheet.textContent='Drag a section into Custom order to begin, or click Append all.'
     $('count').textContent='';return
@@ -775,6 +792,7 @@ $('sectionWarning').onclick=()=>{
 }
 $('reviewLead').onclick=()=>$('original').click()
 $('original').onclick=()=>{
+  closeQuick()
   if(originalView===true)return
   if(originalView==='vocal'&&!vocal)send('stop')
   if(!originalView)chartScroll=$('stage').scrollTop
@@ -785,6 +803,7 @@ $('original').onclick=()=>{
   if(!song.vocalPath&&!song.hasVocal&&/^\d+$/.test(song.ccli))send('checkVocal',{number:String(song.ccli)})
 }
 $('harmonies').onclick=()=>{
+  closeQuick()
   if(originalView==='vocal')return
   if(!originalView)chartScroll=$('stage').scrollTop
   focusNote=jumpPage=null
@@ -814,7 +833,153 @@ $('plus').onclick=()=>{zoom=Math.min(2,zoom+.1);draw()}
 $('fit').onclick=()=>{zoom=1;draw()}
 window.onresize=draw
 setupEditor()
-function openEdit(k,i){
+let quick=null
+function closeQuick(){
+  if(!quick)return
+  quick=null
+  $('quickPanel').hidden=true
+  $('quickToggle').checked=false
+  $('insert').after($('score'))
+  $('quickMeasure').value=''
+  $('quickMeasure').hidden=true
+}
+function quickStart(i=0){
+  if(!active()[i])return
+  closeQuick()
+  const k=song.custom?'order':'parts'
+  $('quickToggle').checked=true
+  $('quickSection').replaceChildren()
+  active().forEach((part,j)=>option('quickSection',String(j),visibleSection(part).name))
+  $('quickSection').value=String(i)
+  $('quickPanel').hidden=false
+  $('quickPanel').append($('score'))
+  openEdit(k,i,true)
+  quick={i,last:JSON.stringify(editedSection())}
+  quickMode('ready')
+}
+function quickSync(){
+  if(!quick||draft.some(l=>l.symbols.some(t=>!t.name)))return
+  const changes=editedSection(),state=JSON.stringify(changes)
+  if(quick.last===state)return
+  const field=document.activeElement
+  const typing=field.isContentEditable||field.matches('#score input')
+  if(!typing||quick.field!==field)record()
+  quick.field=typing?field:null
+  quick.last=state
+  const part=active()[quick.i]
+  if(editing.key)setAcousticEdit(part,editing.key,changes)
+  else{
+    retainAcousticEdits(part,changes)
+    Object.assign(part,changes)
+  }
+  edited()
+  $('undo').disabled=false
+  $('redo').disabled=true
+  draw()
+}
+function quickDisplay(mode){
+  const input=$('quickMeasure'),l=picked.l
+  input.hidden=mode!=='chords'
+  $('quickChords').setAttribute('aria-pressed',String(mode==='chords'))
+  $('quickLyrics').setAttribute('aria-pressed',String(mode==='lyrics'))
+  for(const line of draft)line.row.classList.toggle('currentLine',line===l)
+  $('quickInfo').textContent='Line '+(draft.indexOf(l)+1)+' · '+({
+    chords:'Enter adds a measure · Esc exits',
+    lyrics:'Enter moves to the next line · Esc exits',
+    ready:'M measures · L lyrics · ↑ ↓ change lines'
+  })[mode]
+}
+function quickMode(mode){
+  quickDisplay(mode)
+  const l=picked.l
+  if(mode==='lyrics'){
+    l.input.focus()
+    getSelection().collapse(l.input,l.input.childNodes.length)
+  }else if(mode==='chords')$('quickMeasure').focus()
+  else $('score').focus({preventScroll:true})
+  l.row.scrollIntoView({block:'nearest'})
+}
+function quickLine(step,mode){
+  const i=draft.indexOf(picked.l)+step
+  if(i<0)return
+  if(!draft[i]){
+    draft.push(makeLine())
+    paintEditor()
+  }
+  selectSymbol(draft[i],null)
+  quickMode(mode)
+}
+function enterMeasure(){
+  const input=$('quickMeasure'),l=picked.l
+  if(!input.value.trim())return
+  const bar=quickBar(input.value)
+  if(!bar){
+    $('quickInfo').textContent='Enter one measure, such as Gsus / / G'
+    return
+  }
+  const at=picked.t?barBounds(l,picked.t).end:l.symbols.length
+  const gap=at?6:0
+  const entries=makeLine({chords:' '.repeat(gap)+bar}).symbols
+  const current=l.symbols.map(t=>' '.repeat(t.gap)+symbolText(t)).join('')
+  if(width(current+' '.repeat(gap)+bar+' ',12,l.heavy)*editScale>l.max){
+    $('quickInfo').textContent='Line full · Press ↓ to continue on the next line'
+    return
+  }
+  for(const t of entries)if(!t.bar&&t.name!=='/')t.typed=true
+  l.symbols.splice(at,0,...entries)
+  l.dirty=true
+  input.value=''
+  selectSymbol(l,entries.at(-1))
+  paintEditor()
+  quickMode('chords')
+  quickSync()
+}
+$('quickToggle').onchange=()=> $('quickToggle').checked?quickStart():closeQuick()
+$('quickSection').onchange=()=>quickStart(Number($('quickSection').value))
+$('quickChords').onclick=()=>quickMode('chords')
+$('quickLyrics').onclick=()=>quickMode('lyrics')
+$('quickMeasure').onkeydown=e=>{
+  if(e.isComposing)return
+  if(e.key==='Enter'){e.preventDefault();if(!e.repeat)enterMeasure()}
+  if(e.key==='Escape'){e.preventDefault();e.target.value='';quickMode('ready')}
+  if(['ArrowDown','ArrowUp'].includes(e.key)){
+    e.preventDefault()
+    quickLine(e.key==='ArrowDown'?1:-1,'chords')
+  }
+}
+$('score').addEventListener('keydown',e=>{
+  if(!quick||e.isComposing||e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey)return
+  if(e.key==='Escape'){
+    e.preventDefault()
+    quickMode('ready')
+    return
+  }
+  if(e.target.isContentEditable)return
+  if(e.target.tagName==='INPUT'&&(!e.target.matches('.symbol')||e.target.selectionStart!==0||e.target.selectionEnd!==e.target.value.length))return
+  if(['m','l'].includes(e.key.toLowerCase())){
+    e.preventDefault()
+    quickMode(e.key.toLowerCase()==='m'?'chords':'lyrics')
+  }else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault()
+    quickLine(e.key==='ArrowDown'?1:-1,'ready')
+  }else if(e.key==='s'&&!$('split').hidden){
+    e.preventDefault()
+    closeQuick()
+    $('edit').showModal()
+    $('split').click()
+  }else{
+    editorShortcut(e)
+    if(e.defaultPrevented)quickSync()
+  }
+})
+$('score').addEventListener('focusin',e=>{
+  if(quick&&e.target!==$('score'))quickDisplay(e.target.isContentEditable?'lyrics':'ready')
+})
+for(const event of ['input','pointerup','click','focusout']){
+  $('score').addEventListener(event,()=>{if(quick)queueMicrotask(quickSync)})
+}
+function openEdit(k,i,inline=false){
+  if(!inline)closeQuick()
   const master=song[k][i],key=preview&&master?chartKey(song,true):null
   const p=master?visibleSection(master):{name:'New section',body:''}
   editing={k,i,key}
@@ -825,7 +990,9 @@ function openEdit(k,i){
   $('duplicate').hidden=$('delete').hidden=!song[k][i]
   startEditor(p)
   $('edit').returnValue=''
+  if(inline)return
   $('edit').showModal()
+  if(master)$('score').focus({preventScroll:true})
 }
 $('partName').onkeydown=e=>{
   if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('edit').close('ok')}
@@ -892,6 +1059,41 @@ function exportFiles(word=false){
 }
 $('word').onclick=()=>exportFiles(true)
 $('export').onclick=()=>exportFiles()
+const shortcutGroups={
+  'Main view':[
+    ['⌘ N','New song'],['⌘ O','Open a chart'],['⌘ S','Save'],
+    ['⌘ Z','Undo'],['⇧ ⌘ Z','Redo'],['P','Toggle piano'],['Space','Tap after clicking Tap Tempo']
+  ],
+  'Quick input':[
+    ['M','Start entering measures'],['Enter','Add the measure and keep going'],
+    ['↑  ↓','Change lines outside lyrics'],['L','Start typing lyrics'],
+    ['Enter','Advance to the next lyric line'],['Esc','Leave measure or lyric entry']
+  ],
+  'Section editor':[
+    ...editorKeys.map(([,keys,label])=>[keys,label]),
+    ['Enter','Confirm a new measure or split lyrics'],['Esc','Finish typing and use shortcuts']
+  ],
+  'With a selection':[
+    ['Enter','Move a chord or note down a line'],
+    ['Space','Nudge a chord right'],['⇧ Space','Nudge a chord left'],
+    ['⇧ Click','Select more words or measures'],
+    ['⌘ B','Bold'],['⌘ I','Italic'],['⌘ U','Underline']
+  ]
+}
+for(const [title,rows] of Object.entries(shortcutGroups)){
+  const group=document.createElement('div')
+  const heading=document.createElement('h3')
+  heading.textContent=title
+  group.append(heading)
+  for(const [keys,label] of rows){
+    const row=document.createElement('div'),cap=document.createElement('kbd')
+    cap.textContent=keys
+    row.append(label,cap)
+    group.append(row)
+  }
+  $('shortcutGroups').append(group)
+}
+$('shortcuts').onclick=()=>$('shortcutDialog').showModal()
 $('markings').onclick=()=>send('markings')
 $('library').onclick=()=>send('library')
 $('chooseFolder').onclick=$('welcomeChoose').onclick=()=>send('chooseFolder')
@@ -968,6 +1170,30 @@ function showLibrary(){
   if(!list.children.length)list.textContent=q?'No matching charts.':'Import a chart or choose a charts folder.'
 }
 $('filterSongs').oninput=showLibrary
+function fileCommand(action){
+  const modal=document.querySelector('dialog[open]')
+  if(modal){
+    if(!['songs','welcome','finder'].includes(modal.id))return
+    modal.close()
+  }
+  if(action==='openChart')return send('openChart')
+  const dialog=$('newDialog')
+  dialog.querySelector('form').reset()
+  dialog.returnValue=''
+  dialog.showModal()
+}
+for(const id of ['newSong','emptyNew','libraryNew','welcomeNew'])$(id).onclick=()=>fileCommand('newSong')
+$('cancelNew').onclick=()=>$('newDialog').close()
+$('newDialog').onclose=async()=>{
+  if($('newDialog').returnValue!=='create'||!await canLeave())return
+  const key=$('newKey').value,fast=$('newQuick').checked
+  start({...base($('newTitle').value.trim()),from:key,key,meter:$('newMeter').value,bpm:$('newBpm').value,
+    parts:[{name:'Verse 1',body:fast?'':'[| '+key+']'}]})
+  edited()
+  if(fast)return quickStart()
+  openEdit('parts',0)
+  draft[0].input.focus()
+}
 $('emptyImport').onclick=()=>$('source').click()
 $('emptySearch').onclick=()=>$('find').click()
 $('emptyLibrary').onclick=()=>$('library').click()
@@ -1089,6 +1315,7 @@ window.receive=async(action,data)=>{
       }
       return
     }
+    if(action==='newSong'||action==='openChart')return fileCommand(action)
     if(action==='welcome')return $('welcome').showModal()
     if(action==='folderChosen'){
       if($('welcome').open)$('welcome').close()
