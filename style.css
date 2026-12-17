@@ -27,6 +27,9 @@ input[type=checkbox]{margin:0;width:15px;height:15px}
 #capo{font-size:12px;color:var(--ink);background:#f2f8f6}
 .flat{border:0;font-size:12px;padding:5px 6px;color:var(--ink);font-weight:550;background:transparent;letter-spacing:0}
 .arrange .cap{margin-bottom:7px}
+.options{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.options .cap{margin-bottom:9px}
+.options .check{margin:9px 0 0}
 .entry{border-radius:7px;padding:3px 4px;gap:3px;border:1px solid transparent;min-height:34px}
 .entry:hover,.entry:focus-within{background:var(--soft)}
 .entry button{border:0;background:transparent;padding:4px 6px;color:#637677}
