@@ -140,7 +140,7 @@
     [self begin:@"download" url:[NSURL URLWithString:[@"https://songselect.ccli.com" stringByAppendingString:_expected]]];
 }
 -(void)webView:(WKWebView *)v didCommitNavigation:(WKNavigation *)navigation {
-    if(v==_web&&self.downloading&&[v.URL.host isEqual:@"songselect.ccli.com"]&&[v.URL.path isEqual:_expected])_committed=YES;
+    if(v==_web&&[v.URL.host isEqual:@"songselect.ccli.com"]&&(!self.downloading||[v.URL.path isEqual:_expected]))_committed=YES;
 }
 -(void)poll:(NSTimer *)timer {
     if(timer!=_timer)return;
@@ -161,7 +161,7 @@
         return;
     }
     if(_evaluating||([_mode isEqual:@"waiting"]&&_ticks%10))return;
-    if(_web.loading&&!(self.downloading&&_committed&&![_kind isEqual:@"vocal"])){_authTicks=0;return;}
+    if(_web.loading&&!(_committed&&([_web.title isEqual:@"Error"]||(self.downloading&&![_kind isEqual:@"vocal"])))){_authTicks=0;return;}
     if(login&&!_panel&&++_authTicks*timer.timeInterval>=1.4){
         if([_web.URL.host isEqual:@"profile.ccli.com"]){
             _evaluating=YES;
@@ -188,6 +188,7 @@
                 self.result(@"catalogStatus",@"SongSelect returned an error. Retrying once…");
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{
                     if(self.timer!=timer)return;
+                    self.committed=NO;
                     [self.web reloadFromOrigin];
                     self.evaluating=NO;
                 });
