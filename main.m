@@ -63,7 +63,7 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
 
 #import "Library.h"
 
-@interface Master:NSObject<NSApplicationDelegate,WKScriptMessageHandler,WKNavigationDelegate,WKUIDelegate>
+@interface Master:NSObject<NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKScriptMessageHandler,WKNavigationDelegate,WKUIDelegate>
 @property NSWindow *window;
 @property WKWebView *view;
 @property Catalog *catalog;
@@ -113,6 +113,7 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
     WKWebViewConfiguration *config=[WKWebViewConfiguration new];
     config.websiteDataStore=WKWebsiteDataStore.nonPersistentDataStore;
     [config.userContentController addScriptMessageHandler:self name:@"master"];
+    [config.userContentController addScriptMessageHandlerWithReply:self contentWorld:WKContentWorld.pageWorld name:@"storage"];
     _view=[[WKWebView alloc]initWithFrame:_window.contentView.bounds configuration:config];
     _view.navigationDelegate=self;_view.UIDelegate=self;
     _window.contentView=_view;
@@ -122,6 +123,15 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
     NSURL *url=[NSBundle.mainBundle URLForResource:@"index" withExtension:@"html"];
     [_view loadFileURL:url allowingReadAccessToURL:url.URLByDeletingLastPathComponent];
     [_window center];if(!testing){[_window makeKeyAndOrderFront:nil];[NSApp activateIgnoringOtherApps:YES];}
+}
+-(NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
+    if(!_view||_view.loading||testing)return NSTerminateNow;
+    if(!_window.visible)[_window makeKeyAndOrderFront:nil];
+    [_view callAsyncJavaScript:@"return await window.prepareToQuit()" arguments:@{} inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(NSNumber *ok,NSError *error){
+        if(error)[self fail:@"Couldn’t check unsaved changes. Save the chart before quitting."];
+        [sender replyToApplicationShouldTerminate:!error&&ok.boolValue];
+    }];
+    return NSTerminateLater;
 }
 -(BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible{
     if(!visible)[_window makeKeyAndOrderFront:nil];
@@ -173,6 +183,28 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
         [self send:@"folderChosen" data:nil];
     }];
 }
+-(void)userContentController:(WKUserContentController *)c didReceiveScriptMessage:(WKScriptMessage *)msg replyHandler:(void (^)(id,NSString *))reply {
+    if(!msg.frameInfo.mainFrame||![msg.frameInfo.request.URL isFileURL]){reply(nil,@"Invalid save request.");return;}
+    NSDictionary *s=msg.body[@"song"];
+    NSUUID *uid=[[NSUUID alloc]initWithUUIDString:s[@"id"]];
+    if(!uid){reply(nil,@"Invalid chart identifier.");return;}
+    NSError *error=nil;
+    NSData *chart=[NSJSONSerialization dataWithJSONObject:s options:NSJSONWritingPrettyPrinted error:&error];
+    if(!chart){reply(nil,error.localizedDescription);return;}
+    NSString *pdf=msg.body[@"pdf"];
+    NSURL *source=child(projects,[uid.UUIDString stringByAppendingString:@".pdf"]);
+    if(pdf.length){
+        NSData *data=[[NSData alloc]initWithBase64EncodedString:pdf options:0];
+        if(data.length<5||data.length>16000000||memcmp(data.bytes,"%PDF-",5)||![data writeToURL:source options:NSDataWritingWithoutOverwriting error:&error]){
+            reply(nil,@"Couldn’t save the original lead sheet.");return;
+        }
+    }
+    if(![chart writeToURL:child(projects,[uid.UUIDString stringByAppendingString:@".chart"]) options:NSDataWritingAtomic error:&error]){
+        if(pdf.length)[fm removeItemAtURL:source error:nil];
+        reply(nil,error.localizedDescription);return;
+    }
+    reply(@YES,nil);
+}
 -(void)userContentController:(WKUserContentController *)c didReceiveScriptMessage:(WKScriptMessage *)msg{
     if(!msg.frameInfo.mainFrame||![msg.frameInfo.request.URL isFileURL])return;
     NSDictionary *m=msg.body;NSString *op=m[@"op"];
@@ -210,24 +242,12 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
         if(lines)[self send:@"wordRows" data:@{@"name":m[@"name"],@"rows":lines}];
         else [self fail:@"Couldn’t open this Word document. Try saving it as an unprotected DOCX."];
         return;
-    }else if([op isEqual:@"storeLead"]||[op isEqual:@"readLead"]){
+    }else if([op isEqual:@"readLead"]){
         NSUUID *uid=[[NSUUID alloc]initWithUUIDString:m[@"id"]];
         if(!uid)return;
         NSURL *url=child(projects,[uid.UUIDString stringByAppendingString:@".pdf"]);
-        if([op isEqual:@"storeLead"]){
-            NSData *data=[[NSData alloc]initWithBase64EncodedString:m[@"bytes"] options:0];
-            if(data.length<5||data.length>16000000||memcmp(data.bytes,"%PDF-",5)||![data writeToURL:url options:NSDataWritingAtomic error:&e])
-                [self fail:@"Couldn’t save the original lead sheet."];
-        }else{
-            NSData *data=[NSData dataWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:&e];
-            [self send:@"original" data:@{@"id":m[@"id"],@"bytes":data.length<=16000000?[data base64EncodedStringWithOptions:0]?:@"":@""}];
-        }
-    }else if([op isEqual:@"save"]){
-        NSDictionary *s=m[@"song"];
-        NSUUID *uid=[[NSUUID alloc]initWithUUIDString:s[@"id"]];
-        if(!uid)return;
-        NSData *d=[NSJSONSerialization dataWithJSONObject:s options:NSJSONWritingPrettyPrinted error:&e];
-        [d writeToURL:child(projects,[uid.UUIDString stringByAppendingString:@".chart"]) options:NSDataWritingAtomic error:&e];
+        NSData *data=[NSData dataWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:&e];
+        [self send:@"original" data:@{@"id":m[@"id"],@"bytes":data.length<=16000000?[data base64EncodedStringWithOptions:0]?:@"":@""}];
     }else if([op isEqual:@"folder"]){[NSWorkspace.sharedWorkspace openURL:root];}
     else if([op isEqual:@"updates"]){[_updates checkForUpdates:nil];}
     else if([op isEqual:@"stop"]){[_catalog cancel];}
@@ -249,14 +269,15 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
             [out addObject:url];
         }
         if(!e&&out.count){
-            [self send:@"done" data:[out valueForKey:@"lastPathComponent"]];
-            if(testing){printf("Export OK\n");exit(0);}
+            [self send:@"done" data:@{@"files":[out valueForKey:@"lastPathComponent"],@"word":m[@"open"],@"id":m[@"id"]}];
+            if(testing)return;
             NSWorkspace *ws=NSWorkspace.sharedWorkspace;
             NSURL *word=[ws URLForApplicationWithBundleIdentifier:@"com.microsoft.Word"];
             if([m[@"open"] boolValue]&&word)[ws openURLs:out withApplicationAtURL:word configuration:NSWorkspaceOpenConfiguration.configuration completionHandler:^(NSRunningApplication *app,NSError *error){if(error)[self fail:error.localizedDescription];}];
             else [ws activateFileViewerSelectingURLs:out];
         }
-    }else if([op isEqual:@"error"]){NSLog(@"%@",m[@"text"]);if(testing)exit(1);}
+    }else if(testing&&[op isEqual:@"verified"]){printf("Export OK\n");exit(0);}
+    else if([op isEqual:@"error"]){NSLog(@"%@",m[@"text"]);if(testing)exit(1);}
     if(e)[self fail:e.localizedDescription];
 }
 @end

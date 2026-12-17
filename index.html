@@ -11,7 +11,7 @@
 <div class="brand"><svg width="32" height="32" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#116658"/><path d="M8 13v11m5-16v19m5-14v10m5-14v18m5-14v10" stroke="#d1fcde" stroke-width="2.7" stroke-linecap="round"/></svg>ChartPro</div>
 <button id="library">Library</button><button id="import">Import…</button><input type="file" multiple hidden id="source" accept=".docx,.doc,.pdf,.txt,.pro,.chopro,.cho,.chordpro,.chart">
 <button id="find" class="primary" aria-label="Search SongSelect">Search SongSelect…</button>
-<div class="spacer"></div><button id="word">Open in Word</button><select id="format" aria-label="Output format"><option>PDF</option><option>DOCX</option><option>Both</option></select><button class="primary" id="export">Export Band</button>
+<div class="spacer"></div><button id="save" title="Save chart · ⌘S">Save</button><button id="word">Open in Word</button><select id="format" aria-label="Output format"><option>PDF</option><option>DOCX</option><option>Both</option></select><button class="primary" id="export">Export Band</button>
 </header>
 <main>
 <aside>
@@ -70,6 +70,11 @@
 <div class="bottom"><nav id="pager" aria-label="Preview pages"></nav><span id="note"></span><button id="reviewLead" class="flat" hidden>Check lead sheet</button><span id="count"></span></div>
 </section>
 </main>
+<dialog id="unsaved"><form method="dialog">
+<div class="cap">Unsaved changes</div>
+<p>Save changes to <strong id="draftTitle"></strong> before leaving?</p>
+<div class="flex"><button value="discard">Don’t Save</button><div class="spacer"></div><button value="cancel">Cancel</button><button value="save" class="primary" autofocus>Save</button></div>
+</form></dialog>
 <dialog id="pitchDialog"><form method="dialog">
 <div class="cap">Highest melody note</div>
 <p>Choose the highest note you sing in the original key of <strong id="pitchKey"></strong>. The estimate may include harmony or optional notes.</p>
@@ -114,7 +119,7 @@
 <dialog id="songs"><div class="cap">Local library<button class="flat" onclick="this.closest('dialog').close()">Close</button></div>
 <div class="flex"><input id="filterSongs" type="search" placeholder="Search charts" aria-label="Search charts"><button id="chooseFolder">Choose charts folder…</button></div>
 <div class="flex" id="folderBar" hidden><span class="tip" id="homePath"></span><button class="flat" id="forgetFolder">Disconnect</button></div>
-<div id="list"></div><div class="tip">Opening a file creates an editable copy in Documents/ChartPro/Songs. Originals stay untouched.</div>
+<div id="list"></div><div class="tip">Charts stay in memory until you save or export. Originals stay untouched.</div>
 </dialog>
 
 <dialog id="finder">

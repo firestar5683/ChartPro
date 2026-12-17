@@ -166,7 +166,7 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 #list .cap{margin:15px 0 6px}
 #list .tip{display:block;margin-top:3px;font-weight:400}
 #pairHint{margin-left:auto;color:var(--ink)}
-#emptyState,.empty :is(.settings,.arrange,.tools,.bottom,#paper,#word,#format,#export){display:none}
+#emptyState,.empty :is(.settings,.arrange,.tools,.bottom,#paper,#save,#word,#format,#export){display:none}
 .empty main{position:relative}
 .empty aside{position:absolute;bottom:0;left:0;width:100%;border:none;background:white;border-top:1px solid var(--line)}
 .empty footer{justify-content:center;gap:20px}
@@ -228,3 +228,5 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 #viewHigh{font-size:11px;padding-inline:2px}
 #suggest{margin:7px 0 0 auto}
 @media(max-height:755px){.settings{padding-block:9px}.settings .check{margin:7px 0 3px}}
+
+#unsaved{width:390px;overflow-wrap:anywhere}

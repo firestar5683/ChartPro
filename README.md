@@ -16,7 +16,7 @@ Update checks send ordinary HTTPS requests to GitHub. System profiling is disabl
 
 ## Your charts folder
 
-Choose a charts folder on first launch or skip it. The choice is local to this Mac. Open **Library** to search saved charts and files in the folder and its subfolders. Reopening Library refreshes the list. Change or disconnect the folder at any time. Each time you open a source file, ChartPro creates a new editable copy. Use **Saved charts** to resume an edit.
+Choose a charts folder on first launch or skip it. The choice is local to this Mac. Open **Library** to search saved charts and files in the folder and its subfolders. Reopening Library refreshes the list. Change or disconnect the folder at any time. Opening a source file starts an in-memory draft. **Save** (⌘S) or a successful **Export** saves the project and its original lead sheet. **Open in Word** creates a Word file only. Saved projects autosave within 30 seconds of a change and before switching charts or quitting. Use **Saved charts** to resume an edit.
 
 Word import works with .docx and .doc charts that have bar lines above lyrics and section labels like 1. or Chorus 1. It also recognizes many text-based PDFs in that layout. Check the inferred key, cues and spacing, especially with custom tabs, alternate endings, tables or unusual fonts. The originals stay unchanged.
 
@@ -28,7 +28,7 @@ Word import works with .docx and .doc charts that have bar lines above lyrics an
 4. Choose **Listen** to search YouTube in Chrome for the title and artist while you work on the chart. SongSelect search, downloading and listening require internet access. Click **Tap Tempo** beside Listen, then keep clicking or press Space on each beat. The BPM updates after two taps. Click the metronome icon to start or stop a steady click at that BPM. Both tempo tools work offline. Click the **Piano** icon beside the metronome to open a two-octave keyboard below the chart. Click the keys to check notes without changing the chart.
 5. Export PDF, DOCX or both. With Acoustic version checked, Export writes both arrangements for every format you select. Manual spacing is shared, with extra room for wider chords. Open in Word creates a separate editable copy of the visible version. Later Word edits do not sync back.
 
-Files live in `~/Documents/ChartPro/Songs` and `Exports`. Importing a saved .chart creates a new copy. Re-exporting keeps previous versions. Keep the private library, licensed charts and recordings separate from the code. No Planning Center writes are implemented.
+Files live in `~/Documents/ChartPro/Songs` and `Exports`. Importing a .chart starts a separate draft. Re-exporting keeps previous versions. Keep the private library, licensed charts and recordings separate from the code. No Planning Center writes are implemented.
 
 ## Review
 

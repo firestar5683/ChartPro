@@ -14,35 +14,87 @@ function fail(e){
 }
 function option(parent,value,text=value){$(parent).add(new Option(text,value))}
 for(let key of ['C','C#','Db','D','Eb','E','F','F#','Gb','G','Ab','A','Bb','B'])for(let k of ['from','key'])option(k,key)
-function start(s){
+function start(s,isSaved=false,pdf=null,bytes=null){
   if(!s||!Array.isArray(s.parts)||!Array.isArray(s.order)||![...s.parts,...s.order].every(p=>typeof p.name==='string'&&typeof p.body==='string')||![s.from,s.key].every(n=>/^[A-G][b#]?$/.test(n))||typeof s.title!=='string')throw Error('Invalid chart project.')
   s.unused??=[]
   if(!Array.isArray(s.unused)||!s.unused.every(r=>r&&['parts','order'].includes(r.k)&&Number.isInteger(r.i)&&typeof r.part?.name==='string'&&typeof r.part.body==='string'))throw Error('Invalid unused sections.')
   document.body.classList.remove('empty')
   stopMetro();resetTaps()
-  original=null;originalView=false;both=false;focusNote=null;jumpPage=null
+  clearTimeout(autosave);autosave=null
+  stored=isSaved;dirty=false;revision=0;pendingPDF=pdf
+  original=bytes;originalView=false;both=false;focusNote=null;jumpPage=null
   song=s;preview=false;undos=[];zoom=1
   song.id??=crypto.randomUUID()
   render();$('stage').scrollTop=0;document.querySelector('.arrange').scrollTop=0
-  if(song.hasLead&&!song.melody)send('readLead',{id:song.id})
+  if(stored&&song.hasLead&&!song.melody)send('readLead',{id:song.id})
 }
-function save(){
-  song.updated=Date.now()
-  send('save',{song})
-  $('saved').textContent='Saved locally'
+let stored=false,dirty=false,autosave,writing,pendingPDF,revision=0
+function saveLabel(){
+  $('saved').textContent=writing?'Saving…':!stored?'Not saved':dirty?'Unsaved changes':'Saved locally'
+  $('save').disabled=!!writing||stored&&!dirty
+}
+function edited(){
+  dirty=true
+  revision++
+  if(stored&&!autosave)autosave=setTimeout(saveNow,30000)
+  saveLabel()
+}
+async function saveNow(){
+  if(!song)return false
+  if(writing){
+    if(!await writing)return false
+    if(!dirty)return true
+  }
+  if(stored&&!dirty)return true
+  clearTimeout(autosave);autosave=null
+  const at=revision,updated=Date.now()
+  writing=webkit.messageHandlers.storage.postMessage({song:{...song,updated},pdf:pendingPDF||''}).then(()=>{
+    stored=true
+    pendingPDF=null
+    song.updated=updated
+    dirty=revision!==at
+    if(dirty&&!autosave)autosave=setTimeout(saveNow,30000)
+    return true
+  }).catch(e=>{fail(e);return false}).finally(()=>{writing=null;saveLabel()})
+  saveLabel()
+  return writing
+}
+$('save').onclick=saveNow
+document.addEventListener('keydown',e=>{
+  if(e.metaKey&&e.key.toLowerCase()==='s'&&song&&!document.querySelector('dialog[open]')){
+    e.preventDefault()
+    saveNow()
+  }
+})
+async function canLeave(){
+  if(writing&&!await writing)return false
+  if(!dirty)return true
+  if(stored)return saveNow()
+  const dialog=$('unsaved')
+  if(dialog.open)return false
+  $('draftTitle').textContent=song.title||'Untitled chart'
+  dialog.returnValue=''
+  dialog.showModal()
+  const choice=await new Promise(resolve=>dialog.onclose=()=>resolve(dialog.returnValue))
+  if(choice==='save')return saveNow()
+  return choice==='discard'
+}
+window.prepareToQuit=async()=>{
+  if($('edit').open){status('Apply or cancel your section edits before quitting.');return false}
+  return canLeave()
 }
 function record(){
   undos.push(clone(song))
   if(undos.length>35)undos.shift()
 }
 function change(f,focus){
-  record();f();save();render()
+  record();f();edited();render()
   if(focus!==undefined)$(song.custom?'order':'parts').children[focus]?.scrollIntoView({block:'nearest'})
 }
 function render(){
   for(let k of ['title','from','key','meter','bpm'])$(k).value=song[k]
   for(let k of ['acoustic','custom','showTones','showSus','showInversions'])$(k).checked=song[k]??(k==='showSus'||k==='showInversions')
-  $('saved').textContent=song.updated?'Saved locally':''
+  saveLabel()
   $('undo').disabled=!undos.length
   $('sourceKey').textContent=song.from
   updatePitch()
@@ -218,7 +270,7 @@ document.onpointerup=e=>{
   }
 }
 $('copyAll').onclick=()=>change(()=>song.order.push(...clone(song.parts)))
-$('undo').onclick=()=>{if(undos.length){song=undos.pop();save();render()}}
+$('undo').onclick=()=>{if(undos.length){song=undos.pop();edited();render()}}
 let both=false
 function pageControls(count,container){
   const pair=both&&count>1
@@ -495,7 +547,7 @@ metro.onclick=async()=>{
 }
 for(let k of ['title','meter','bpm']){
   $(k).onfocus=()=>record()
-  $(k).oninput=e=>{song[k]=e.target.value;save();draw();$('undo').disabled=false}
+  $(k).oninput=e=>{song[k]=e.target.value;edited();draw();$('undo').disabled=false}
 }
 const recommendedCapo={Bb:3,Eb:3,Ab:1,Db:1,B:4,E:2,D:2,'F#':2,F:5}
 function transposeTo(key,delta){
@@ -651,7 +703,7 @@ function exportFiles(word=false){
       if(word||$('format').value!=='PDF')files.push({acoustic,word:docx(pages),footer:pages.length>1?wordFooter():''})
     }
     const title=song.title.trim().replace(/\s+\([^()]+\)$/,'')||song.title
-    send('export',{title,files,open:word})
+    send('export',{title,files,open:word,id:song.id})
   }catch(e){fail(e)}
 }
 $('word').onclick=()=>exportFiles(true)
@@ -679,7 +731,10 @@ function showLibrary(){
         b.onclick=()=>{$('songs').close();status('Opening chart…');send('sourceFile',{index:entry.index,name:entry.path.split('/').at(-1)})}
       }else{
         detail.textContent=entry.key+'  ·  '+entry.meter+'  ·  '+new Date(entry.updated).toLocaleString()
-        b.onclick=()=>{start(entry);$('songs').close()}
+        b.onclick=async()=>{
+          $('songs').close()
+          if(entry.id!==song?.id&&await canLeave())start(entry,true)
+        }
       }
       b.append(detail);list.append(b)
     }
@@ -699,10 +754,21 @@ $('source').onchange=e=>{loadFiles([...e.target.files]);e.target.value=''}
 document.ondragover=e=>{if(!drag){e.preventDefault();$('stage').classList.add('drop')}}
 document.ondragleave=()=>$('stage').classList.remove('drop')
 document.ondrop=e=>{e.preventDefault();$('stage').classList.remove('drop');if(e.dataTransfer.files.length)loadFiles([...e.dataTransfer.files])}
-function openCopy(s){
+async function openCopy(s,leadBytes,leadSource){
   s.parts.forEach(p=>delete p.measures)
   s.id=crypto.randomUUID()
-  start(s);save();status('');$('stage').scrollTop=0
+  delete s.updated
+  if(leadBytes&&!leadSource){
+    const reader=new FileReader()
+    leadSource=await new Promise((resolve,reject)=>{
+      reader.onload=()=>resolve(reader.result.split(',')[1])
+      reader.onerror=()=>reject(Error('Could not read the original PDF.'))
+      reader.readAsDataURL(new Blob([leadBytes]))
+    })
+  }
+  status('')
+  if(!await canLeave())return
+  start(s,false,leadSource,leadBytes)
   if(testing){song.acoustic=true;song.capo=2;$('format').value='Both';render();exportFiles()}
 }
 async function loadFiles(files,optionalGuide=false,sources=[]){
@@ -742,19 +808,10 @@ async function loadFiles(files,optionalGuide=false,sources=[]){
       }else if(!optionalGuide)s=combine(...songs)
     }
     s.hasLead=!!leadBytes
-    openCopy(s)
-    if(leadBytes&&!testing){
-      original=leadBytes
-      const id=s.id
-      if(leadSource)return send('storeLead',{id,bytes:leadSource})
-      const reader=new FileReader()
-      reader.onload=()=>send('storeLead',{id,bytes:reader.result.split(',')[1]})
-      reader.onerror=()=>fail(Error('Could not save the original PDF.'))
-      reader.readAsDataURL(new Blob([leadBytes]))
-    }
+    await openCopy(s,leadBytes,leadSource)
   }catch(e){fail(e)}
 }
-window.receive=(action,data)=>{
+window.receive=async(action,data)=>{
   try{
     if(action==='original'){
       if(data.id!==song?.id)return
@@ -780,7 +837,7 @@ window.receive=(action,data)=>{
       if($('welcome').open)$('welcome').close()
       return send('library')
     }
-    if(action==='wordRows')return openCopy(homeChart(data.rows,data.name))
+    if(action==='wordRows')return await openCopy(homeChart(data.rows,data.name))
     if(action==='sources'){
       $('folderBar').hidden=!data.folder
       $('homePath').title=data.folder
@@ -811,8 +868,12 @@ window.receive=(action,data)=>{
       $('query').select()
     }
     if(action==='test')testing=true
-    if(action==='error'){$('saved').textContent='';fail(data)}
-    if(action==='done')status('Saved in Exports · '+data.join('  ·  '))
+    if(action==='error')fail(data)
+    if(action==='done'){
+      if(!data.word&&song?.id===data.id&&!await saveNow())return
+      status('Saved in Exports · '+data.files.join('  ·  '))
+      if(testing)send('verified')
+    }
     if(action==='incoming'){
       if(finder.open)finder.close()
       return loadFiles(data.map(f=>new File([Uint8Array.from(atob(f.bytes),c=>c.charCodeAt(0))],f.name)),data.length===2&&!testing,data)
@@ -820,7 +881,7 @@ window.receive=(action,data)=>{
     if(action==='ready'||action==='library'){
       data.sort((a,b)=>b.updated-a.updated)
       if(action==='ready'){
-        if(data.length)start(data[0])
+        if(data.length)start(data[0],true)
       }else{
         savedSongs=data;sources=[]
         $('filterSongs').value='';$('folderBar').hidden=true
