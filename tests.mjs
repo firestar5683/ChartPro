@@ -185,6 +185,21 @@ assert.deepEqual(nextLine.symbols.map(s=>symbolText(s)),['|','C','|','<D>'])
 assert.ok(nextLine.symbols.at(-1).hold)
 assert.deepEqual(nextLine.cues,[{bar:1,text:'2/4'}])
 assert.deepEqual(markedBar.cues,[{bar:0,text:'Build'}])
+for(const ending of ['','      |']){
+  const upper=editorLine('| G#m      F#'+ending),lower=editorLine('| E      B | F#')
+  lower.cues=[{bar:0,text:'Build'},{bar:1,text:'2/4'}]
+  const before=lower.symbols[2].x
+  const move=lineTransfer(lower,lower.symbols[1],upper,true)
+  assert.deepEqual(move.moving.map(s=>s.name),['|','E'])
+  move.apply()
+  assert.deepEqual(upper.symbols.map(s=>s.name),['|','G#m','F#','|','E'])
+  assert.deepEqual(lower.symbols.map(s=>s.name),['B','|','F#'])
+  assert.equal(lower.symbols[0].gap*width(' ')*editScale,before)
+  assert.deepEqual(upper.cues,[{bar:1,text:'Build'}])
+  assert.deepEqual(lower.cues,[{bar:0,text:'2/4'}])
+}
+const multiple=editorLine('| E      B | F#')
+assert.deepEqual(lineTransfer(multiple,multiple.symbols[2],editorLine('| C'),true).moving.map(s=>s.name),['B'])
 console.log('Moving chords between lines preserves pickup space, bar lines, cues and holds.')
 const keyed={...base('Key change'),key:'D',capo:2,parts:[{name:'Verse 1',body:'[| C]one [| G/B]two\n[[| <F2>     [G/B]@]]three'}]}
 const keySource=JSON.stringify(keyed.parts)

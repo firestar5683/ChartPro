@@ -596,8 +596,8 @@ function nudge(by){
 }
 function lineTransfer(from,t,to,up){
   const i=from.symbols.indexOf(t),next=from.symbols[i+1]
-  const whole=from.symbols[i-1]?.bar&&(!next||next.bar)
-  const start=whole?i-1:i
+  const carriesBar=!!from.symbols[i-1]?.bar
+  const start=carriesBar?i-1:i
   const source=from.symbols.slice(),target=to.symbols.slice()
   const moving=source.splice(start,i-start+1).map(s=>({...s}))
   const spaces=(l,x)=>Math.round(x/(width(' ',12,l.heavy)*editScale))
@@ -607,6 +607,7 @@ function lineTransfer(from,t,to,up){
     source[start]={...next,gap:spaces(from,next.x-x)}
   }
   if(source.length===1&&source[0].bar)source.pop()
+  if(up&&carriesBar&&next&&!next.bar&&target.at(-1)?.name==='|')target.pop()
   const at=up?target.length-Number(!!target.at(-1)?.bar):0
   moving[0].gap=at?6:0
   const text=s=>' '.repeat(s.gap)+symbolText(s)
@@ -619,10 +620,10 @@ function lineTransfer(from,t,to,up){
   if(width(top+' ',12,to.heavy)*editScale>to.max)return null
   const bar=from.symbols.slice(0,start).filter(s=>s.bar).length
   const newBar=target.slice(0,at).filter(s=>s.bar).length
-  const sourceCues=[],targetCues=to.cues.map(c=>({...c,bar:c.bar+Number(!!whole&&c.bar>=newBar)}))
+  const sourceCues=[],targetCues=to.cues.map(c=>({...c,bar:c.bar+Number(carriesBar&&c.bar>=newBar)}))
   for(const c of from.cues){
-    if(whole&&c.bar===bar)targetCues.push({...c,bar:newBar})
-    else sourceCues.push({...c,bar:c.bar-Number(!!whole&&c.bar>bar)})
+    if(carriesBar&&c.bar===bar)targetCues.push({...c,bar:newBar})
+    else sourceCues.push({...c,bar:c.bar-Number(carriesBar&&c.bar>bar)})
   }
   return {target,moving,to,apply(){
     Object.assign(from,{symbols:source,cues:sourceCues,dirty:true})
