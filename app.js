@@ -1184,6 +1184,22 @@ $('skipFolder').onclick=()=>$('welcome').close()
 $('welcome').onclose=()=>send('welcomed')
 $('forgetFolder').onclick=()=>send('forgetFolder')
 let savedSongs=[],sources=[]
+function returnHome(){
+  closeQuick()
+  if(!keyboard.hidden)piano.click()
+  send('closePlayer')
+  clearTimeout(autosave);autosave=null
+  stopMetro();resetTaps()
+  if(originalView==='vocal'&&!vocal)send('stop')
+  originalView=false;stored=dirty=false
+  original=vocal=pendingPDF=pendingVocal=song=null
+  undos=[];redos=[]
+  $('paper').replaceChildren()
+  $('overflow').hidden=true
+  document.body.classList.add('empty')
+  status('')
+  $('emptyNew').focus()
+}
 function confirmDelete(entry){
   const dialog=$('deleteChart')
   $('deleteTitle').textContent=entry.title+' · '+entry.key
@@ -1194,18 +1210,7 @@ function confirmDelete(entry){
     try{
       if(song?.id===entry.id&&!await saveNow())throw Error('Could not save your latest changes. Try again.')
       await webkit.messageHandlers.storage.postMessage({trash:entry.id})
-      if(song?.id===entry.id){
-        clearTimeout(autosave);autosave=null
-        stopMetro();resetTaps()
-        if(originalView==='vocal'&&!vocal)send('stop')
-        originalView=false;stored=dirty=false
-        original=vocal=pendingPDF=pendingVocal=song=null
-        undos=[];redos=[]
-        $('paper').replaceChildren()
-        $('overflow').hidden=true
-        document.body.classList.add('empty')
-        status('')
-      }
+      if(song?.id===entry.id)returnHome()
       savedSongs=savedSongs.filter(s=>s.id!==entry.id)
       showLibrary()
       dialog.close()
@@ -1253,11 +1258,22 @@ function showLibrary(){
   if(!list.children.length)list.textContent=q?'No matching charts.':'Import a chart or choose a charts folder.'
 }
 $('filterSongs').oninput=showLibrary
-function fileCommand(action){
+async function fileCommand(action){
+  if(action==='closeChart'&&!song)return
   const modal=document.querySelector('dialog[open]')
   if(modal){
     if(!['songs','welcome','finder'].includes(modal.id))return
     modal.close()
+  }
+  if(action==='closeChart'){
+    const input=$('quickMeasure')
+    if(quick&&!input.hidden&&input.value.trim()){
+      enterMeasure()
+      if(input.value){input.focus();return}
+    }
+    if(quick)quickSync()
+    if(await canLeave())returnHome()
+    return
   }
   if(action==='openChart')return send('openChart')
   const dialog=$('newDialog')
@@ -1398,7 +1414,7 @@ window.receive=async(action,data)=>{
       }
       return
     }
-    if(action==='newSong'||action==='openChart')return fileCommand(action)
+    if(['newSong','openChart','closeChart'].includes(action))return fileCommand(action)
     if(action==='welcome')return $('welcome').showModal()
     if(action==='folderChosen'){
       if($('welcome').open)$('welcome').close()

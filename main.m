@@ -104,6 +104,7 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
         if([title isEqual:@"File"]){
             [sub addItemWithTitle:@"New Song…" action:@selector(newSong:) keyEquivalent:@"n"].target=self;
             [sub addItemWithTitle:@"Open…" action:@selector(openChart:) keyEquivalent:@"o"].target=self;
+            [sub addItemWithTitle:@"Close Chart" action:@selector(closeChart:) keyEquivalent:@""].target=self;
         }else if([title isEqual:@"Edit"]){
             for(NSString *name in @[@"Undo",@"Redo",@"Cut",@"Copy",@"Paste",@"Select All"]){
                 NSString *cmd=[name isEqual:@"Select All"]?@"selectAll":name.lowercaseString;
@@ -158,6 +159,7 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
     done(a.request.URL.isFileURL&&[a.request.URL.lastPathComponent isEqual:@"index.html"]?WKNavigationActionPolicyAllow:WKNavigationActionPolicyCancel);
 }
 -(void)newSong:(id)sender {[self send:@"newSong" data:nil];}
+-(void)closeChart:(id)sender {[self send:@"closeChart" data:nil];}
 -(void)openChart:(id)sender {[self send:@"openChart" data:nil];}
 -(void)webView:(WKWebView *)v runOpenPanelWithParameters:(WKOpenPanelParameters *)params initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(NSArray<NSURL *> *))done{
     [self chooseChartFiles:done];
@@ -330,6 +332,7 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
         }
         [_markings makeKeyAndOrderFront:nil];
     }
+    else if([op isEqual:@"closePlayer"]){[_catalog.listener close];}
     else if([op isEqual:@"transport"]){[_catalog.listener control:m];}
     else if([op isEqual:@"search"]||[op isEqual:@"listen"]){[_catalog query:m[@"query"] listen:[op isEqual:@"listen"]];}
     else if([op isEqual:@"signin"]){[_catalog signIn];}
