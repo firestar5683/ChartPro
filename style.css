@@ -318,3 +318,5 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 ::highlight(editor-selection){background-color:#b2e8db;color:#103d36}
 .scoreLine :is(.symbol,input.above).multiChosen{background:#b2e8db;color:#103d36;box-shadow:0 0 0 2px #57a18b}
 .dark .scoreLine :is(.symbol,input.above).multiChosen{background:#23594e;color:#e2fff8}
+
+.entry .chordReview::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#db9200;margin-right:5px;vertical-align:middle}

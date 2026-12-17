@@ -26,7 +26,7 @@ function chordPDF(pages,name){
         if(/\b(to|repeat)\s+/i.test(r.text))directions.at(-1).page=pi+1
       }
       if(/^\|/.test(r.text)){
-        text+=r.text.replace(/ (sus|\d|\()/g,'$1').replace(/\S+/g,'[$&]')+'\n';continue
+        text+=r.text.replace(/ (sus|\d|\()/g,'$1').replace(/ +(?=\/[A-G])/g,'').replace(/\S+/g,'[$&]')+'\n';continue
       }
       if(heading.test(r.text)){text+='{comment: '+r.text+'}\n';started=true;continue}
       if((pi&&r.y<60&&r.text.startsWith(first[0].text))||!started||/CCLI Song|^Page |©|^For use solely/.test(r.text))continue
@@ -139,7 +139,15 @@ function readLead(pages,paths,file){
       let words=group(items.filter(a=>a.y>y+22&&a.y<Math.min(y+100,(staves[si+1]?.y||999)-25)&&a.h>=8&&!/[\ue000-\uf8ff]|Coda|D\.S\.|repeat|Fine|^\d+$|CCLI|©/.test(a.s)&&!heading.test(a.s)&&!/^(?:VERSE|CHORUS) .*&/.test(a.s)))
       words=words.filter(r=>r.y<y+66||!r.items.every(a=>a.s.split(/\s+/).every(t=>chordRE.test(t))))
       let chords=[]
-      for(let a of items.filter(a=>a.y>y-37&&a.y<y+1).sort((a,b)=>a.x-b.x)){
+      const above=items.filter(a=>a.y>y-49&&a.y<y+1)
+      const candidates=above.filter(a=>a.y>y-37)
+      if(!candidates.some(a=>a.s.split(/\s+/).some(s=>chordRE.test(s)))){
+        const higher=group(above.filter(a=>a.y<=y-37),4).findLast(row=>
+          row.items.some(a=>chordRE.test(a.s))&&row.items.every(a=>a.s.split(/\s+/).every(s=>
+            chordRE.test(s)||/^(?:[\uea66\uea64\ue260\ue262]|m|maj|dim|add|sus|aug|\/)[0-9A-G#b()]*$/.test(s))))
+        if(higher)candidates.push(...higher.items)
+      }
+      for(let a of candidates.sort((a,b)=>a.x-b.x)){
         if(/[\uea66\uea64\ue260\ue262]/.test(a.s)&&chords.length&&!/^[A-G]/.test(a.s)){
           chords.at(-1).s+=/[\uea66\ue262]/.test(a.s)?'#':'b';continue
         }
@@ -179,6 +187,13 @@ function readLead(pages,paths,file){
           bi>0&&offset>bar.w*0.42&&offset>18
         if(lastChord&&(!changes.length||lateChange)){
           changes.unshift({x:x+1,s:lastChord,held:true})
+        }
+        if((meter||song.meter)==='4/4'&&changes.length===2){
+          const beams=ps.filter(p=>p.n===16&&p.w>9&&p.x>=x&&p.x+p.w<=end+1&&Math.abs(p.y-y-9)<24)
+          const starts=[...new Set(beams.map(p=>p.x))].sort((a,b)=>a-b)
+          const rest=ps.some(p=>p.n===105&&Math.abs(p.x-changes[0].x)<4&&Math.abs(p.y-y-9)<14)
+          if((starts.length===4||starts.length===3&&rest)&&Math.abs(starts.at(-1)-changes[1].x)<7&&
+            changes[1].x-changes[0].x>(end-changes[0].x)*.62)changes[1].beat4=true
         }
         if(changes.length)lastChord=changes.at(-1).s
         const route={}
@@ -235,7 +250,7 @@ function readLead(pages,paths,file){
     }
   }
   expandChorusEndings(sections)
-  if(!barNo||!lastChord)throw Error('Could not locate staves. Use the ChordPro download for this score.')
+  if(!barNo||!lastChord)throw Object.assign(Error('Could not read the score. Try the chord chart.'),{noScore:true})
   song.key=song.from=key||lastChord.match(/^[A-G][b#]?/)?.[0]||'C'
   song.melody=melodyNotes(pages,paths,song.from)
   for(let sec of sections){
@@ -253,7 +268,7 @@ function readLead(pages,paths,file){
         let cs=bar.changes
         cs.forEach((c,j)=>{
           let near=events.filter(e=>!e.ch&&!c.held&&Math.abs(e.x-c.x)<(j===0?16:8)).sort((a,b)=>Math.abs(a.x-c.x)-Math.abs(b.x-c.x))[0]
-          events.push({x:(near?.x??c.x)-0.5,s:'['+(j?'':'|'+bar.meter+' ')+c.s+']',ch:true})
+          events.push({x:(near?.x??c.x)-0.5,s:(c.beat4?'[/][/]':'')+'['+(j?'':'|'+bar.meter+' ')+c.s+']',ch:true})
         })
         for(let e of events.sort((a,b)=>a.x-b.x)){
           if(line&&!line.endsWith(']')&&!line.endsWith('-'))line+=' '
@@ -349,14 +364,61 @@ function followLyricLines(body,reference){
   if(words.length!==cursor)return null
   return breaks.map((start,i)=>flat.slice(start,breaks[i+1]).trim()).join('\n')
 }
+function checkChordGuide(part,reference,next){
+  const changes=body=>{
+    const result=[]
+    for(const [,group] of body.matchAll(token)){
+      for(const symbol of group.split(/\s+/)){
+        if(!chordRE.test(symbol))continue
+        const key=chartChords(symbol).replace(/[A-G][b#]?/g,n=>'('+pitch(n)+')')
+        if(key!==result.at(-1))result.push(key)
+      }
+    }
+    return result
+  }
+  const expected=changes(reference),actual=changes(part.body)
+  if(!expected.length||reference.includes('[[')||/\[[^\]]*\[/.test(reference))return
+  const lyrics=s=>s.replace(token,'').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase()
+  const sameWords=lyrics(reference)===lyrics(part.body)
+  const missingOpening=lyrics(part.body.split('[')[0]).length>=12&&lyrics(reference.split('[')[0]).length<5
+  if(sameWords&&(!actual.length||missingOpening&&actual.length<expected.length)){
+    part.body=reference
+    part.chordReview='Chords from the chord chart. Check the timing.'
+    return
+  }
+  if(expected.length>1&&next&&expected.at(-1)===changes(next.body)[0]&&expected.at(-1)!==actual.at(-1))expected.pop()
+  let at=0
+  for(const chord of actual)if(chord===expected[at])at++
+  if(at===expected.length)return
+  if(sameWords&&expected.length>actual.length){
+    let found=0
+    for(const chord of expected)if(chord===actual[found])found++
+    if(found===actual.length){
+      const rows=part.body.split('\n'),guideRows=reference.split('\n')
+      if(rows.length===guideRows.length&&rows.every((row,i)=>lyrics(row)===lyrics(guideRows[i]))){
+        part.body=rows.map((row,i)=>changes(row).length<changes(guideRows[i]).length?guideRows[i]:row).join('\n')
+      }else part.body=reference
+      part.chordReview='Missing chords filled from the chord chart. Check the timing.'
+      return
+    }
+  }
+  part.chordReview='Chord changes differ between the two sheets. Check this section.'
+}
 function useLineGuide(lead,guide){
   if((lead.ccli&&guide.ccli)?lead.ccli!==guide.ccli:lead.title.toLowerCase()!==guide.title.toLowerCase())return 0
+  const inKey=body=>body.replace(token,(_,ch)=>'['+transpose(ch,guide.from,lead.from)+']')
+  const intro=guide.parts[0]
+  if(intro?.name==='Intro'&&!lead.parts.some(p=>p.name==='Intro')&&intro.body.replace(token,'').trim()===''&&/\[[^\]]*[A-G]/.test(intro.body)){
+    lead.parts.unshift({...intro,body:inKey(intro.body),chordReview:'Intro from the chord chart. Check the timing.'})
+  }
   const ordered=guide.parts.map(g=>lead.parts.find(p=>p.name===g.name))
   const sameSections=ordered.length===lead.parts.length&&ordered.every(Boolean)&&new Set(ordered).size===ordered.length
   if(sameSections)lead.parts=ordered
   let count=0
-  for(const part of lead.parts){
-    const match=guide.parts.find(p=>p.name===part.name)
+  const remaining=guide.parts.slice()
+  for(const [index,part] of lead.parts.entries()){
+    const position=remaining.findIndex(p=>p.name===part.name)
+    const match=position<0?null:remaining.splice(position,1)[0]
     if(!match)continue
     if(match.route){
       part.route={...part.route,...match.route}
@@ -373,16 +435,16 @@ function useLineGuide(lead,guide){
         aligned=followLyricLines(lines.join('\n'),match.body)
       }
     }
-    if(!aligned)continue
-    part.body=aligned
-    count++
+    if(aligned)part.body=aligned
+    if(lead.from&&guide.from)checkChordGuide(part,inKey(match.body),lead.parts[index+1])
+    if(aligned||part.chordReview)count++
   }
-  if(count)lead.note=''
+  if(count||sameSections)lead.note=''
   if(!sameSections){
     lead.reviewSections=true
     lead.note='Section labels differ between the two sheets. Check the arrangement.'
   }
-  return count
+  return count||Number(sameSections)
 }
 function combine(text,lead){
   if(!lead.parts.some(p=>p.measures)||((lead.ccli&&text.ccli)?lead.ccli!==text.ccli:lead.title.toLowerCase()!==text.title.toLowerCase()))throw Error('Choose a lead sheet and ChordPro for the same song.')

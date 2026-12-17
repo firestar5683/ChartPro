@@ -156,6 +156,11 @@ function render(){
         row.append(el);return el
       }
       const edit=button('Edit '+p.name,p.name,()=>openEdit(k,i),'edit')
+      if(p.chordReview){
+        edit.classList.add('chordReview')
+        edit.title+=' · '+p.chordReview
+        edit.setAttribute('aria-label',edit.title)
+      }
       if(p.bold)edit.style.fontWeight='bold'
       if(source)button('Add '+p.name+' to order','+',()=>addCopy(i))
       else{
@@ -966,7 +971,7 @@ async function loadFiles(files,optionalGuide=false,sources=[]){
       reader.onerror=()=>fail(Error('Couldn’t read the Word chart.'))
       reader.readAsDataURL(file);return
     }
-    let leadBytes,leadSource
+    let leadBytes,leadSource,scoreError
     const parsed=await Promise.all(files.map(async(file,i)=>{
       if(file.size>16000000)throw Error('Choose a file smaller than 16 MB.')
       const bytes=new Uint8Array(await file.arrayBuffer())
@@ -975,12 +980,20 @@ async function loadFiles(files,optionalGuide=false,sources=[]){
           const parsed=await readPDF(bytes.slice(),file.name)
           if(parsed.parts[0]?.measures){leadBytes=bytes;leadSource=sources[i]?.bytes}
           return parsed
-        }catch(e){if(!optionalGuide||!i)throw e}
+        }catch(e){
+          if(!optionalGuide||(!i&&!e.noScore))throw e
+          if(!i){scoreError=e;leadBytes=bytes;leadSource=sources[i]?.bytes}
+        }
       }
       else if(/\.chart$/i.test(file.name))return JSON.parse(new TextDecoder().decode(bytes))
       else return readText(new TextDecoder().decode(bytes),file.name)
     }))
     const songs=parsed.filter(Boolean)
+    if(scoreError){
+      if(!songs.length)throw scoreError
+      songs[0].note=''
+      for(const part of songs[0].parts)part.chordReview='Chords from the chord chart. Check the timing.'
+    }
     if(songs[0].parts[0]?.measures&&songs.length===2)songs.reverse()
     let s=songs[0]
     if(songs.length===2){

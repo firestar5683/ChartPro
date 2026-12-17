@@ -628,3 +628,39 @@ console.log('Unused keeps the latest duplicate and distinct section edits.')
   const pages=layout({...base('Balance'),parts})
   assert.deepEqual(pages[0].filter(r=>r.section!=null).map(r=>r.section),[0,1])
 }
+
+{
+  const highRow=[item(7,91,'VERSE'),item(8,59.7,'Bm'),item(76,59.7,'A/C'),item(88,58,'\ue262'),
+    item(105,59.7,'D'),item(206,59.7,'A'),item(7,190,'G')]
+  for(const y of [141,156])highRow.push(item(16,y,'First'),item(105,y,'second'),item(206,y,'third'))
+  const paths=staff.filter(p=>p.x<300).concat(staff.filter(p=>!p.x).map(p=>({...p,y:p.y+101})))
+  const song=readLead([highRow],[paths],'Example-lead-D.pdf')
+  assert.deepEqual(song.parts.map(p=>p.name),['Verse 1','Verse 2'])
+  for(const part of song.parts)assert.deepEqual([...part.body.matchAll(token)].map(m=>m[1]),['| Bm','A/C#','| D','| A','| G'])
+}
+{
+  const items=[item(4,68,'VERSE'),item(6,85,'Em'),item(76,85,'D/F#'),item(103,85,'G')]
+  const beams=[10,34,55,77].map(x=>({x,y:105,n:16,w:15,h:4}))
+  const parse=paths=>readLead([items],[[...staff,...paths]],'Test-lead-G.pdf').parts[0].body
+  assert.ok(parse(beams).startsWith('[| Em][/][/][D/F#][| G]'))
+  assert.ok(!parse(beams.slice(1)).includes('[/]'))
+  assert.ok(parse([...beams.slice(1),{x:7,y:110,n:105}]).includes('[/][/]'))
+}
+{
+  const pair={...base('Test'),from:'D',key:'D',parts:[{name:'Verse 1',body:'First sample line\n[| A]last'}]}
+  const chart={...base('Test'),parts:[{name:'Intro',body:'[| C][| G]'},
+    {name:'Verse 1',body:'[| C]First [G/B]sample line\n[| G]last'}]}
+  assert.equal(useLineGuide(pair,{...chart,title:'Different'}),0)
+  assert.equal(pair.parts.length,1)
+  useLineGuide(pair,chart)
+  assert.equal(pair.parts[0].body,'[| D][| A]')
+  assert.equal(pair.parts[1].body,'[| D]First [A/C#]sample line\n[| A]last')
+  assert.ok(pair.parts.every(p=>p.chordReview))
+  for(const guitar of [true,false])assert.ok(!JSON.stringify(layout(pair,guitar)).includes('Check the timing'))
+  const good={body:'[| D][| D][A/C#][| G]'}
+  checkChordGuide(good,'[D][A/Db][G2]')
+  assert.ok(!good.chordReview)
+  checkChordGuide(good,'[D]different lyrics [F]')
+  assert.ok(good.chordReview)
+  assert.equal(good.body,'[| D][| D][A/C#][| G]')
+}
