@@ -58,7 +58,7 @@ function editedSection(){
   }
   return {emphasis:Object.keys(emphasis).length?emphasis:undefined,name:$('partName').value.trim(),body:lines.join('\n'),bold:$('bold').checked,italic:$('italic').checked,page:$('page').checked}
 }
-function editorHint(text='Drag a word to shift it and the rest of the line. Click to edit or select text. Option-drag to adjust spacing while editing.'){
+function editorHint(text='Hyphenate a word to drag its syllables apart. Click to edit or select text. Option-drag while editing.'){
   $('editHint').textContent=text
   $('editHint').classList.toggle('error',!!arguments.length)
 }
@@ -259,16 +259,35 @@ function wordRange(input,start,stop){
 function lyricSpacing(l,start){
   const text=l.lyrics,dirty=l.dirty
   const marks=textMarks.map(key=>l[key])
-  const gap=text.slice(0,start).match(/ *$/)[0].length
+  const before=text.slice(0,start)
+  const join=before.match(/( *)([-‐‑]+)( *)$/)
+  const gap=before.match(/ *$/)[0].length
   const min=gap<start?1-gap:-gap
   const space=width(' ',12,l.heavy)*editScale
   const max=Math.max(0,Math.floor((parseFloat(l.input.style.width)-lyricWidth(l))/space))
   return dx=>{
-    const by=Math.min(max,Math.max(min,Math.round(dx/space)))
-    l.lyrics=text.slice(0,start-gap)+' '.repeat(gap+by)+text.slice(start)
-    textMarks.forEach((key,k)=>{
-      l[key]=marks[k].filter(i=>i<start+by||i>=start).map(i=>i<start?i:i+by)
-    })
+    let by=Math.min(max,Math.max(min,Math.round(dx/space)))
+    if(join&&join.index>0){
+      const [,left,hyphen,right]=join
+      const total=left.length+right.length
+      const padding=Math.max(0,Math.min(Math.floor((total+max)/2),Math.round((total+dx/space)/2)))
+      const equal=' '.repeat(padding)
+      by=dx===0?0:2*padding-total
+      l.lyrics=by===0?text:text.slice(0,join.index)+equal+hyphen+equal+text.slice(start)
+      textMarks.forEach((key,k)=>{
+        l[key]=by===0?marks[k]:marks[k].flatMap(i=>{
+          if(i<join.index)return [i]
+          if(i>=start)return [i+by]
+          if(i>=join.index+left.length&&i<start-right.length)return [i+padding-left.length]
+          return []
+        })
+      })
+    }else{
+      l.lyrics=text.slice(0,start-gap)+' '.repeat(gap+by)+text.slice(start)
+      textMarks.forEach((key,k)=>{
+        l[key]=marks[k].filter(i=>i<start+by||i>=start).map(i=>i<start?i:i+by)
+      })
+    }
     l.dirty=dirty||by!==0
     return start+by
   }
@@ -276,7 +295,7 @@ function lyricSpacing(l,start){
 function grabWord(e,l){
   const el=l.input
   if(e.button!==0||!e.isPrimary||e.shiftKey||e.ctrlKey||e.metaKey||(!e.altKey&&document.activeElement===el))return
-  const match=[...l.lyrics.matchAll(/\S+/g)].find(m=>{
+  const match=[...l.lyrics.matchAll(/[^\s‐‑-]+/g)].find(m=>{
     const r=wordRange(el,m.index,m.index+m[0].length).getBoundingClientRect()
     return e.clientX>=r.left&&e.clientX<=r.right
   })
