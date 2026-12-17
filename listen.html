@@ -6,9 +6,8 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#fff;color:#203336;font:12px -apple-system;user-select:none;-webkit-user-select:none}
-iframe,#video{display:block;border:0;width:100%;height:calc(100vh - 92px);min-height:200px;background:#111}
-body.docked main{display:none}
-body.docked iframe,body.docked #video{height:100vh}
+iframe,#video{display:block;border:0;width:100%;height:100vh;min-height:200px;background:#111}
+body>main{display:none}
 main{padding:5px 10px;display:grid;gap:3px}
 .row{display:flex;gap:6px;align-items:center;height:23px}
 output{font-variant-numeric:tabular-nums;font-size:11px}
@@ -57,26 +56,18 @@ const el=id=>document.getElementById(id)
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 let player,duration=0,left=0,right=0,mode='',playing=false,scrubbing=false,drag=null,lastJump=-Infinity
 const timeout=setTimeout(()=>problem('YouTube unavailable · Try Open in browser'),15000)
-let dockTimer,seekId=0,pendingTime=null
-function setDocked(on){
-  document.body.classList.toggle('docked',on)
-  clearInterval(dockTimer)
-  if(!on)return
-  const sync=()=>{
-    const available=!el('play').disabled
-    window.webkit.messageHandlers.transport.postMessage({
-      duration,left,right,mode,playing,available,seekId,time:+el('seek').value,
-      notice:el('notice').textContent,
-      volume:available&&!player.isMuted()?player.getVolume():0,
-      speed:available?player.getPlaybackRate():1,
-      rates:available?player.getAvailablePlaybackRates():[]
-    })
-  }
-  sync()
-  dockTimer=setInterval(sync,150)
+let seekId=0,pendingTime=null
+function syncTransport(){
+  const available=!el('play').disabled
+  window.webkit.messageHandlers.transport.postMessage({
+    duration,left,right,mode,playing,available,seekId,time:+el('seek').value,
+    notice:el('notice').textContent,
+    volume:available&&!player.isMuted()?player.getVolume():0,
+    speed:available?player.getPlaybackRate():1,
+    rates:available?player.getAvailablePlaybackRates():[]
+  })
 }
 function dockControl(command,value){
-  if(!document.body.classList.contains('docked'))return
   if(['play','repeat','loop'].includes(command))el(command).click()
   if(command==='seek'){
     seekId=value.id
@@ -162,12 +153,10 @@ function tick(){
   if(playing&&mode==='loop'&&!drag&&performance.now()-lastJump>600&&(time>=right||time<left-.25))jump(left)
 }
 function pausePlayer(){player?.pauseVideo?.()}
-document.onvisibilitychange=()=>{if(document.hidden)pausePlayer()}
 function stateChanged({data}){
   playing=data===1
   el('play').textContent=playing?'Ⅱ':'▶'
   el('play').setAttribute('aria-label',playing?'Pause':'Play')
-  if(document.hidden){if(playing)pausePlayer();return}
   if(data===0&&mode){jump(mode==='repeat'?0:left);player.playVideo()}
 }
 el('seek').oninput=e=>{scrubbing=true;el('current').textContent=clock(+e.target.value)}
@@ -199,6 +188,10 @@ function onYouTubeIframeAPIReady(){
     playerVars:{origin:'APP_ORIGIN',autoplay:1,playsinline:1},
     events:{onReady:ready,onStateChange:stateChanged,onError:()=>problem('Cannot embed this video · Use Results or Open in browser'),
       onPlaybackRateChange:e=>el('speed').value=e.data}})
+}
+if(globalThis.webkit?.messageHandlers?.transport){
+  syncTransport()
+  setInterval(syncTransport,150)
 }
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>
