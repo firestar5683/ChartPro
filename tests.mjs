@@ -485,3 +485,14 @@ assert.equal(writes[3],keyPath+'/5/attachments')
 const interrupted=services(async m=>{if(m.op==='upload')throw Error('Offline');return {data:m.path.endsWith('/keys')?[{id:'5',attributes:{starting_key:'Bb'}}]:[]}})
 await assert.rejects(interrupted.publish(plan,()=>{}),/Offline/)
 console.log('Services key creation, reuse, paired attachments, duplicate guards and interrupted upload passed.')
+
+const phraseChart={...base('Pairs'),parts:Array.from({length:12},(_,i)=>({
+  name:'Chorus '+(i+1),body:['First','Second','Third','Fourth'].map(t=>'[| C]'+t).join('\n')
+}))}
+const phraseRows=chart=>layout(chart).flat().map(row=>row.runs.map(v=>v.t).filter(t=>/^(First|Second|Third|Fourth)/.test(t))).filter(row=>row.length)
+assert.deepEqual(phraseRows({...phraseChart,parts:phraseChart.parts.slice(0,1)}),[['First'],['Second'],['Third'],['Fourth']])
+assert.equal(layout(phraseChart).mode,'Compact spacing')
+assert.deepEqual(phraseRows(phraseChart).slice(0,3),[['First','Second'],['Third','Fourth'],['First','Second']])
+phraseChart.parts[0].body=phraseChart.parts[0].body.replace('First','First '+'x'.repeat(54))
+assert.deepEqual(phraseRows(phraseChart).slice(1,3),[['Second'],['Third','Fourth']])
+console.log('Compact layout respects original lyric pairs when the first pair is too wide.')

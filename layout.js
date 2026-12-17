@@ -117,7 +117,7 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
     const verse=part.name.match(/^verse\s*(\d+)/i)
     const label=verse?verse[1]+'.':part.name.replace(/:$/,'')+':'
     const instrument=/intro|interlude|instrumental|turnaround|outro/i.test(part.name)
-    let blocks=[],first=true,cues=[]
+    let blocks=[],first=true,cues=[],phrase=0
     for(let [lineNo,raw] of lyricLines(part.body).entries()){
       if(!raw.trim())continue
       if(raw.startsWith('^')){
@@ -150,6 +150,7 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
         }
       }
       const only=manual?!manual[2].trim():!chunks.some((s,i)=>i%2===0&&s.trim())
+      const startBlock=blocks.length
       const labelRun=run(0,label,false,instrument,!verse)
       if(first){
         const end=width(label,12,false,instrument)
@@ -213,6 +214,13 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
         if(block.length)blocks.push(block)
         lyric=[];chord=[];meters=[];lx=cx=0
       }
+      function finishLine(){
+        finish()
+        first=false
+        if(only){phrase=0;return}
+        if(blocks.length===startBlock+1)blocks[startBlock].phrase=phrase
+        phrase++
+      }
       function addWords(t){
         for(let w of t.match(/\S+\s*|\s+/g)||[]){
           let size=width(w,12,b,chorus)
@@ -254,7 +262,7 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
           lx+=width(piece.t,12,piece.b,piece.i)
         }
         if(!capture&&Math.max(lx,cx)>464)throw Error('Manual line too wide in '+part.name+'. Add a line or shorten the spacing.')
-        finish();first=false
+        finishLine()
         continue
       }
       addWords(chunks[0])
@@ -311,7 +319,7 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
           addWords(t.words)
         }
       }
-      finish();first=false
+      finishLine()
     }
     for(let cue of cues)blocks.push([[run(0,cue.text,true)]])
     groups.push({part,index,blocks})
@@ -340,10 +348,12 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
   }
   function compact(g){
     let blocks=[]
-    for(let block of g.blocks){
+    for(const [originalIndex,block] of g.blocks.entries()){
       let prev=blocks.at(-1)
-      if(prev&&prev.length===2&&block.length===2&&block[0][0].t.startsWith('|')&&prev[0].at(-1).t==='|'){
-        let x=Math.max(prev[0].at(-1).x,prev[1].at(-1).x+width(prev[1].at(-1).t,12,true,true)+10)
+      const paired=block.phrase%2===1&&g.blocks[originalIndex-1]?.phrase===block.phrase-1
+      if(paired&&prev?.length===2&&block.length===2&&block[0][0].t.startsWith('|')&&prev[0].at(-1).t==='|'){
+        const last=prev[1].at(-1)
+        const x=Math.max(prev[0].at(-1).x,last.x+width(last.t,last.z,last.b,last.i)+10)
         if(block.every(row=>row.every(r=>x+r.x+width(r.t,r.z,r.b,r.i)<462))){
           prev[0].pop()
           block.forEach((row,i)=>prev[i].push(...row.map(r=>({...r,x:x+r.x}))))
