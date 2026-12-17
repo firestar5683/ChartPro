@@ -144,6 +144,12 @@
 <div id="list"></div><div class="tip">Charts stay in memory until you save or export. Originals stay untouched.</div>
 </dialog>
 
+<dialog id="deleteChart">
+<strong>Are you sure you want to delete “<span id="deleteTitle"></span>”?</strong>
+<p>This moves the saved chart and its reference sheets to the Trash. Original files and exports stay where they are.</p>
+<p role="alert" id="deleteError"></p>
+<fieldset class="flex"><div class="spacer"></div><button autofocus onclick="this.closest('dialog').close()">Cancel</button><button id="confirmDelete">Delete Chart</button></fieldset>
+</dialog>
 <dialog id="finder">
 <div class="cap">SongSelect<div><button id="signIn" class="flat">Sign in to CCLI</button> <button id="cancelSearch" class="flat">Close</button></div></div>
 <form class="flex" id="searchForm"><input class="spacer" type="search" maxlength="150" id="query" placeholder="Song title or CCLI number" aria-label="Song title or CCLI number" required><button id="submitSearch" class="primary">Search</button></form>

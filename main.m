@@ -195,6 +195,14 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
         if(!_planning){_planning=[Planning new];_planning.window=_window;}
         [_planning handle:msg.body reply:reply];return;
     }
+    if(msg.body[@"trash"]){
+        NSString *identifier=msg.body[@"trash"];
+        NSUUID *uid=[identifier isKindOfClass:NSString.class]?[[NSUUID alloc]initWithUUIDString:identifier]:nil;
+        if(!uid){reply(nil,@"Invalid chart identifier.");return;}
+        NSError *error=nil;
+        if(!trashChart(uid,&error)){reply(nil,error.localizedDescription?:@"Could not move this chart to the Trash.");return;}
+        reply(@YES,nil);return;
+    }
     NSDictionary *s=msg.body[@"song"];
     NSUUID *uid=[[NSUUID alloc]initWithUUIDString:s[@"id"]];
     if(!uid){reply(nil,@"Invalid chart identifier.");return;}

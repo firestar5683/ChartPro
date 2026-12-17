@@ -1,3 +1,22 @@
+static BOOL trashChart(NSUUID *uid,NSError **error){
+    NSMutableArray<NSURL *> *files=[NSMutableArray array];
+    for(NSString *suffix in @[@".chart",@".pdf",@".vocal.pdf"]){
+        NSURL *file=child(projects,[uid.UUIDString stringByAppendingString:suffix]);
+        if(files.count&&![fm fileExistsAtPath:file.path])continue;
+        if(![[fm attributesOfItemAtPath:file.path error:error].fileType isEqual:NSFileTypeRegular])return NO;
+        [files addObject:file];
+    }
+    NSMutableArray<NSURL *> *moved=[NSMutableArray array];
+    for(NSURL *file in files){
+        NSURL *target=nil;
+        if(![fm trashItemAtURL:file resultingItemURL:&target error:error]){
+            for(NSUInteger i=0;i<moved.count;i++)[fm moveItemAtURL:moved[i] toURL:files[i] error:nil];
+            return NO;
+        }
+        [moved addObject:target];
+    }
+    return YES;
+}
 static NSArray *wordLines(NSData *data,NSString *ext,NSError **error){
     NSString *type=[ext isEqual:@"doc"]?NSDocFormatTextDocumentType:NSOfficeOpenXMLTextDocumentType;
     NSAttributedString *doc=[[NSAttributedString alloc] initWithData:data options:@{NSDocumentTypeDocumentOption:type} documentAttributes:nil error:error];

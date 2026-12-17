@@ -1,6 +1,7 @@
 const $=id=>document.getElementById(id)
 const send=(op,options={})=>webkit.messageHandlers.master.postMessage({op,...options})
 let song,preview=false,zoom=1,drag=null,undos=[],redos=[],testing=false,timer,editing
+const trashIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>'
 const active=()=>song.custom?song.order:song.parts
 function status(t){
   $('status').hidden=!t;$('status').textContent=t
@@ -176,7 +177,7 @@ function render(){
         $('partName').select()
       },'rename')
       const remove=button('Remove '+p.name+(k==='order'?' from order':''),'',()=>removeSection(k,i),'trash')
-      remove.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>'
+      remove.innerHTML=trashIcon
       row.dataset.index=i
       row.onpointerdown=e=>{
         if(e.target.closest('.grip,.edit'))startSectionDrag(e,row,k,i,source)
@@ -857,6 +858,36 @@ $('skipFolder').onclick=()=>$('welcome').close()
 $('welcome').onclose=()=>send('welcomed')
 $('forgetFolder').onclick=()=>send('forgetFolder')
 let savedSongs=[],sources=[]
+function confirmDelete(entry){
+  const dialog=$('deleteChart')
+  $('deleteTitle').textContent=entry.title+' · '+entry.key
+  $('deleteError').textContent=''
+  $('confirmDelete').onclick=async()=>{
+    dialog.querySelector('fieldset').disabled=true
+    dialog.oncancel=e=>e.preventDefault()
+    try{
+      if(song?.id===entry.id&&!await saveNow())throw Error('Could not save your latest changes. Try again.')
+      await webkit.messageHandlers.storage.postMessage({trash:entry.id})
+      if(song?.id===entry.id){
+        clearTimeout(autosave);autosave=null
+        stopMetro();resetTaps()
+        if(originalView==='vocal'&&!vocal)send('stop')
+        originalView=false;stored=dirty=false
+        original=vocal=pendingPDF=pendingVocal=song=null
+        undos=[];redos=[]
+        $('paper').replaceChildren()
+        $('overflow').hidden=true
+        document.body.classList.add('empty')
+        status('')
+      }
+      savedSongs=savedSongs.filter(s=>s.id!==entry.id)
+      showLibrary()
+      dialog.close()
+    }catch(e){$('deleteError').textContent=e.message||String(e)}
+    finally{dialog.querySelector('fieldset').disabled=false;dialog.oncancel=null}
+  }
+  dialog.showModal()
+}
 function showLibrary(){
   const q=$('filterSongs').value.toLowerCase().trim(),list=$('list')
   list.replaceChildren()
@@ -879,7 +910,16 @@ function showLibrary(){
           if(entry.id!==song?.id&&await canLeave())start(entry,true)
         }
       }
-      b.append(detail);list.append(b)
+      b.append(detail)
+      if(entry.path){list.append(b);continue}
+      const row=document.createElement('div'),remove=document.createElement('button')
+      row.className='flex'
+      remove.className='trash'
+      remove.title='Delete '+entry.title
+      remove.setAttribute('aria-label',remove.title)
+      remove.innerHTML=trashIcon
+      remove.onclick=()=>confirmDelete(entry)
+      row.append(b,remove);list.append(row)
     }
   }
   group('Saved charts',savedSongs)

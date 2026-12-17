@@ -307,3 +307,10 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 .dark .scoreLine.selectedLine{background:#193630;box-shadow:-6px 0 #193630}
 .dark .scoreLine :is(input.symbol,.above,.repeatHandle).sliding,.dark .transferPreview .landing{background:var(--ink);color:#102c27}
 .dark #pianoKeys button:is(:hover,:active,.sounding){color:#102c27}
+
+#list .trash{display:grid;place-items:center;width:34px;flex:none;padding:9px 0}
+#list .trash:hover,#confirmDelete{background:#ac302b;color:white;border-color:#ac302b}
+#deleteChart{width:400px;overflow-wrap:anywhere}
+#deleteChart fieldset{border:0;margin:0;padding:0}
+#deleteError{color:#ae322d}
+.dark #deleteError{color:#ffaba4}
