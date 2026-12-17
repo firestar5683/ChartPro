@@ -37,7 +37,17 @@
     [self cancel];
     self.result(@"catalogStatus",@"");
 }
+-(BOOL)checkingSession {return [_mode isEqual:@"login"]||[_mode isEqual:@"account"];}
+-(void)resetSessionCheck {
+    NSString *path=_expected,*guide=_guidePath;
+    [self cancel];_expected=path;_guidePath=guide;
+}
 -(void)error:(NSString *)text {
+    if(self.checkingSession){
+        [self resetSessionCheck];
+        self.result(@"sessionError",text);
+        return;
+    }
     NSDictionary *lead=_pendingLead;
     [self cancel];
     if(lead){self.result(@"incoming",@[lead]);return;}
@@ -53,8 +63,12 @@
     NSButton *close=[NSButton buttonWithTitle:@"Cancel" target:self action:@selector(stop:)];
     close.frame=NSMakeRect(box.size.width-92,box.size.height-38,80,28);
     close.keyEquivalent=@"\033";[_panel.contentView addSubview:close];
+    NSButton *retry=[NSButton buttonWithTitle:@"Retry" target:self action:@selector(retrySignIn:)];
+    retry.frame=NSMakeRect(box.size.width-178,box.size.height-38,80,28);
+    [_panel.contentView addSubview:retry];
+    self.result(@"catalogStatus",@"Finish signing in to CCLI in the sign-in window.");
     NSTextField *text=[NSTextField labelWithString:title];
-    text.frame=NSMakeRect(17,box.size.height-33,box.size.width-112,22);
+    text.frame=NSMakeRect(17,box.size.height-33,box.size.width-198,22);
     [_panel.contentView addSubview:text];
     [_window beginSheet:_panel completionHandler:nil];
 }
@@ -92,10 +106,10 @@
 }
 -(void)signIn {
     if(_pendingLead){[self error:@""];return;}
-    NSString *path=_expected,*guide=_guidePath;
-    [self cancel];_expected=path;_guidePath=guide;
+    [self resetSessionCheck];
     [self begin:@"login" url:[NSURL URLWithString:@"https://songselect.ccli.com/"]];
 }
+-(void)retrySignIn:(id)sender { [self signIn]; }
 -(void)select:(NSUInteger)index song:(NSString *)song {
     if(index>=_items.count)return;
     NSDictionary *entry=_items[index];
@@ -115,13 +129,18 @@
     if(timer!=_timer)return;
     if(_pendingLead&&++_ticks>30){[self error:@""];return;}
     if(_download)return;
-    if(!_panel&&!_pendingLead&&++_ticks>60){
+    BOOL login=self.checkingSession;
+    if(login&&_panel&&!_web.loading&&[_web.URL.host isEqual:@"profile.ccli.com"]){
+        _ticks=0;
+        return;
+    }
+    if(!_pendingLead&&++_ticks>60){
+        if(login){[self error:@"CCLI didn’t finish checking your session. Retry sign-in to continue."];return;}
         [self error:[_mode isEqual:@"search"]?@"SongSelect did not return results. Check your connection and retry.":@"SongSelect did not supply the chart. Check sign-in and your sheet access, then retry."];
         return;
     }
     if(_evaluating)return;
     if(_web.loading){_authTicks=0;return;}
-    BOOL login=[_mode isEqual:@"login"]||[_mode isEqual:@"account"];
     if(login&&!_panel&&++_authTicks>=4){
         if([_web.URL.host isEqual:@"profile.ccli.com"]){
             _evaluating=YES;
@@ -195,7 +214,7 @@
     if(self.downloading&&![url.host isEqual:@"songselect.ccli.com"]){
         if(_pendingLead){done(WKNavigationActionPolicyCancel);[self error:@""];return;}
         if(_resumed){done(WKNavigationActionPolicyCancel);[self error:@"CCLI could not confirm chart access. Check your SongSelect account and try again."];return;}
-        _mode=@"account";_authTicks=0;
+        _mode=@"account";_authTicks=0;_ticks=0;
     }
     if(!a.targetFrame){done(WKNavigationActionPolicyCancel);[v loadRequest:a.request];return;}
     done(WKNavigationActionPolicyAllow);
@@ -242,6 +261,14 @@
 }
 -(void)download:(WKDownload *)d didFailWithError:(NSError *)error resumeData:(NSData *)data {
     if(d==_download)[self error:@"Download failed. Check your connection and try again."];
+}
+-(void)webViewWebContentProcessDidTerminate:(WKWebView *)v {
+    if(v!=_web)return;
+    if(_mode&&!_download)[self error:@"SongSelect stopped responding. Please retry."];
+    _web=nil;
+}
+-(void)webView:(WKWebView *)v didFailNavigation:(WKNavigation *)n withError:(NSError *)error {
+    [self webView:v didFailProvisionalNavigation:n withError:error];
 }
 -(void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)error {
     if(v==_web&&_mode&&error.code!=NSURLErrorCancelled&&![error.domain isEqual:WKErrorDomain]&&!_download)[self error:@"Couldn’t connect. Check your internet connection and retry."];

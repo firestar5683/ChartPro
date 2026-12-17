@@ -610,6 +610,12 @@ window.receive=(action,data)=>{
       showLibrary();return
     }
     if(action==='matches')return showMatches(data)
+    if(action==='sessionError'){
+      $('signIn').hidden=false
+      $('signIn').textContent='Retry sign-in'
+      message(data)
+      return
+    }
     if(action==='catalogStatus'){
       if(finder.open)message(data)
       else if(data)status(data)
@@ -660,6 +666,7 @@ finder.onclose=()=>send('stop')
 $('play').onclick=()=>send('listen',{query:[song.title,song.artist].filter(Boolean).join(' ')})
 function showMatches(data){
   $('matches').replaceChildren()
+  $('signIn').textContent='Sign in to CCLI'
   $('signIn').hidden=data.signedIn
   message(data.results.length?'Select a song to download and open its chart.':'No matching charts. Try a title or CCLI number.')
   data.results.forEach((r,index)=>{
