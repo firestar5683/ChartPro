@@ -609,3 +609,22 @@ console.log('Unused keeps the latest duplicate and distinct section edits.')
   resetAcoustic(part,'A')
   assert.deepEqual(runs(true),initial)
 }
+
+{
+  const parts=[lineGroup('Verse 1',11),lineGroup('Chorus 2',6),lineGroup('Bridge',8)]
+  for(const acoustic of [false,true]){
+    const pages=layout({...base('Fill page one'),parts},acoustic)
+    assert.equal(pages.length,2)
+    assert.deepEqual(pages[0].filter(r=>r.section!=null).map(r=>r.section),[0,1])
+    const part={name:'Intro',body:'^1 Solo\n[[| C     | G]]',emphasis:{1:{cues:{0:{offset:65,plain:true,italic:true,underline:true}}}}}
+    const runs=layout({...base('Free cue'),parts:[part]},acoustic)[0].flatMap(r=>r.runs)
+    const cue=runs.find(r=>r.t==='Solo')
+    assert.deepEqual([cue.b,cue.i,cue.u],[false,true,true])
+    assert.equal(cue.x+width(cue.t)/2,runs.find(r=>r.t==='|').x+65)
+  }
+}
+{
+  const parts=[lineGroup('Verse 1',14),lineGroup('Chorus 2',2),lineGroup('Bridge',2),lineGroup('Ending',8)]
+  const pages=layout({...base('Balance'),parts})
+  assert.deepEqual(pages[0].filter(r=>r.section!=null).map(r=>r.section),[0,1])
+}

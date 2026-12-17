@@ -1,6 +1,7 @@
 const editScale=1.5
 let draft,picked,lineAnchor
 const selectedLines=new Set()
+let multi=[],anchorWord
 const textMarks=['strong','plain','flipItalic','underline']
 const noteMarks={bold:'symbols',typed:'typed',plain:'normalNotes',italic:'italicNotes',underline:'underlineNotes'}
 function splitSymbol(t){
@@ -45,6 +46,13 @@ function editedSection(rows=draft){
       if(indices.length)format[field]=indices
     }
     for(const key of textMarks)if(l[key].length)format[key==='strong'?'lyrics':key]=l[key]
+    l.cues.filter(c=>c.text.trim()).forEach((c,i)=>{
+      if(c.offset!=null||c.plain||c.italic||c.underline){
+        const {offset,plain,italic,underline}=c
+        format.cues??={}
+        format.cues[i]={offset,plain,italic,underline}
+      }
+    })
     const marked=Object.keys(format).length
     if(!touched.has(l.lineNo)){
       if(marked)emphasis[lines.length+l.before.length]=format
@@ -73,7 +81,7 @@ function splitSections(name){
   for(const p of parts.slice(1))p.page=false
   return parts
 }
-function editorHint(text='Hyphenate a word to drag its syllables apart. Click to edit or select text. Option-drag while editing.'){
+function editorHint(text='Hyphenate a word to drag its syllables apart. Shift-click measures and words to select them together. ⌘B toggles bold.'){
   $('editHint').textContent=text
   $('editHint').classList.toggle('error',!!arguments.length)
 }
@@ -105,7 +113,8 @@ function updateLineTools(){
   const button=$('lineBold')
   button.textContent=(heavy?'Unbold ':'Bold ')+(lines.length>1?lines.length+' lines':'line')
   button.classList.toggle('active',heavy)
-  $('clearLines').hidden=!selectedLines.size
+  $('clearLines').hidden=!selectedLines.size&&!multi.length
+  button.hidden=!!multi.length
   $('split').hidden=!selectedLines.size||selectedLines.size===draft.length
   updatePartialBold()
   const repeat=repeatSpan()
@@ -174,6 +183,11 @@ function selectLine(l,range=false,add=!range){
   updateLineTools()
 }
 function selectSymbol(l,t){
+  if(multi.length){
+    multi=[]
+    CSS.highlights.delete('editor-selection')
+  }
+  anchorWord=null
   selectedLines.clear()
   lineAnchor=null
   picked={l,t}
@@ -210,33 +224,71 @@ function selectedText(l){
   const start=before.toString().length
   return Array.from({length:range.toString().length},(_,i)=>start+i)
 }
-function partialSelection(){
-  const {l,t}=picked
-  if(t){
-    const {start,end}=barBounds(l,t)
-    const notes=l.symbols.slice(Math.max(0,start),end)
-    return {l,notes,bold:notes.every(n=>(l.heavy||n.bold)&&!n.plain)}
+function measureTarget(l,t){
+  const {start,end}=barBounds(l,t)
+  return {l,notes:l.symbols.slice(Math.max(0,start),end)}
+}
+function partialTargets(){
+  if(multi.length)return multi
+  if(selectedLines.size)return []
+  const {l,t,cue}=picked
+  if(cue)return [{l,cue}]
+  if(t)return [measureTarget(l,t)]
+  const indices=l.input&&selectedText(l)
+  return indices?.length?[{l,indices}]:[]
+}
+function markSelection(){
+  const ranges=multi.filter(item=>item.indices).map(({l,indices})=>wordRange(l.input,indices[0],indices.at(-1)+1))
+  CSS.highlights.set('editor-selection',new Highlight(...ranges))
+  for(const l of draft)highlight(l)
+}
+function addTarget(target){
+  const items=multi.slice()
+  if(!items.length&&!selectedLines.size){
+    if(!picked.t||picked.explicit)items.push(...partialTargets())
+    if(!items.length&&anchorWord)items.push(anchorWord)
   }
-  const indices=l.input&&!selectedLines.size&&selectedText(l)
-  if(indices?.length)return {l,indices,bold:indices.every(i=>(l.heavy||l.strong.includes(i))&&!l.plain.includes(i))}
+  const at=items.findIndex(item=>{
+    if(item.l!==target.l)return false
+    if(target.cue)return item.cue===target.cue
+    if(target.notes)return item.notes?.[0]===target.notes[0]
+    return item.indices?.[0]===target.indices[0]&&item.indices.at(-1)===target.indices.at(-1)
+  })
+  if(at<0)items.push(target)
+  else if(multi.length)items.splice(at,1)
+  document.activeElement.blur()
+  window.getSelection().removeAllRanges()
+  selectSymbol(target.l,null)
+  multi=items
+  markSelection()
+  updateLineTools()
+  if(multi.length)$('partialBold').focus({preventScroll:true})
 }
-function updatePartialBold(){
-  const button=$('partialBold'),target=partialSelection()
-  button.disabled=!target
-  button.textContent=(target?.bold?'Unbold ':'Bold ')+(target?.notes?'measure':'text')
-  button.classList.toggle('active',!!target?.bold)
-}
-function toggleFormat(key){
-  const targets=selectedLines.size?[...selectedLines].map(l=>({l,notes:l.symbols,indices:Array.from({length:l.lyrics.length},(_,i)=>i)})):[partialSelection()].filter(Boolean)
-  if(!targets.length)return
-  const enabled=!targets.every(({l,notes,indices})=>{
+function formatted(targets,key){
+  return targets.length>0&&targets.every(({l,notes,indices,cue})=>{
+    if(cue)return key==='b'?!cue.plain:key==='i'?cue.italic:cue.underline
     const notesOn=notes?.every(t=>key==='b'?(l.heavy||t.bold)&&!t.plain:key==='i'?t.italic:t.underline)
     const textOn=indices?.every(i=>key==='b'?(l.heavy||l.strong.includes(i))&&!l.plain.includes(i):
       key==='i'?!!l.slant!==l.flipItalic.includes(i):l.underline.includes(i))
     return notesOn!==false&&textOn!==false
   })
-  for(const {l,notes,indices} of targets){
+}
+function updatePartialBold(){
+  const button=$('partialBold'),targets=partialTargets(),bold=formatted(targets,'b')
+  button.disabled=!targets.length
+  button.textContent=(bold?'Unbold ':'Bold ')+(multi.length?'selection':targets[0]?.cue?'note':targets[0]?.notes?'measure':'text')
+  button.classList.toggle('active',bold)
+}
+function toggleFormat(key){
+  const targets=selectedLines.size?[...selectedLines].map(l=>({l,notes:l.symbols,indices:Array.from({length:l.lyrics.length},(_,i)=>i)})):partialTargets()
+  if(!targets.length)return
+  const enabled=!formatted(targets,key)
+  for(const {l,notes,indices,cue} of targets){
     l.dirty=true
+    if(cue){
+      if(key==='b')cue.plain=!enabled
+      else cue[key==='i'?'italic':'underline']=enabled
+    }
     for(const t of notes||[]){
       if(key==='b'){t.bold=enabled&&!l.heavy;t.plain=!enabled&&l.heavy}
       else t[key==='i'?'italic':'underline']=enabled
@@ -251,7 +303,7 @@ function toggleFormat(key){
       if(key==='i')set('flipItalic',enabled!==!!l.slant)
       if(key==='u')set('underline',enabled)
       paintWords(l)
-      if(!selectedLines.size){
+      if(!selectedLines.size&&!multi.length){
         const range=wordRange(l.input,indices[0],indices.at(-1)+1)
         const selection=window.getSelection()
         selection.removeAllRanges();selection.addRange(range)
@@ -259,6 +311,7 @@ function toggleFormat(key){
     }
     positionLine(l)
   }
+  if(multi.length)markSelection()
   updatePartialBold()
 }
 function wordRange(input,start,stop){
@@ -310,12 +363,17 @@ function lyricSpacing(l,start){
 }
 function grabWord(e,l){
   const el=l.input
-  if(e.button!==0||!e.isPrimary||e.shiftKey||e.ctrlKey||e.metaKey||(!e.altKey&&document.activeElement===el))return
+  if(e.button!==0||!e.isPrimary||e.ctrlKey||e.metaKey)return
   const match=[...l.lyrics.matchAll(/[^\s‐‑-]+/g)].find(m=>{
     const r=wordRange(el,m.index,m.index+m[0].length).getBoundingClientRect()
     return e.clientX>=r.left&&e.clientX<=r.right
   })
   if(!match)return
+  const target={l,indices:Array.from({length:match[0].length},(_,i)=>match.index+i)}
+  if(e.shiftKey){e.preventDefault();addTarget(target);return}
+  if(document.activeElement!==el)selectSymbol(l,null)
+  anchorWord=target
+  if(!e.altKey&&document.activeElement===el)return
   const move=lyricSpacing(l,match.index)
   let moved=false
   el.setPointerCapture(e.pointerId)
@@ -324,6 +382,7 @@ function grabWord(e,l){
     if(!moved&&Math.abs(dx)<5)return
     ev.preventDefault()
     moved=true
+    anchorWord=null
     window.getSelection().removeAllRanges()
     el.classList.add('spacing')
     const start=move(dx)
@@ -363,7 +422,11 @@ function paintWords(l){
 function highlight(l){
   const chosen=picked?.l===l&&picked.t
   l.tint.hidden=!chosen
-  for(const t of l.symbols)t.el?.classList.toggle('chosen',chosen===t)
+  for(const c of l.cues)c.el?.classList.toggle('multiChosen',multi.some(item=>item.cue===c))
+  for(const t of l.symbols){
+    t.el?.classList.toggle('chosen',chosen===t)
+    t.el?.classList.toggle('multiChosen',multi.some(item=>item.notes?.includes(t)))
+  }
   if(!chosen)return
   const {start,end}=barBounds(l,chosen)
   const left=l.symbols[Math.max(0,start)]?.x||0
@@ -419,7 +482,10 @@ function positionLine(l){
   const bars=l.symbols.filter(t=>t.bar),rows=[]
   const holds=Number(l.symbols.some(t=>t.hold))
   for(const c of l.cues){
-    const mid=((bars[c.bar]?.x||0)+(bars[c.bar+1]?.x??l.right))/2
+    const left=bars[c.bar]?.x||0
+    const mid=c.offset==null?(left+(bars[c.bar+1]?.x??l.right))/2:left+c.offset*editScale
+    Object.assign(c.el.style,{fontWeight:c.plain?'normal':'bold',fontStyle:c.italic?'italic':'normal',textDecoration:c.underline?'underline':'none',
+      width:Math.max(46,width(c.text||c.el.placeholder,16,!c.plain,c.italic)+15)+'px'})
     const half=parseFloat(c.el.style.width)/2
     const center=Math.max(half,Math.min(Math.max(l.right,l.max)-half,mid))
     let row=rows.findIndex(end=>end+5<=center-half)
@@ -437,6 +503,7 @@ function cueTargets(){
 function selectCue(l,c){
   selectSymbol(l,null)
   picked.cue=c
+  updatePartialBold()
   const targets=cueTargets(),i=targets.findIndex(a=>a.l===l&&a.bar===c.bar)
   $('earlier').hidden=$('later').hidden=false
   $('cutChord').textContent='Remove cue'
@@ -450,6 +517,7 @@ function moveCue(destination){
   l.dirty=true
   if(destination){
     cue.bar=destination.bar
+    cue.offset=destination.offset
     destination.l.cues.push(cue)
     destination.l.dirty=true
   }
@@ -459,6 +527,7 @@ function moveCue(destination){
 function grabCue(e,l,c){
   if(e.button!==0||!e.isPrimary)return
   const el=e.currentTarget,hold=el===c.above,repeat=repeatBar(c.name)
+  const free=!hold&&!repeat&&!/^\d+\/\d+$/.test(c.text)
   const targets=hold?draft.flatMap(l=>l.symbols.filter(t=>!t.bar&&chordSpans(t.name).length).map(t=>({l,t}))):cueTargets()
   if(!hold&&!repeat)el.focus({preventScroll:true})
   const origin=el.getBoundingClientRect(),style=el.style.cssText
@@ -483,10 +552,12 @@ function grabCue(e,l,c){
     el.style.left=origin.left+dx+'px'
     el.style.top=origin.top+dy+'px'
     clearTarget()
-    target=targets.findLast(({l,t})=>{
-      const row=l.row.getBoundingClientRect(),x=ev.clientX-l.track.getBoundingClientRect().left
-      const right=hold?t.x+t.el.offsetWidth+5:l.right+6
-      return ev.clientY>=row.top&&ev.clientY<row.bottom&&x>=t.x-3&&x<=right
+    const centerX=origin.left+origin.width/2+dx
+    target=targets.findLast(({l,t,bar})=>{
+      const row=l.row.getBoundingClientRect()
+      const x=(free?centerX:ev.clientX)-l.track.getBoundingClientRect().left
+      const right=free?Math.max(l.max,l.right):hold?t.x+t.el.offsetWidth+5:l.right+6
+      return ev.clientY>=row.top&&ev.clientY<row.bottom&&x>=(free&&bar===0?0:t.x-3)&&x<=right
     })
     el.classList.toggle('offTarget',!target)
     if(target){
@@ -494,7 +565,14 @@ function grabCue(e,l,c){
       const right=hold?t.x+t.el.offsetWidth:(l.symbols[barBounds(l,t).end]?.x??l.right)
       l.tint.hidden=false
       l.tint.classList.add('cueLanding')
-      Object.assign(l.tint.style,{left:t.x+'px',width:right-t.x+'px'})
+      const x=centerX-l.track.getBoundingClientRect().left
+      if(free&&(ev.altKey||Math.abs(x-(t.x+right)/2)>7)){
+        target.offset=Math.round((x-t.x)/editScale*10)/10
+        Object.assign(l.tint.style,{left:x-1+'px',width:'2px'})
+      }else{
+        delete target.offset
+        Object.assign(l.tint.style,{left:t.x+'px',width:right-t.x+'px'})
+      }
     }
   }
   function finish(ev){
@@ -516,7 +594,7 @@ function grabCue(e,l,c){
       drop.t.hold=true
       l.dirty=drop.l.dirty=true
       paintEditor(drop.t)
-    }else if(drop.l!==l||drop.bar!==c.bar)moveCue(drop)
+    }else if(drop.l!==l||drop.bar!==c.bar||drop.offset!==c.offset)moveCue(drop)
   }
   el.onpointermove=slide
   window.addEventListener('blur',finish)
@@ -527,6 +605,7 @@ function grabCue(e,l,c){
   document.addEventListener('keydown',escape,true)
 }
 function paintEditor(focus){
+  if(multi.length)selectSymbol(picked.l,null)
   const box=$('score'),scroll=box.scrollTop
   box.replaceChildren()
   const name=$('partName').value.trim(),verse=name.match(/^verse\s*(\d+)/i)
@@ -565,14 +644,15 @@ function paintEditor(focus){
     if(l.heavy)track.style.fontWeight='bold'
     for(const c of l.cues){
       const cue=c.el=editorElement(track,'input','above',c.text)
-      cue.title='Drag to another measure · Click to edit or remove'
+      cue.title='Drag to position · Option-drag without snapping · ⌘B / ⌘I / ⌘U'
       cue.onfocus=()=>selectCue(l,c)
-      cue.onpointerdown=e=>grabCue(e,l,c)
+      cue.onpointerdown=e=>{
+        if(e.shiftKey){e.preventDefault();addTarget({l,c});return}
+        grabCue(e,l,c)
+      }
       cue.setAttribute('aria-label','Cue over measure '+(c.bar+1))
       cue.placeholder='Type note'
-      const size=()=>cue.style.width=Math.max(46,width(c.text||cue.placeholder,16,true)+15)+'px'
-      size()
-      cue.oninput=()=>{l.dirty=true;c.text=cue.value;size();positionLine(l)}
+      cue.oninput=()=>{l.dirty=true;c.text=cue.value;positionLine(l)}
     }
     l.tint=editorElement(track,'div','groupTint')
     for(const t of l.symbols){
@@ -591,7 +671,8 @@ function paintEditor(focus){
         t.above.onpointerdown=e=>grabCue(e,l,t)
       }else t.above=null
       if(t.bar){
-        el.onclick=()=>{const n=l.symbols[l.symbols.indexOf(t)+1];if(n&&!n.bar)n.el.focus()}
+        el.onpointerdown=e=>{if(e.shiftKey){e.preventDefault();addTarget(measureTarget(l,t))}}
+        el.onclick=e=>{if(e.shiftKey)return;const n=l.symbols[l.symbols.indexOf(t)+1];if(n&&!n.bar)n.el.focus()}
         continue
       }
       el.setAttribute('aria-label','Line '+(i+1)+' chord '+symbolText(t))
@@ -631,6 +712,7 @@ function paintEditor(focus){
       document.execCommand('insertText',false,e.clipboardData.getData('text/plain').replace(/[\r\n]+/g,' '))
     }
     words.oninput=()=>{
+      anchorWord=null
       l.dirty=true;l.lyrics=''
       for(const key of textMarks)l[key]=[]
       for(const node of words.childNodes){
@@ -660,7 +742,7 @@ function paintEditor(focus){
         positionLine(l)
       }
     }
-    words.onfocus=()=>selectSymbol(l,null)
+    words.onfocus=()=>{if(picked.l!==l||picked.t||multi.length||selectedLines.size)selectSymbol(l,null)}
     words.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addLine()}}
     const remove=editorElement(row,'button','lineRemove','×')
     remove.type='button';remove.title='Remove line '+(i+1);remove.setAttribute('aria-label',remove.title)
@@ -743,6 +825,7 @@ function lineTransfer(from,t,to,up){
 function grabChord(e,l,t){
   if(e.button!==0||!e.isPrimary)return
   e.preventDefault()
+  if(e.shiftKey){addTarget(measureTarget(l,t));return}
   const el=t.el,id=e.pointerId,origin=e.clientX,space=width(' ',12,l.heavy)*editScale
   const move=spacingMove(l,t)
   let moved=false,destination,transfer,preview
@@ -768,6 +851,7 @@ function grabChord(e,l,t){
     editorHint()
   }
   el.focus({preventScroll:true})
+  picked.explicit=true
   el.select()
   el.setPointerCapture(id)
   function slide(ev){
@@ -843,6 +927,11 @@ function addSymbol(bar){
   paintEditor(note)
 }
 function setupEditor(){
+  $('score').addEventListener('pointerdown',e=>{
+    if(e.shiftKey)return
+    anchorWord=null
+    if(multi.length)selectSymbol(picked.l,null)
+  },true)
   $('repeatBars').onclick=toggleRepeat
   for(const id of ['ring','stop','push','hold'])$(id).onclick=()=>{
     const {l,t}=picked

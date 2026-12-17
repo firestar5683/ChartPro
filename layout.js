@@ -141,6 +141,7 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
       let chunks=line.split(token),lyric=[],chord=[],meters=[],lx=0,cx=0
       const manual=line.match(/^\[\[(.*)\]\](.*)$/)
       const emphasis=manual&&part.emphasis?.[lineNo]
+      if(emphasis?.cues)cues.forEach((c,i)=>Object.assign(c,emphasis.cues[i]))
       const originalTop=manual?.[1]
       const local=acoustic&&part.localLines?.includes(lineNo)
       if(manual){
@@ -204,16 +205,20 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
           const mid=(left.x+right.x+width('|',12,b))/2
           const isMeter=c=>/^\d+\/\d+$/.test(c.text)
           const meter=meters.find(m=>m.at===left)||cues.find(c=>c.bar===i&&isMeter(c))
-          if(meter)annotations.push([run(left.x,'|',true),run(mid-width(meter.text,12,true)/2,meter.text,true),run(right.x,'|',true)])
+          function annotation(cue){
+            const w=width(cue.text,12,!cue.plain,cue.italic)
+            const center=cue.offset==null?mid:left.x+cue.offset
+            return run(Math.max(0,Math.min(466-w,center-w/2)),cue.text,!cue.plain,cue.italic,cue.underline)
+          }
+          if(meter)annotations.push([run(left.x,'|',true),annotation(meter),run(right.x,'|',true)])
           for(const cue of cues.filter(c=>c.bar===i&&!isMeter(c))){
-            const w=width(cue.text,12,true)
-            annotations.push([run(Math.max(0,Math.min(466-w,mid-w/2)),cue.text,true)])
+            annotations.push([annotation(cue)])
           }
         }
         if(bars.length>=2)cues=cues.filter(c=>c.bar>=bars.length-1).map(c=>({...c,bar:c.bar-bars.length+1}))
         const rows=[]
         for(const marks of annotations.sort((a,b)=>a[0].x-b[0].x)){
-          const free=rows.find(r=>r.at(-1).x+width(r.at(-1).t,12,true)+3<=marks[0].x)
+          const free=rows.find(r=>r.at(-1).x+width(r.at(-1).t,12,r.at(-1).b,r.at(-1).i)+3<=marks[0].x)
           if(free)free.push(...marks)
           else rows.push(marks)
         }
@@ -359,12 +364,14 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
     const heights=[0]
     for(const [i,u] of units.entries())heights.push(heights.at(-1)+u.lines.length*step+spaceBefore(units,i,gap,step))
     if(units.length&&!forced.length&&y+heights.at(-1)<=710)return {units,split:-1,gap,step}
-    let best=Infinity,split=-1
+    const minimum=70+0.75*(692-70)
+    let split=-1,best=Infinity
     for(let i=1;i<units.length;i++){
       if(forced.length&&i!==forced[0])continue
       const h1=y+heights[i],h2=70+heights.at(-1)-heights[i]-spaceBefore(units,i,gap,step)
-      const score=Math.abs(h1-h2)
-      if(h1<=692&&h2<=692&&score<best){split=i;best=score}
+      if(h1>692||h2>692)continue
+      const score=h1<minimum?Infinity:Math.abs(h1-h2)
+      if(score<=best){best=score;split=i}
     }
     if(split!==-1)return {units,split,gap,step}
   }
