@@ -496,3 +496,17 @@ assert.deepEqual(phraseRows(phraseChart).slice(0,3),[['First','Second'],['Third'
 phraseChart.parts[0].body=phraseChart.parts[0].body.replace('First','First '+'x'.repeat(54))
 assert.deepEqual(phraseRows(phraseChart).slice(1,3),[['Second'],['Third','Fourth']])
 console.log('Compact layout respects original lyric pairs when the first pair is too wide.')
+
+const manualPairs={...phraseChart,parts:phraseChart.parts.slice(1,3).map(p=>({...p}))}
+manualPairs.parts[0].squeeze=true
+for(const guitar of [false,true]){
+  const pages=layout(manualPairs,guitar)
+  assert.deepEqual(pages.squeezed,[0])
+  assert.equal(pages.mode,'')
+}
+assert.deepEqual(phraseRows(manualPairs).slice(2),[['First'],['Second'],['Third'],['Fourth']])
+manualPairs.parts[0].squeeze=false
+assert.equal(phraseRows(manualPairs).length,8)
+phraseChart.parts[1].squeeze=false
+assert.deepEqual(layout(phraseChart).squeezed,[0,2,3,4,5,6,7,8,9,10,11])
+console.log('Per-section squeeze and manual expansion in compact mode passed.')

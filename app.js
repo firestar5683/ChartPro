@@ -131,6 +131,11 @@ function render(){
       if(source)button('Add '+p.name+' to order','+',()=>addCopy(i))
       else{
         button('Toggle bold '+p.name,'𝐁',()=>change(()=>p.bold=!p.bold,i),p.bold?'active':'')
+        const squeeze=button('Squeeze '+p.name,'⇥⇤',()=>{
+          const enable=squeeze.getAttribute('aria-pressed')!=='true'
+          change(()=>p.squeeze=enable,i)
+          if(enable&&box.children[i].querySelector('.squeeze').dataset.fit==='false')status('No phrase pairs fit side by side in '+p.name+' in this view.')
+        },'squeeze')
         button('Duplicate '+p.name,'＋',()=>change(()=>song[k].splice(i+1,0,{...clone(p),page:false}),i+1))
       }
       button('Rename '+p.name,'✎',()=>{
@@ -364,6 +369,16 @@ function draw(){
       warning+=(guitar?'Acoustic':'Band')+' · '+e.message+' '
     }
   }
+  const sectionRows=$(song.custom?'order':'parts').children
+  active().forEach((p,i)=>{
+    const toggle=sectionRows[i]?.querySelector('.squeeze')
+    if(!toggle)return
+    const fit=!!pages?.squeezed.includes(i),pressed=p.squeeze??fit
+    toggle.dataset.fit=String(fit)
+    toggle.classList.toggle('active',pressed)
+    toggle.setAttribute('aria-pressed',String(pressed))
+    toggle.title=pressed?'Restore original lines in '+p.name:'Squeeze '+p.name+' · Pair lines 1–2, 3–4 and so on'
+  })
   $('overflow').hidden=!warning
   $('overflow').textContent=warning?warning+'Export blocked. '+(fitSuggestion(song)||'Shorten the chart or adjust page breaks.'):''
   $('export').disabled=$('word').disabled=!active().length||!!warning
@@ -730,6 +745,7 @@ $('edit').onclose=()=>{
     }catch(e){
       editorHint(e.message);$('edit').returnValue='';$('edit').showModal();return
     }
+    if(song[k][i]?.squeeze!=null)for(const part of parts)part.squeeze=song[k][i].squeeze
     if(parts.length===1&&song[k][i]?.route)parts[0].route=song[k][i].route
     change(()=>{
       if(k==='parts'&&song.custom&&i===song.parts.length)song.order.push(...clone(parts))

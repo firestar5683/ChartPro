@@ -364,9 +364,10 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
     }
     return {...g,blocks}
   }
-  let plan=fit(groups,23,14)||fit(groups,12,14),mode=''
+  const preferred=groups.map(g=>g.part.squeeze?compact(g):g)
+  let plan=fit(preferred,23,14)||fit(preferred,12,14),mode=''
   if(!plan){
-    const short=groups.map(compact)
+    const short=groups.map(g=>g.part.squeeze===false?g:compact(g))
     plan=fit(short,14,14)||fit(short,7,13.6);mode='Compact spacing'
     if(!plan){
       const seen=new Map()
@@ -408,6 +409,8 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
     }
   })
   for(let p of pages)for(let r of p)for(let v of r.runs)if(v.x+width(v.t,v.z,v.b,v.i)>471)throw Error('A line is too wide. Split the chord or cue into two lines.')
+  const squeezed=plan.units.filter(u=>u.count<groups[u.index].blocks.length&&u.lines.length>1).map(u=>u.index)
+  Object.defineProperty(pages,'squeezed',{value:squeezed})
   Object.defineProperty(pages,'oversized',{value:oversized})
   Object.defineProperty(pages,'excess',{value:excess})
   Object.defineProperty(pages,'mode',{value:mode})
