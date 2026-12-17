@@ -190,8 +190,20 @@ function mergeSections(first,second){
   return result
 }
 function measureTokens(value){
-  return value.replace(/\/{2,}|\/(?=\s|$)/g,s=>' '+[...s].join(' ')+' ').replaceAll('♯','#').replaceAll('♭','b').trim().split(/\s+/)
-    .map(s=>s.replace(/(^|\/)([a-g])/g,(_,prefix,n)=>prefix+n.toUpperCase()))
+  const tokens=[]
+  for(const group of value.replaceAll('♯','#').replaceAll('♭','b').trim().split(/\s+/)){
+    const parts=group.split(/(\/)/).map(s=>s.replace(/^[a-g]/,n=>n.toUpperCase()))
+    for(let i=0;i<parts.length;i++){
+      const chord=parts[i]
+      if(!chord)continue
+      const inversion=chord+'/'+parts[i+2]
+      if(chord!=='/'&&parts[i+1]==='/'&&chordRE.test(inversion)){
+        tokens.push(inversion)
+        i+=2
+      }else tokens.push(chord)
+    }
+  }
+  return tokens
 }
 function validChordInput(value){
   if(!value.trim())return true

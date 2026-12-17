@@ -694,7 +694,7 @@ function paintEditor(focus){
         const before=symbolText(t)
         t.original=null
         t.typed=true
-        if(el.value.includes('//'))t.entering=true
+        if(el.value.includes('/')&&!el.value.endsWith('/')&&measureTokens(el.value).length>1)t.entering=true
         const v=el.value.replace(t.entering?/[|:@]/g:/[\s|:@]/g,'')
         if(v!==el.value)el.value=v
         if(/^[<\[]/.test(v))Object.assign(t,splitSymbol(v))
