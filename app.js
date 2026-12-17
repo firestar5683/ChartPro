@@ -36,7 +36,7 @@ function change(f,focus){
 }
 function render(){
   for(let k of ['title','from','key','meter','bpm'])$(k).value=song[k]
-  for(let k of ['acoustic','custom','showTones','showSus'])$(k).checked=song[k]??(k==='showSus')
+  for(let k of ['acoustic','custom','showTones','showSus','showInversions'])$(k).checked=song[k]??(k==='showSus'||k==='showInversions')
   $('saved').textContent=song.updated?'Saved locally':''
   $('undo').disabled=!undos.length
   $('sourceKey').textContent=song.from
@@ -266,7 +266,7 @@ $('keyDialog').onclose=()=>{
   })
 }
 $('capo').onchange=()=>change(()=>{song.capo=+$('capo').value;preview=true})
-for(const k of ['acoustic','custom','showTones','showSus']){
+for(const k of ['acoustic','custom','showTones','showSus','showInversions']){
   $(k).onchange=e=>change(()=>{
     song[k]=e.target.checked
     if(k==='acoustic'&&song.acoustic)song.capo=recommendedCapo[song.key]??song.capo

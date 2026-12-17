@@ -36,7 +36,8 @@ function asSpacedText(runs,start,b,italic){
 }
 const repeatEnd=':|| (REPEAT)'
 const repeatBar=t=>t==='||:'||t===':||'
-function chartChords(s,showTones=false,showSus=true){
+function chartChords(s,showTones=false,showSus=true,showInversions=true){
+  if(!showInversions)s=s.replace(/([A-G][^\s|/:>\]@]*)\/[A-G][b#]?(?=$|[\s|:>\]@])/g,'$1')
   if(showTones&&showSus)return s
   return s.replace(/(^|[\s|<\[!:])([A-G][b#]?)([^\s|/:>\]@]*)(?=$|[\s|/:>\]@])/g,(_,pre,note,quality)=>{
     let q=showSus?quality:quality.replace(/(?:\(4\)|\(?sus(?:2|4)?\)?)/ig,'')
@@ -120,7 +121,12 @@ function layout(song,acoustic=false,capture){
       const emphasis=manual&&part.emphasis?.[lineNo]
       const originalTop=manual?.[1]
       if(manual){
-        manual[1]=chartChords(originalTop,song.showTones,song.showSus).replace(/:\|\|\s*\(REPEAT\)\s*$/i,':||')
+        let index=0
+        manual[1]=originalTop.replace(/[|:]+|[^\s|:]+/g,symbol=>{
+          const typed=emphasis?.typed?.includes(index)
+          index++
+          return typed?symbol:chartChords(symbol,song.showTones,song.showSus,song.showInversions)
+        }).replace(/:\|\|\s*\(REPEAT\)\s*$/i,':||')
         manual[2]=capitalizeLine(cleanLyrics(manual[2]))
       }
       else{
@@ -240,7 +246,7 @@ function layout(song,acoustic=false,capture){
         const [,mark,meter,symbols]=chunks[j].match(/^([:|]*)(\d+\/\d+)?\s*(.*)$/)
         const {text:rawChord,holds}=splitMarks(symbols)
         const wide=/^[A-G][^ ]* +[A-G][^ ]*$/.test(rawChord)
-        const ch=transpose(chartChords(rawChord,song.showTones,song.showSus),song.from,target).replace(/^!(.+)$/,'[$1]').replace(/ +/g,wide?'      ':'  ')
+        const ch=transpose(chartChords(rawChord,song.showTones,song.showSus,song.showInversions),song.from,target).replace(/^!(.+)$/,'[$1]').replace(/ +/g,wide?'      ':'  ')
         const val=mark+(ch&&mark?' ':'')+ch
         const n=width(val,12,b)
         if(n>440)throw Error('Chord marking too long. Split it into separate brackets.')

@@ -244,3 +244,15 @@ assert.equal(remember('https://profile.ccli.com',true),0)
 assert.equal(remember('https://profile.ccli.com',false,'Unrelated option'),0)
 assert.equal(remember('https://example.com',false),0)
 console.log('Partial bold, repeat signs, suspended chords, cue placement and CCLI sign-in preference passed.')
+assert.equal(chartChords('G/B D/F# [B2/D#] <Asus/E>@ / / Bbm7/Db',false,true,false),'G D [B] <Asus>@ / / Bbm')
+assert.equal(chartChords('B2/D# Gsus/B / /',true,false,false),'B2 G / /')
+const filtered={...base('Filter'),showInversions:false,showSus:false,parts:[{name:'Verse 1',
+  body:'[[| B2  B2 | Gsus/B  Gsus/B]]Example',emphasis:{0:{typed:[2,5]}}}]}
+for(const acoustic of [false,true]){
+  const rows=[]
+  layout(filtered,acoustic,r=>rows.push(r))
+  const line=makeLine(rows[0])
+  assert.deepEqual(line.symbols.filter(t=>t.typed).map(t=>t.name),acoustic?['A2','Fsus/A']:['B2','Gsus/B'])
+  assert.deepEqual(layout(filtered,acoustic)[0][2].runs.map(r=>r.t),acoustic?['|','A','A2','|','F','Fsus/A','|']:['|','B','B2','|','G','Gsus/B','|'])
+}
+console.log('Typed chord overrides, inversion filtering, rhythmic slashes and capo passed.')

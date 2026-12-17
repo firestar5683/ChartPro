@@ -20,7 +20,7 @@ function makeLine({raw='',chords='',lyrics='',meters=[],cues=[],lineNo,originals
   for(const m of chords.matchAll(/( *)([|:]+|[^ |:]+)/g)){
     const name=m[2].replace(/@$/,'')
     const original=chordSpans(name).length?originals[ordinal++]:null
-    symbols.push({...splitSymbol(name),bold:!!emphasis?.symbols?.includes(symbols.length),original:original?splitSymbol(original).name:null,gap:m[1].length,hold:m[2].endsWith('@'),bar:/^[|:]/.test(name)})
+    symbols.push({...splitSymbol(name),typed:!!emphasis?.typed?.includes(symbols.length),bold:!!emphasis?.symbols?.includes(symbols.length),original:original?splitSymbol(original).name:null,gap:m[1].length,hold:m[2].endsWith('@'),bar:/^[|:]/.test(name)})
   }
   return {raw,symbols,lyrics,strong:emphasis?.lyrics||[],cues:[...cues,...meters],lineNo,bold:raw.startsWith('!'),dirty:lineNo==null}
 }
@@ -33,16 +33,17 @@ function editedSection(){
   }
   for(const [i,l] of draft.entries()){
     const symbols=l.symbols.flatMap((t,i)=>t.bold?[i]:[])
-    const marked=symbols.length||l.strong.length
+    const typed=l.symbols.flatMap((t,i)=>t.typed?[i]:[])
+    const marked=symbols.length||l.strong.length||typed.length
     if(!touched.has(l.lineNo)){
-      if(marked)emphasis[lines.length+l.before.length]={symbols,lyrics:l.strong}
+      if(marked)emphasis[lines.length+l.before.length]={symbols,lyrics:l.strong,typed}
       if(l.lineNo!==draft[i-1]?.lineNo)lines.push(...l.before,(l.bold?'!':'')+l.raw.replace(/^!/,''))
       continue
     }
     const top=l.symbols.map(t=>' '.repeat(t.gap)+symbolText(t,true)+(t.hold?'@':'')).join('')
     if(!top.trim()&&!l.lyrics.trim())continue
     for(const cue of l.cues)if(cue.text.trim())lines.push('^'+(cue.bar+1)+' '+cue.text.trim())
-    if(marked)emphasis[lines.length]={symbols,lyrics:l.strong}
+    if(marked)emphasis[lines.length]={symbols,lyrics:l.strong,typed}
     lines.push((l.bold?'!':'')+'[['+top+']]'+cleanLyrics(l.lyrics))
   }
   return {emphasis:Object.keys(emphasis).length?emphasis:undefined,name:$('partName').value.trim(),body:lines.join('\n'),bold:$('bold').checked,italic:$('italic').checked,page:$('page').checked}
@@ -415,6 +416,7 @@ function paintEditor(focus){
         l.dirty=true
         const before=symbolText(t)
         t.original=null
+        t.typed=true
         const v=el.value.replace(/[\s|:@]/g,'')
         if(v!==el.value)el.value=v
         if(/^[<\[]/.test(v))Object.assign(t,splitSymbol(v))
