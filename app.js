@@ -1221,7 +1221,7 @@ function setupTransport(){
   const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
   const control=(command,value=0)=>send('transport',{command,value})
   const seek=el('seek'),volume=el('volume'),speed=el('speed')
-  let state,dragging,rates=''
+  let state,dragging,rates='',seekId=0,waitingUntil=0
   function offset(){
     if(!host.hidden)send('transport',{offset:innerHeight-host.getBoundingClientRect().top+6})
   }
@@ -1230,7 +1230,11 @@ function setupTransport(){
   speed.onchange=()=>control('speed',+speed.value)
   volume.oninput=()=>control('volume',+volume.value)
   seek.oninput=()=>{dragging='seek';el('current').textContent=clock(+seek.value)}
-  seek.onchange=()=>{dragging=null;control('seek',+seek.value)}
+  seek.onchange=()=>{
+    dragging=null
+    waitingUntil=performance.now()+3000
+    control('seek',{time:+seek.value,id:++seekId})
+  }
   seek.onpointercancel=()=>{dragging=null}
   function showRange(a,b){
     el('a').style.left=el('segment').style.left=100*a/state.duration+'%'
@@ -1263,7 +1267,9 @@ function setupTransport(){
     }
   }
   return data=>{
-    if(!data){host.hidden=true;dragging=null;return}
+    if(!data){host.hidden=true;dragging=null;waitingUntil=0;return}
+    if(data.seekId!==seekId&&performance.now()<waitingUntil)return
+    waitingUntil=0
     state=data
     if(host.hidden){host.hidden=false;offset()}
     const {duration,time,mode,playing,available}=state

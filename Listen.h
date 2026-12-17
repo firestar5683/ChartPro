@@ -87,6 +87,7 @@ static NSString *recordingID(NSURL *url){
         [self detachPlayer];
         [self setFrame:[self constrainFrameRect:_floatingFrame toScreen:self.screen] display:YES];
     }else if(_chartWindow&&_watch){
+        self.appearance=_chartWindow.appearance;
         _floatingFrame=self.frame;
         self.contentMinSize=NSMakeSize(240,228);
         _externalButton.title=@"Browser ↗";
@@ -130,6 +131,7 @@ static NSString *recordingID(NSURL *url){
     if(video){
         NSString *origin=[@"https://" stringByAppendingString:NSBundle.mainBundle.bundleIdentifier.lowercaseString];
         NSString *html=[[_playerHTML stringByReplacingOccurrencesOfString:@"VIDEO_ID" withString:video] stringByReplacingOccurrencesOfString:@"APP_ORIGIN" withString:origin];
+        [self toggleDock:nil];
         [_web loadHTMLString:html baseURL:[NSURL URLWithString:origin]];
     }else{
         [_web addObserver:self forKeyPath:@"URL" options:NSKeyValueObservingOptionNew context:NULL];

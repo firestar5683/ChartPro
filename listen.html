@@ -44,6 +44,7 @@ button[aria-pressed=true],#play{background:#116658;color:white;border-color:#116
 <button id="repeat" aria-pressed="false" disabled>Repeat</button>
 <button id="loop" aria-pressed="false" disabled>Loop A–B</button>
 <select id="speed" aria-label="Playback speed" disabled><option>1×</option></select>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
 <input type="range" id="volume" min="0" max="100" value="100" aria-label="Volume" title="Volume" disabled>
 </div>
 <div id="notice" role="status">Loading YouTube…</div>
@@ -56,7 +57,7 @@ const el=id=>document.getElementById(id)
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 let player,duration=0,left=0,right=0,mode='',playing=false,scrubbing=false,drag=null,lastJump=-Infinity
 const timeout=setTimeout(()=>problem('YouTube unavailable · Try Open in browser'),15000)
-let dockTimer
+let dockTimer,seekId=0,pendingTime=null
 function setDocked(on){
   document.body.classList.toggle('docked',on)
   clearInterval(dockTimer)
@@ -64,7 +65,7 @@ function setDocked(on){
   const sync=()=>{
     const available=!el('play').disabled
     window.webkit.messageHandlers.transport.postMessage({
-      duration,left,right,mode,playing,available,time:+el('seek').value,
+      duration,left,right,mode,playing,available,seekId,time:+el('seek').value,
       notice:el('notice').textContent,
       volume:available&&!player.isMuted()?player.getVolume():0,
       speed:available?player.getPlaybackRate():1,
@@ -77,7 +78,10 @@ function setDocked(on){
 function dockControl(command,value){
   if(!document.body.classList.contains('docked'))return
   if(['play','repeat','loop'].includes(command))el(command).click()
-  if(command==='seek')el('seek').onchange({target:{value}})
+  if(command==='seek'){
+    seekId=value.id
+    el('seek').onchange({target:{value:value.time}})
+  }
   if(command==='volume')el('volume').oninput({target:{value}})
   if(command==='speed')player.setPlaybackRate(value)
   if(command==='a'||command==='b')move(command,value)
@@ -97,6 +101,7 @@ function drawLoop(){
   el('end').textContent=clock(right)
 }
 function jump(time){
+  pendingTime=time
   lastJump=performance.now()
   player.seekTo(time,true)
   el('current').textContent=clock(time)
@@ -148,6 +153,10 @@ function tick(){
     if(mode==='loop')drawLoop()
   }
   if(scrubbing)return
+  if(pendingTime!==null){
+    if(Math.abs(time-pendingTime)>.5&&performance.now()-lastJump<3000)return
+    pendingTime=null
+  }
   el('current').textContent=clock(time)
   el('seek').value=time
   if(playing&&mode==='loop'&&!drag&&performance.now()-lastJump>600&&(time>=right||time<left-.25))jump(left)

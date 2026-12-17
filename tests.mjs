@@ -565,6 +565,20 @@ document.hidden=true
 stateChanged({data:1})
 JSON.stringify([initial,restart,outside,repeat,started])`,playerContext)
 assert.deepEqual(JSON.parse(playback),[[20,35],10,['',90],[0,true],false])
+const delayedSeek=vm.runInNewContext(`
+document.body={classList:{contains:()=>true}}
+player.seekTo=()=>{}
+dockControl('seek',{id:1,time:73})
+tick()
+const first=+el('seek').value
+dockControl('seek',{id:2,time:36})
+time=73
+tick()
+const second=+el('seek').value
+time=36.2
+tick()
+JSON.stringify([first,second,+el('seek').value,seekId])`,playerContext)
+assert.deepEqual(JSON.parse(delayedSeek),[73,36,36.2,2])
 console.log('Listen loop handles, seeking, repeat and hidden playback pause passed.')
 
 const removed={k:'order',i:2,part:{name:'Outro',body:'[| C]',page:false}}

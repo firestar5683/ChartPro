@@ -237,6 +237,7 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
         }
         NSString *mode=[prefs stringForKey:@"ChartAppearance"]?:@"light";
         _window.appearance=[NSAppearance appearanceNamed:[mode isEqual:@"light"]?NSAppearanceNameAqua:NSAppearanceNameDarkAqua];
+        _catalog.listener.appearance=_window.appearance;
         [self send:@"appearance" data:mode];
         if([op isEqual:@"appearance"])return;
     }
