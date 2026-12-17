@@ -98,6 +98,8 @@
     if(listen){
         if(!_listener)_listener=[ListenPanel new];
         _listener.chartWindow=_window;
+        __weak Catalog *owner=self;
+        _listener.transport=^(id data){Catalog *catalog=owner;if(catalog)catalog.result(@"transport",data);};
         [_listener search:u.URL];
         return;
     }

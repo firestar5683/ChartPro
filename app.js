@@ -937,6 +937,7 @@ async function loadFiles(files,optionalGuide=false,sources=[]){
   }catch(e){fail(e)}
 }
 window.receive=async(action,data)=>{
+  if(action==="transport")return updateTransport(data)
   try{
     if(action==='vocalAvailable'&&String(song?.ccli)===data.id){
       song.vocalPath=data.path
@@ -1184,3 +1185,82 @@ $('viewHigh').onclick=()=>{
   if(originalView===true)draw()
   else $('original').click()
 }
+
+function setupTransport(){
+  const host=$('transport'),root=host.attachShadow({mode:'open'})
+  root.append($('transportUI').content.cloneNode(true))
+  const el=id=>root.getElementById(id)
+  const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+  const control=(command,value=0)=>send('transport',{command,value})
+  const seek=el('seek'),volume=el('volume'),speed=el('speed')
+  let state,dragging,rates=''
+  function offset(){
+    if(!host.hidden)send('transport',{offset:innerHeight-host.getBoundingClientRect().top+6})
+  }
+  new ResizeObserver(offset).observe(document.querySelector('.bottom'))
+  for(const id of ['play','repeat','loop'])el(id).onclick=()=>control(id)
+  speed.onchange=()=>control('speed',+speed.value)
+  volume.oninput=()=>control('volume',+volume.value)
+  seek.oninput=()=>{dragging='seek';el('current').textContent=clock(+seek.value)}
+  seek.onchange=()=>{dragging=null;control('seek',+seek.value)}
+  seek.onpointercancel=()=>{dragging=null}
+  function showRange(a,b){
+    el('a').style.left=el('segment').style.left=100*a/state.duration+'%'
+    el('b').style.left=100*b/state.duration+'%'
+    el('segment').style.right=100*(1-b/state.duration)+'%'
+    el('start').textContent=clock(a)
+    el('end').textContent=clock(b)
+  }
+  for(const id of ['a','b']){
+    const handle=el(id)
+    let x,t
+    const position=()=>id==='a'?state.left:state.right
+    handle.onpointerdown=e=>{
+      handle.setPointerCapture(e.pointerId)
+      dragging=id;x=e.clientX;t=position()
+    }
+    handle.onpointermove=e=>{
+      if(dragging!==id)return
+      const target=t+(e.clientX-x)*state.duration/el('track').clientWidth
+      const a=id==='a'?Math.max(0,Math.min(state.right-1,target)):state.left
+      const b=id==='b'?Math.min(state.duration,Math.max(state.left+1,target)):state.right
+      showRange(a,b)
+      control(id,id==='a'?a:b)
+    }
+    handle.onlostpointercapture=()=>{dragging=null}
+    handle.onkeydown=e=>{
+      if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+      e.preventDefault()
+      control(id,position()+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?5:1))
+    }
+  }
+  return data=>{
+    if(!data){host.hidden=true;dragging=null;return}
+    state=data
+    if(host.hidden){host.hidden=false;offset()}
+    const {duration,time,mode,playing,available}=state
+    el('play').disabled=volume.disabled=!available
+    el('play').textContent=playing?'Ⅱ':'▶'
+    el('play').setAttribute('aria-label',playing?'Pause':'Play')
+    for(const id of ['repeat','loop']){
+      el(id).setAttribute('aria-pressed',String(mode===id))
+      el(id).disabled=!duration
+    }
+    seek.disabled=!duration
+    seek.max=duration||1
+    if(dragging!=='seek'){seek.value=time;el('current').textContent=clock(time)}
+    el('total').textContent=clock(duration)
+    if(!volume.matches(':active'))volume.value=state.volume
+    if(rates!==state.rates.join()){
+      rates=state.rates.join()
+      speed.replaceChildren(...state.rates.map(r=>new Option(r+'×',r)))
+    }
+    speed.disabled=state.rates.length<2
+    speed.value=state.speed
+    el('loopRow').hidden=mode!=='loop'
+    el('notice').hidden=mode==='loop'
+    el('notice').textContent=state.notice
+    if(mode==='loop'&&!dragging)showRange(state.left,state.right)
+  }
+}
+const updateTransport=setupTransport()

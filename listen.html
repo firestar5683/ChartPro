@@ -7,6 +7,8 @@
 *{box-sizing:border-box}
 body{margin:0;background:#fff;color:#203336;font:12px -apple-system;user-select:none;-webkit-user-select:none}
 iframe,#video{display:block;border:0;width:100%;height:calc(100vh - 92px);min-height:200px;background:#111}
+body.docked main{display:none}
+body.docked iframe,body.docked #video{height:100vh}
 main{padding:5px 10px;display:grid;gap:3px}
 .row{display:flex;gap:6px;align-items:center;height:23px}
 output{font-variant-numeric:tabular-nums;font-size:11px}
@@ -47,6 +49,32 @@ const el=id=>document.getElementById(id)
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 let player,duration=0,left=0,right=0,mode='',playing=false,scrubbing=false,drag=null,lastJump=-Infinity
 const timeout=setTimeout(()=>problem('YouTube unavailable · Try Open in browser'),15000)
+let dockTimer
+function setDocked(on){
+  document.body.classList.toggle('docked',on)
+  clearInterval(dockTimer)
+  if(!on)return
+  const sync=()=>{
+    const available=!el('play').disabled
+    window.webkit.messageHandlers.transport.postMessage({
+      duration,left,right,mode,playing,available,time:+el('seek').value,
+      notice:el('notice').textContent,
+      volume:available&&!player.isMuted()?player.getVolume():0,
+      speed:available?player.getPlaybackRate():1,
+      rates:available?player.getAvailablePlaybackRates():[]
+    })
+  }
+  sync()
+  dockTimer=setInterval(sync,150)
+}
+function dockControl(command,value){
+  if(!document.body.classList.contains('docked'))return
+  if(['play','repeat','loop'].includes(command))el(command).click()
+  if(command==='seek')el('seek').onchange({target:{value}})
+  if(command==='volume')el('volume').oninput({target:{value}})
+  if(command==='speed')player.setPlaybackRate(value)
+  if(command==='a'||command==='b')move(command,value)
+}
 function problem(text){
   clearTimeout(timeout)
   el('notice').textContent=text

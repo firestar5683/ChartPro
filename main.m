@@ -288,6 +288,7 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
         }
         [_markings makeKeyAndOrderFront:nil];
     }
+    else if([op isEqual:@"transport"]){[_catalog.listener control:m];}
     else if([op isEqual:@"search"]||[op isEqual:@"listen"]){[_catalog query:m[@"query"] listen:[op isEqual:@"listen"]];}
     else if([op isEqual:@"signin"]){[_catalog signIn];}
     else if([op isEqual:@"checkVocal"])[_catalog checkVocal:m[@"number"]];
