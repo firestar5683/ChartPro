@@ -31,6 +31,7 @@ function start(s,isSaved=false,pdf=null,bytes=null){
   s.unused??=[]
   if(!Array.isArray(s.unused)||!s.unused.every(r=>r&&['parts','order'].includes(r.k)&&Number.isInteger(r.i)&&typeof r.part?.name==='string'&&typeof r.part.body==='string'))throw Error('Invalid unused sections.')
   s.unused=uniqueUnused(s.unused)
+  numberChart(s)
   document.body.classList.remove('empty')
   stopMetro();resetTaps()
   clearTimeout(autosave);autosave=null
@@ -122,7 +123,7 @@ function record(){
   if(undos.length>35)undos.shift()
 }
 function change(f,focus){
-  record();f();edited();render()
+  record();f();numberChart(song);edited();render()
   if(focus!==undefined)$(song.custom?'order':'parts').children[focus]?.scrollIntoView({block:'nearest'})
 }
 function visibleSection(part){
@@ -1577,12 +1578,12 @@ function showMatches(data){
 let proposed,focusNote=null,jumpPage=null
 $('suggest').onclick=()=>{
   const {order,reasons}=suggestedOrder(song.parts)
-  proposed=order
+  proposed=numberSections(clone(order))
   const seen=new Set()
   $('route').replaceChildren()
   for(const [i,p] of order.entries()){
     const item=document.createElement('li')
-    item.textContent=p.name
+    item.textContent=proposed[i].name
     if(seen.has(p))item.textContent+=' · repeat'
     if(reasons[i]){
       item.className='return'
@@ -1596,7 +1597,7 @@ $('suggest').onclick=()=>{
   const added=order.length-seen.size
   $('orderReason').textContent=added?seen.size+' sections + '+added+' suggested repeat'+(added===1?'':'s'):
     reasons.some(Boolean)?'Highlighted verses follow the turnarounds.':'Same order as Song sections.'
-  const proposal={...song,custom:true,order}
+  const proposal={...song,custom:true,order:proposed}
   const fit=$('orderFit')
   try{
     const summary=pageSummary(proposal)

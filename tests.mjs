@@ -757,3 +757,21 @@ assert.match(beatError('3/4',4),/4 beats/)
   assert.equal(parts[0].body,'[| Bm]')
   assert.equal(parts[1].body,'[| G][D]')
 }
+
+{
+  const first={name:'Chorus 1'},second={name:'Chorus 2'},copy=clone(first)
+  const chart={parts:[first,copy,second,{name:'Last Chorus',route:{target:'Chorus 2'}}],order:[{name:'Bridge 1'},{name:'Bridge 1'}]}
+  numberChart(chart)
+  assert.equal(copy.name,'Chorus 2')
+  assert.equal(second.name,'Chorus 3')
+  assert.equal(chart.parts.at(-1).route.target,'Chorus 3')
+  chart.parts.push(...chart.parts.splice(1,1))
+  numberChart(chart)
+  assert.equal(copy.name,'Chorus 3')
+  assert.equal(second.name,'Chorus 2')
+  assert.equal(chart.parts[2].name,'Last Chorus')
+  assert.equal(chart.parts[2].route.target,'Chorus 2')
+  assert.deepEqual(chart.order.map(p=>p.name),['Bridge 1','Bridge 2'])
+  assert.ok(heading.test('BRIDGE 1C'))
+  assert.equal(followLyricLines('[| D]Sun [| A]rise','Sun-[A]rise'),'[| D]Sun-[| A]rise')
+}

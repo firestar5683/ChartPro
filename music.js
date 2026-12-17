@@ -11,8 +11,8 @@ function transpose(s,from,to) {
   })
 }
 const token=/\[([^\[\]]+)\]/g
-const heading=/^(?:pre[ -]?chorus|chorus|verse|bridge|intro|outro|ending|refrain|tag|interlude|instrumental|turnaround|vamp|solo|breakdown|post[ -]?chorus|coda)(?:\s*\d*[ab]?)?$/i
-const cleanName=n=>n.trim().replace(/^coda/i,'Ending').replace(/(\d)[ab]$/i,'$1').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
+const heading=/^(?:pre[ -]?chorus|chorus|verse|bridge|intro|outro|ending|refrain|tag|interlude|instrumental|turnaround|vamp|solo|breakdown|post[ -]?chorus|coda)(?:\s*\d+[a-z]?|\s+[ab])?$/i
+const cleanName=n=>n.trim().replace(/^coda/i,'Ending').replace(/(\d)[a-z]$/i,'$1').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
 const clone=o=>JSON.parse(JSON.stringify(o))
 function uniqueUnused(entries){
   const seen=new Set()
@@ -26,12 +26,38 @@ function uniqueUnused(entries){
   })
 }
 function numberSections(parts){
-  let chorus=0,verse=0
+  const routes=new Map()
   for(const p of parts){
-    if(/^chorus\b/i.test(p.name))p.name='Chorus '+(++chorus)
-    if(/^verse\b/i.test(p.name)){verse++;if(!/\d/.test(p.name))p.name='Verse '+verse}
+    if(p.route?.target)routes.set(p.route,parts.find(t=>t.name===p.route.target))
   }
+  const groups=new Map()
+  for(const p of parts){
+    const name=p.name.trim().replace(/^(Chorus|Verse)\s+\d+\s*&\s*\d+$/i,'$1')
+    if(!heading.test(name))continue
+    const kind=cleanName(name.replace(/\s*\d+[a-z]?$/i,''))
+    if(!groups.has(kind))groups.set(kind,[])
+    groups.get(kind).push(p)
+  }
+  for(const [kind,group] of groups){
+    if(group.length===1&&!/^(Verse|Chorus)$/.test(kind)&&!/[0-9]/.test(group[0].name))continue
+    group.forEach((p,i)=>p.name=kind+' '+(i+1))
+  }
+  for(const [route,target] of routes)if(target)route.target=target.name
   return parts
+}
+function numberChart(chart){
+  for(const parts of [chart.parts,chart.order]){
+    numberSections(parts)
+    const keys=new Set(parts.flatMap(p=>Object.keys(p.acousticEdits||{})))
+    for(const key of keys){
+      const labels=parts.map(p=>({name:p.acousticEdits?.[key]?.name||p.name}))
+      numberSections(labels)
+      labels.forEach(({name},i)=>{
+        const part=parts[i]
+        if(name!==(part.acousticEdits?.[key]?.name||part.name))setAcousticEdit(part,key,{name})
+      })
+    }
+  }
 }
 function base(title){
   return {title,from:'C',key:'C',meter:'4/4',bpm:'',capo:2,acoustic:false,parts:[],order:[],custom:false,credit:'',note:''}

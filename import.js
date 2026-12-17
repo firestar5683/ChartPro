@@ -221,11 +221,22 @@ function readLead(pages,paths,file){
       }
     }
   }
+  for(const {measures} of sections){
+    const a=measures.at(-2),b=measures.at(-1)
+    if(!a?.repeatEnd||b.repeatStart||!a.lyrics[0]?.length||a.meter!==b.meter)continue
+    if(!measures.at(-3)?.lyrics[0]?.at(-1)?.s.endsWith('-'))continue
+    const signature=m=>JSON.stringify([m.changes.map(c=>c.s),m.lyrics.map(row=>row.map(w=>w.s))])
+    if(signature(a)===signature(b)){
+      Object.assign(a.route,b.route)
+      measures.pop()
+    }
+  }
   for(let i=1;i<sections.length;i++){
     const prev=sections[i-1].measures.at(-1),first=sections[i].measures[0]
     if(!prev||!first)continue
     prev.lyrics.forEach((line,j)=>{
       let at=line.findIndex(a=>a.x>(prev.changes.at(-1)?.x||0)+9&&/^[A-Z]/.test(a.s)&&!/[.!?,;]$/.test(a.s)&&!prev.changes[0]?.held)
+      if(at>0&&line[at].s.endsWith('-')&&/[.!?]$/.test(line.at(-1).s)&&line.slice(at,-1).every(w=>w.s.endsWith('-')))return
       if(at>=0){const pickup=line.splice(at);first.lyrics[j]=[...pickup.map((a,k)=>({...a,x:-100+k})),...(first.lyrics[j]||[])]}
     })
   }
@@ -367,7 +378,18 @@ function followLyricLines(body,reference){
     }
   }
   if(words.length!==cursor)return null
-  return breaks.map((start,i)=>flat.slice(start,breaks[i+1]).trim()).join('\n')
+  const aligned=breaks.map((start,i)=>flat.slice(start,breaks[i+1]).trim()).join('\n')
+  if(words!==lines.join(''))return aligned
+  const guide=reference.replace(token,'')
+  const lettersInGuide=[...guide.matchAll(/[\p{L}\p{N}]/gu)]
+  let n=0
+  return aligned.replace(/\[[^\]]+\]|[\p{L}\p{N}]| +(?=\[)/gu,s=>{
+    if(s.startsWith('['))return s
+    if(s.trim()){n++;return s}
+    if(!n||n>=lettersInGuide.length)return s
+    const gap=guide.slice(lettersInGuide[n-1].index+1,lettersInGuide[n].index)
+    return gap==='-'?'-':s
+  })
 }
 function checkChordGuide(part,reference,next){
   const changes=body=>{
