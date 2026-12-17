@@ -111,7 +111,15 @@ function change(f,focus){
   record();f();edited();render()
   if(focus!==undefined)$(song.custom?'order':'parts').children[focus]?.scrollIntoView({block:'nearest'})
 }
+function visibleSection(part){
+  return preview?acousticSection(part,chartKey(song,true)):part
+}
+function changeStyle(part,changes){
+  if(preview)setAcousticEdit(part,chartKey(song,true),changes)
+  else Object.assign(part,changes)
+}
 function render(){
+  if(!song.acoustic)preview=false
   for(let k of ['title','from','key','meter','bpm'])$(k).value=song[k]
   for(let k of ['acoustic','custom','showTones','showSus','showInversions','chorusSpace'])$(k).checked=song[k]??(k==='showSus'||k==='showInversions'||k==='chorusSpace')
   saveLabel()
@@ -132,7 +140,8 @@ function render(){
   for(let k of ['parts','order']){
     const box=$(k),source=k==='parts'&&song.custom
     box.replaceChildren()
-    song[k].forEach((p,i)=>{
+    song[k].forEach((master,i)=>{
+      const p=visibleSection(master)
       const row=document.createElement('div')
       row.className='entry'
       row.dataset.kind=sectionKind(p.name).replaceAll(' ','')
@@ -149,18 +158,18 @@ function render(){
       if(p.bold)edit.style.fontWeight='bold'
       if(source)button('Add '+p.name+' to order','+',()=>addCopy(i))
       else{
-        button('Toggle bold '+p.name,'𝐁',()=>change(()=>p.bold=!p.bold,i),p.bold?'active':'')
+        button('Toggle bold '+p.name,'𝐁',()=>change(()=>changeStyle(master,{bold:!p.bold}),i),p.bold?'active':'')
         const squeeze=button('Squeeze '+p.name,'⇥⇤',()=>{
           const enable=squeeze.getAttribute('aria-pressed')!=='true'
           const kind=sectionKind(p.name)
           change(()=>{
             for(const section of [...song.parts,...song.order,...song.unused.map(u=>u.part)])
-              if(sectionKind(section.name)===kind)section.squeeze=enable
+              if(sectionKind(visibleSection(section).name)===kind)changeStyle(section,{squeeze:enable})
             song.unused=uniqueUnused(song.unused)
           },i)
           if(enable&&box.children[i].querySelector('.squeeze').dataset.fit==='false')status('No matching phrase pairs fit across these sections.')
         },'squeeze')
-        button('Duplicate '+p.name,'＋',()=>change(()=>song[k].splice(i+1,0,{...clone(p),page:false}),i+1))
+        button('Duplicate '+p.name,'＋',()=>change(()=>song[k].splice(i+1,0,{...clone(master),page:false}),i+1))
       }
       button('Rename '+p.name,'✎',()=>{
         openEdit(k,i)
@@ -417,8 +426,9 @@ function draw(){
       warning+=(guitar?'Acoustic':'Band')+' · '+e.message+' '
     }
   }
-  const sectionRows=$(song.custom?'order':'parts').children,settings=squeezeKinds(active())
-  active().forEach((p,i)=>{
+  const visible=active().map(visibleSection),settings=squeezeKinds(visible)
+  const sectionRows=$(song.custom?'order':'parts').children
+  visible.forEach((p,i)=>{
     const toggle=sectionRows[i]?.querySelector('.squeeze')
     if(!toggle)return
     const fit=!!pages?.squeezed.includes(i),pressed=settings.get(sectionKind(p.name))??fit
@@ -459,7 +469,7 @@ function draw(){
       let labels=rows.filter(r=>r.section!=null)
       labels.forEach((r,i)=>{
         const el=document.createElement('div')
-        el.className='hot';el.dataset.section=r.section;el.title=active()[r.section].name+' · Click to edit or drag to reorder'
+        el.className='hot';el.dataset.section=r.section;el.title=visible[r.section].name+' · Click to edit or drag to reorder'
         el.style.top=(r.y-4)*scale+'px';el.style.height=((labels[i+1]?.y||rows.at(pages.length>1?-2:-1).y+19)-r.y)*scale+'px'
         el.onpointerdown=e=>startSectionDrag(e,el,song.custom?'order':'parts',r.section,false,true)
         d.append(el)
@@ -752,7 +762,7 @@ function vocalError(text){
 function showChart(acoustic){
   if(originalView==='vocal'&&!vocal){send('stop');status('')}
   const scroll=originalView?chartScroll:$('stage').scrollTop
-  jumpPage=null;focusNote=null;originalView=false;preview=acoustic;draw()
+  jumpPage=null;focusNote=null;originalView=false;preview=acoustic;render()
   $('stage').scrollTop=scroll
 }
 $('band').onclick=()=>showChart(false)
@@ -763,10 +773,12 @@ $('fit').onclick=()=>{zoom=1;draw()}
 window.onresize=draw
 setupEditor()
 function openEdit(k,i){
-  const p=song[k][i]||{name:'New section',body:''}
-  editing={k,i}
+  const master=song[k][i],key=preview&&master?chartKey(song,true):null
+  const p=master?visibleSection(master):{name:'New section',body:''}
+  editing={k,i,key}
+  $('inherit').hidden=!key||!master.acousticEdits?.[key]
   $('partName').value=p.name
-  $('editKey').textContent=(preview?'Acoustic key ':'Band key ')+chartKey(song,preview)
+  $('editKey').textContent=key?'Acoustic '+key+' only':(preview?'New section for both charts':'Band key '+song.key)
   for(let id of ['bold','italic','page'])$(id).checked=!!p[id]
   $('duplicate').hidden=$('delete').hidden=!song[k][i]
   startEditor(p)
@@ -789,13 +801,21 @@ $('splitDialog').onclose=()=>{
   if($('splitDialog').returnValue==='create')$('edit').close('split')
 }
 $('edit').onclose=()=>{
-  const {k,i}=editing,action=$('edit').returnValue
+  const {k,i,key}=editing,action=$('edit').returnValue
+  if(action==='inherit')return change(()=>resetAcoustic(song[k][i],key),i)
   if(action==='ok'||action==='split'){
     let parts
     try{
+      if(action==='split'&&key)throw Error('Switch to Band to split sections for both charts.')
       parts=action==='split'?splitSections($('splitName').value.trim()):[editedSection()]
       if(parts.some(p=>!p.body.trim()||!p.name))throw Error('Enter a section name and lyrics or chords.')
       if(draft.some(l=>l.symbols.some(t=>!t.name)))throw Error('Type a chord or choose Remove chord.')
+      if(key){
+        const master=clone(song[k][i])
+        setAcousticEdit(master,key,parts[0])
+        parts=[master]
+      }else if(parts.length===1)retainAcousticEdits(song[k][i],parts[0])
+      else splitAcousticEdits(song[k][i],parts)
       layout({...song,custom:false,parts},preview,null,true)
     }catch(e){
       editorHint(e.message);$('edit').returnValue='';$('edit').showModal();return

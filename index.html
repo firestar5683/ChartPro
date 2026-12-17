@@ -120,7 +120,7 @@
 <div class="flex" id="insert"><button type="button" id="addChord">＋ Chord</button><button type="button" id="addBar">＋ Measure</button><button type="button" id="addLine">＋ Line</button><button type="button" id="addNote" title="Type a note above the selected measure">＋ Note</button><button type="button" id="beat4">Beat 4</button><button type="button" id="meterMark">2/4</button><button type="button" id="partialBold" title="Click a chord or highlight lyrics · ⌘B">Bold text</button><button type="button" id="lineBold">Bold line</button><button type="button" id="clearLines" hidden>Clear selection</button></div>
 <div id="score"></div>
 <p id="editHint" role="status"></p>
-<div class="flex"><button id="delete" type="button">Remove</button><button id="duplicate" type="button">Duplicate</button><button id="split" type="button" hidden>New section from selection…</button><div class="spacer"></div><button value="cancel">Cancel</button><button class="primary" value="ok">Apply</button></div>
+<div class="flex"><button id="inherit" value="inherit" formnovalidate hidden>Reset to Band</button><button id="delete" type="button">Remove</button><button id="duplicate" type="button">Duplicate</button><button id="split" type="button" hidden>New section from selection…</button><div class="spacer"></div><button value="cancel">Cancel</button><button class="primary" value="ok">Apply</button></div>
 </form></dialog>
 <dialog id="splitDialog"><form method="dialog">
 <label>New section name<input id="splitName" maxlength="42" required pattern=".*\S.*"></label>

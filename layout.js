@@ -122,7 +122,8 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
   if(acoustic)head.push(center('(CAPO '+song.capo+')',16))
   row(head,33)
   const groups=[]
-  const sections=song.custom?song.order:song.parts
+  const source=song.custom?song.order:song.parts
+  const sections=acoustic?source.map(p=>acousticSection(p,target)):source
   sections.forEach((part,index)=>{
     const chorus=/^(chorus|refrain)/i.test(part.name)||part.italic
     const verse=part.name.match(/^verse\s*(\d+)/i)
@@ -141,6 +142,7 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
       const manual=line.match(/^\[\[(.*)\]\](.*)$/)
       const emphasis=manual&&part.emphasis?.[lineNo]
       const originalTop=manual?.[1]
+      const local=acoustic&&part.localLines?.includes(lineNo)
       if(manual){
         let index=0
         manual[1]=originalTop.replace(/\|\|:\s+\|(?![|:])/g,'||:').replace(/[|:]+|[^\s|:]+/g,symbol=>{
@@ -148,6 +150,7 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
           index++
           return typed?symbol:chartChords(symbol,song.showTones,song.showSus,song.showInversions)
         }).replace(/:\|\|\s*\(REPEAT\)\s*$/i,':||')
+        if(local)manual[1]=transpose(manual[1],song.from,target)
         manual[2]=capitalizeLine(cleanLyrics(manual[2]))
       }
       else{
@@ -178,7 +181,7 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
           const clean=row=>row[0]===labelRun?row.slice(2):row
           const top=clean(chord)
           capture({lineNo,raw,emphasis,start,label:start?label:'',bold:b,italic:!!chorus,
-            chords:manual&&song.from===target?manual[1]:asSpacedText(top,start,b,false),
+            chords:manual&&(local||song.from===target)?manual[1]:asSpacedText(top,start,b,false),
             originals:(manual?chordSpans(originalTop):top.flatMap(r=>chordSpans(r.original??r.t))).map(c=>c.chord),
             lyrics:manual?manual[2]:asSpacedText(clean(lyric),start,b,chorus),
             cues:cues.filter(c=>c.bar<Math.max(1,top.filter(r=>/^[|:]/.test(r.t)).length)),
@@ -250,7 +253,7 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
         let startX=start,symbolIndex=0,prefixWidth=0
         for(const m of symbols.matchAll(/[|:]+|[^\s|:]+/g)){
           let x=Math.max(start+width(symbols.slice(0,m.index),12,b)+prefixWidth,startX)
-          const text=transpose(m[0],song.from,target)
+          const text=local?m[0]:transpose(m[0],song.from,target)
           const heavy=repeatBar(text)||!!(b||emphasis?.symbols?.includes(symbolIndex))&&!emphasis?.normalNotes?.includes(symbolIndex)
           const italic=!!emphasis?.italicNotes?.includes(symbolIndex),underline=!!emphasis?.underlineNotes?.includes(symbolIndex)
           symbolIndex++

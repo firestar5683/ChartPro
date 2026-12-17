@@ -96,3 +96,81 @@ function readText(text,file='Song'){
   song.note='Check bar lines and repeat order. ChordPro omits most downbeats.'
   return song
 }
+
+function sectionLines(part){
+  const rows=[],pending=[]
+  part.body.split('\n').forEach((line,i)=>{
+    pending.push(line)
+    if(!line.startsWith('^'))rows.push({lines:pending.splice(0),style:part.emphasis?.[i]})
+  })
+  return rows
+}
+function acousticSection(part,key){
+  const edit=part.acousticEdits?.[key]
+  if(!edit)return part
+  const {rows,local,...flags}=edit
+  const result={...part,...flags}
+  delete result.acousticEdits
+  if(!rows)return result
+  const lines=[],emphasis={},localLines=[]
+  for(const [i,base] of (local?rows:sectionLines(part)).entries()){
+    const row=rows[i]||base
+    lines.push(...row.lines)
+    if(rows[i])localLines.push(lines.length-1)
+    if(row.style)emphasis[lines.length-1]=row.style
+  }
+  return {...result,body:lines.join('\n'),emphasis,localLines}
+}
+function setAcousticEdit(part,key,changes){
+  const edit={...part.acousticEdits?.[key]}
+  for(const field of ['name','bold','italic','page','squeeze']){
+    if(!(field in changes))continue
+    if(changes[field]===(part[field]??(field==='squeeze'?undefined:false)))delete edit[field]
+    else edit[field]=changes[field]
+  }
+  if('body' in changes){
+    const base=sectionLines(part),rows=sectionLines(changes)
+    delete edit.local
+    delete edit.rows
+    if(base.length!==rows.length){
+      edit.local=true
+      edit.rows=rows
+    }else rows.forEach((row,i)=>{
+      if(JSON.stringify(row)!==JSON.stringify(base[i]))(edit.rows??={})[i]=row
+    })
+  }
+  if(Object.keys(edit).length)(part.acousticEdits??={})[key]=edit
+  else resetAcoustic(part,key)
+}
+function resetAcoustic(part,key){
+  if(!part.acousticEdits)return
+  delete part.acousticEdits[key]
+  if(!Object.keys(part.acousticEdits).length)delete part.acousticEdits
+}
+function retainAcousticEdits(previous,next){
+  if(!previous?.acousticEdits)return
+  next.acousticEdits=clone(previous.acousticEdits)
+  if(sectionLines(previous).length===sectionLines(next).length)return
+  for(const [key,edit] of Object.entries(next.acousticEdits)){
+    if(edit.rows&&!edit.local){
+      edit.rows=sectionLines(acousticSection(previous,key))
+      edit.local=true
+    }
+  }
+}
+function splitAcousticEdits(previous,parts){
+  if(!previous?.acousticEdits)return
+  const counts=parts.map(p=>sectionLines(p).length)
+  for(const [key,edit] of Object.entries(previous.acousticEdits)){
+    if(edit.rows&&(edit.local||counts.reduce((a,b)=>a+b)!==sectionLines(previous).length))
+      throw Error('Line counts differ. Reset this section to Band in Acoustic '+key+' before splitting.')
+    let offset=0
+    parts.forEach((part,i)=>{
+      const {rows,...flags}=edit
+      if(i){delete flags.page;delete flags.name}
+      for(let j=0;j<counts[i];j++)if(rows?.[offset+j])(flags.rows??={})[j]=rows[offset+j]
+      if(Object.keys(flags).length)(part.acousticEdits??={})[key]=flags
+      offset+=counts[i]
+    })
+  }
+}

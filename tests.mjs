@@ -572,3 +572,27 @@ const earlierRemoval={k:'parts',i:0,part:{body:'[| C]',name:'Outro',bold:false}}
 const variants=[{bold:true},{page:true},{body:'[| G]'},{body:'[| C]  '},{name:'Ending'},{emphasis:{0:{typed:[1]}}}].map(fields=>({...removed,part:{...removed.part,...fields}}))
 assert.deepEqual(uniqueUnused([removed,earlierRemoval,...variants]),[removed,...variants])
 console.log('Unused keeps the latest duplicate and distinct section edits.')
+
+{
+  const part={name:'Verse 1',body:'^1 Solo\n[[| Dm7     | F#maj7#11]]One\n[| G]Two',emphasis:{1:{typed:[1,3]}}}
+  const chart={...base('Test'),key:'D',from:'D',capo:5,parts:[part],showTones:false}
+  const runs=guitar=>layout(chart,guitar).flat().flatMap(row=>row.runs.map(r=>r.t))
+  const band=runs(false),initial=runs(true)
+  assert.ok(initial.includes('Am7')&&initial.includes('C#maj7#11'))
+  setAcousticEdit(part,'A',{body:'[[| Dm7          | F#maj7#11]]One\n[| G]Two',emphasis:{0:{typed:[1,3]}},bold:true})
+  assert.deepEqual(runs(false),band)
+  assert.ok(!runs(true).includes('Solo')&&runs(true).includes('C#maj7#11'))
+  assert.equal(acousticSection(part,'B').body,part.body)
+  const next={...part,body:part.body.replace('Two','Changed')}
+  retainAcousticEdits(part,next)
+  assert.ok(acousticSection(clone(next),'A').body.endsWith('Changed'))
+  const halves=[{body:next.body.split('\n').slice(0,2).join('\n')},{body:'[| G]Changed'}]
+  splitAcousticEdits(next,halves)
+  assert.ok(acousticSection(halves[0],'A').body.startsWith('[['))
+  assert.equal(acousticSection(halves[1],'A').body,'[| G]Changed')
+  const extra={body:next.body+'\n[| D]Three'}
+  retainAcousticEdits(next,extra)
+  assert.equal(acousticSection(extra,'A').body,acousticSection(next,'A').body)
+  resetAcoustic(part,'A')
+  assert.deepEqual(runs(true),initial)
+}
