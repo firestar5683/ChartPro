@@ -137,7 +137,12 @@ function readLead(pages,paths,file){
       const y=staff.y
       let labels=group(items.filter(a=>a.y<y&&a.y>y-49)).flatMap(r=>r.items.filter(a=>!/^coda$/i.test(a.s)&&(heading.test(a.s)||/^(?:VERSE|CHORUS) .*&/.test(a.s))))
       let words=group(items.filter(a=>a.y>y+22&&a.y<Math.min(y+100,(staves[si+1]?.y||999)-25)&&a.h>=8&&!/[\ue000-\uf8ff]|Coda|D\.S\.|repeat|Fine|^\d+$|CCLI|©/.test(a.s)&&!heading.test(a.s)&&!/^(?:VERSE|CHORUS) .*&/.test(a.s)))
-      words=words.filter(r=>r.y<y+66||!r.items.every(a=>a.s.split(/\s+/).every(t=>chordRE.test(t))))
+      const nextStaff=staves[si+1]?.y??Infinity
+      words=words.filter(r=>{
+        const tokens=r.text.split(/\s+/)
+        const nearNext=tokens.length>1&&r.y>nextStaff-37
+        return (!nearNext&&r.y<y+66)||!tokens.every(t=>chordRE.test(t))
+      })
       let chords=[]
       const above=items.filter(a=>a.y>y-49&&a.y<y+1)
       const candidates=above.filter(a=>a.y>y-37)

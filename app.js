@@ -1203,7 +1203,7 @@ const shortcutGroups={
   'With a selection':[
     ['Enter','Move a chord or note down a line'],
     ['Space','Nudge a chord right'],['⇧ Space','Nudge a chord left'],
-    ['⇧ Click','Select more words or measures'],
+    ['⇧ Click','Select a range'],['⌘ Click','Add or remove individual items'],
     ['⌘ B','Bold'],['⇧ ⌘ B','Bold only the selected beat'],['⌘ I','Italic'],['⌘ U','Underline']
   ]
 }

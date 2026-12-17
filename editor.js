@@ -1,7 +1,7 @@
 const editScale=1.5
 let draft,picked,lineAnchor
 const selectedLines=new Set()
-let multi=[],anchorWord
+let multi=[],selectionAnchor
 const textMarks=['strong','plain','flipItalic','underline']
 const noteMarks={freeMeter:'customMeasures',bold:'symbols',typed:'typed',plain:'normalNotes',italic:'italicNotes',underline:'underlineNotes'}
 function splitSymbol(t){
@@ -88,7 +88,7 @@ function splitSections(name){
   for(const p of parts.slice(1))p.page=false
   return parts
 }
-function editorHint(text='Hyphenate a word to drag its syllables apart. Shift-click measures and words to select them together. ⌘B toggles bold.'){
+function editorHint(text='Hyphenate a word to drag its syllables apart. Shift-click for a range. ⌘-click individual beats, words or notes. Click a barline for a measure. ⌘B toggles bold.'){
   $('editHint').textContent=text
   $('editHint').classList.toggle('error',!!arguments.length)
 }
@@ -194,7 +194,7 @@ function selectSymbol(l,t){
     multi=[]
     CSS.highlights.delete('editor-selection')
   }
-  anchorWord=null
+  selectionAnchor=null
   selectedLines.clear()
   lineAnchor=null
   picked={l,t}
@@ -274,24 +274,46 @@ function markSelection(){
   CSS.highlights.set('editor-selection',new Highlight(...ranges))
   for(const l of draft)highlight(l)
 }
-function addTarget(target){
-  const items=multi.slice()
-  if(!items.length&&!selectedLines.size){
-    if(!picked.t||picked.explicit)items.push(...partialTargets())
-    if(!items.length&&anchorWord)items.push(anchorWord)
+function wordTargets(l){
+  return [...l.lyrics.matchAll(/[^\s‐‑-]+/g)].map(m=>({l,indices:Array.from({length:m[0].length},(_,i)=>m.index+i)}))
+}
+function selectionRange(first,last){
+  const items=[]
+  const kind=['cue','notes','indices'].find(key=>first[key]&&last[key])
+  for(const l of draft){
+    if(!kind||kind==='cue'){
+      const cues=[...l.cues].sort((a,b)=>a.el.offsetLeft-b.el.offsetLeft)
+      for(const cue of cues)items.push({l,cue})
+    }
+    if(!kind||kind==='notes')for(const note of l.symbols)items.push({l,notes:[note]})
+    if(!kind||kind==='indices')items.push(...wordTargets(l))
   }
-  const at=items.findIndex(item=>{
-    if(item.l!==target.l)return false
-    if(target.cue)return item.cue===target.cue
-    if(target.notes)return item.notes?.[0]===target.notes[0]
-    return item.indices?.[0]===target.indices[0]&&item.indices.at(-1)===target.indices.at(-1)
-  })
-  if(at<0)items.push(target)
-  else if(multi.length)items.splice(at,1)
+  const edge=item=>matchesTarget(item,first)||matchesTarget(item,last)
+  return items.slice(items.findIndex(edge),items.findLastIndex(edge)+1)
+}
+function matchesTarget(item,target){
+  if(item.l!==target.l)return false
+  if(target.notes)return target.notes.includes(item.notes?.[0])
+  if(target.cue)return target.cue===item.cue
+  return target.indices[0]===item.indices?.[0]
+}
+function addTarget(target,range){
+  const anchor=selectionAnchor||target
+  const units=item=>item.notes?item.notes.map(t=>({l:item.l,notes:[t]})):[item]
+  let items
+  if(range)items=selectionRange(anchor,target)
+  else{
+    items=multi.length?multi.slice():selectionAnchor?units(selectionAnchor):[]
+    const adding=units(target)
+    const remove=adding.every(unit=>items.some(item=>matchesTarget(item,unit)))
+    items=items.filter(item=>!matchesTarget(item,target))
+    if(!remove)items.push(...adding)
+  }
   document.activeElement.blur()
   window.getSelection().removeAllRanges()
   selectSymbol(target.l,null)
   multi=items
+  selectionAnchor=range?anchor:items.some(item=>matchesTarget(item,target))?target:items.at(-1)
   markSelection()
   updateLineTools()
   if(multi.length)$('partialBold').focus({preventScroll:true})
@@ -402,18 +424,17 @@ function lyricSpacing(l,start){
 }
 function grabWord(e,l){
   const el=l.input
-  if(e.button!==0||!e.isPrimary||e.ctrlKey||e.metaKey)return
-  const match=[...l.lyrics.matchAll(/[^\s‐‑-]+/g)].find(m=>{
-    const r=wordRange(el,m.index,m.index+m[0].length).getBoundingClientRect()
+  if(e.button!==0||!e.isPrimary||e.ctrlKey)return
+  const target=wordTargets(l).find(({indices})=>{
+    const r=wordRange(el,indices[0],indices.at(-1)+1).getBoundingClientRect()
     return e.clientX>=r.left&&e.clientX<=r.right
   })
-  if(!match)return
-  const target={l,indices:Array.from({length:match[0].length},(_,i)=>match.index+i)}
-  if(e.shiftKey){e.preventDefault();addTarget(target);return}
+  if(!target)return
+  if(e.shiftKey||e.metaKey){e.preventDefault();addTarget(target,e.shiftKey);return}
   if(document.activeElement!==el)selectSymbol(l,null)
-  anchorWord=target
+  selectionAnchor=target
   if(!e.altKey&&document.activeElement===el)return
-  const move=lyricSpacing(l,match.index)
+  const move=lyricSpacing(l,target.indices[0])
   let moved=false
   el.setPointerCapture(e.pointerId)
   function slide(ev){
@@ -421,7 +442,7 @@ function grabWord(e,l){
     if(!moved&&Math.abs(dx)<5)return
     ev.preventDefault()
     moved=true
-    anchorWord=null
+    selectionAnchor=null
     window.getSelection().removeAllRanges()
     el.classList.add('spacing')
     const start=move(dx)
@@ -687,8 +708,9 @@ function paintEditor(focus){
       cue.title='Drag to position · Option-drag without snapping · ⌘B / ⌘I / ⌘U'
       cue.onfocus=()=>selectCue(l,c)
       cue.onpointerdown=e=>{
-        if(e.shiftKey){e.preventDefault();addTarget({l,c});return}
+        if(e.shiftKey||e.metaKey){e.preventDefault();addTarget({l,cue:c},e.shiftKey);return}
         grabCue(e,l,c)
+        selectionAnchor={l,cue:c}
       }
       cue.setAttribute('aria-label','Cue over measure '+(c.bar+1))
       cue.placeholder='Type note'
@@ -711,8 +733,12 @@ function paintEditor(focus){
         t.above.onpointerdown=e=>grabCue(e,l,t)
       }else t.above=null
       if(t.bar){
-        el.onpointerdown=e=>{if(e.shiftKey){e.preventDefault();addTarget(measureTarget(l,t))}}
-        el.onclick=e=>{if(e.shiftKey)return;const n=l.symbols[l.symbols.indexOf(t)+1];if(n&&!n.bar)n.el.focus()}
+        el.onpointerdown=e=>{if(e.shiftKey||e.metaKey){e.preventDefault();addTarget(measureTarget(l,t),e.shiftKey)}}
+        el.onclick=e=>{
+          if(e.shiftKey||e.metaKey)return
+          const n=l.symbols[l.symbols.indexOf(t)+1]
+          if(n&&!n.bar){n.el.focus();selectionAnchor=measureTarget(l,t)}
+        }
         continue
       }
       el.setAttribute('aria-label','Line '+(i+1)+' chord '+symbolText(t))
@@ -808,7 +834,7 @@ function paintEditor(focus){
       document.execCommand('insertText',false,e.clipboardData.getData('text/plain').replace(/[\r\n]+/g,' '))
     }
     words.oninput=()=>{
-      anchorWord=null
+      selectionAnchor=null
       l.dirty=true;l.lyrics=''
       for(const key of textMarks)l[key]=[]
       for(const node of words.childNodes){
@@ -934,7 +960,7 @@ function lineTransfer(from,t,to,up){
 function grabChord(e,l,t){
   if(e.button!==0||!e.isPrimary)return
   e.preventDefault()
-  if(e.shiftKey){addTarget(measureTarget(l,t));return}
+  if(e.shiftKey||e.metaKey){addTarget({l,notes:[t]},e.shiftKey);return}
   const el=t.el,id=e.pointerId,origin=e.clientX,space=width(' ',12,l.heavy)*editScale
   const move=spacingMove(l,t)
   let moved=false,destination,transfer,preview
@@ -960,7 +986,7 @@ function grabChord(e,l,t){
     editorHint()
   }
   el.focus({preventScroll:true})
-  picked.explicit=true
+  selectionAnchor={l,notes:[t]}
   el.select()
   el.setPointerCapture(id)
   function slide(ev){
@@ -1145,8 +1171,8 @@ function setupEditor(){
     $(id).title='Shortcut · '+key
   $('edit').addEventListener('keydown',editorShortcut)
   $('score').addEventListener('pointerdown',e=>{
-    if(e.shiftKey)return
-    anchorWord=null
+    if(e.shiftKey||e.metaKey)return
+    selectionAnchor=null
     if(multi.length)selectSymbol(picked.l,null)
   },true)
   $('repeatBars').onclick=toggleRepeat

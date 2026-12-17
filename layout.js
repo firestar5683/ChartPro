@@ -23,6 +23,22 @@ function withMarks(text,holds){
   }
   return text
 }
+function distributeSlashes(runs){
+  for(let i=1;i<runs.length;i++){
+    if(runs[i].t!=='/')continue
+    const left=runs[i-1],first=i
+    while(runs[i]?.t==='/')i++
+    const right=runs[i]
+    const chord=chordSpans(left.t).at(-1)
+    if(!chord||!right||!chordSpans(right.t).length||/^[|:]/.test(right.t))continue
+    const start=left.x+width(left.t.slice(0,chord.start),12,left.b,left.i)
+    const step=(right.x-start)/(i-first+1)
+    const minimum=left.x+width(left.t+' ',12,left.b,left.i)
+    const x=Math.max(minimum,start+step)
+    if(right.x-x<width('/ ',12,runs[first].b)*(i-first)-0.01)continue
+    for(let j=first;j<i;j++)runs[j].x=x+(right.x-x)*(j-first)/(i-first)
+  }
+}
 function asSpacedText(runs,start,b,italic){
   let s='',holds=[],count=0
   const space=width(' ',12,b,italic)
@@ -175,6 +191,7 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
         else lx=end+width('      ')
       }
       function finish(){
+        distributeSlashes(chord)
         const firstLyric=lyric.find(r=>r!==labelRun&&/\p{L}/u.test(r.t))
         if(firstLyric)firstLyric.t=capitalizeLine(firstLyric.t)
         if(capture&&(chord.length||lyric.length)){

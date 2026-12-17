@@ -735,3 +735,25 @@ assert.match(beatError('3/4',4),/4 beats/)
   assert.ok(line.symbols[0].freeMeter)
   assert.ok(line.symbols[4].bold)
 }
+{
+  const a=editorLine('| C / / F#'),b=editorLine('| A G')
+  a.lyrics='One two three'
+  b.lyrics='Four five'
+  const old=draft
+  draft=[a,b]
+  const from={l:a,notes:[a.symbols[1]]},to={l:a,notes:[a.symbols[4]]}
+  assert.deepEqual(selectionRange(to,from).flatMap(t=>t.notes.map(n=>n.name)),['C','/','/','F#'])
+  assert.equal(selectionRange(wordTargets(a)[1],wordTargets(b)[0]).length,3)
+  draft=old
+}
+{
+  const bar=[run(0,'| Bm'),run(131,'/'),run(143,'/'),run(156,'A/C#')]
+  distributeSlashes(bar)
+  assert.deepEqual(bar.map(t=>t.x),[0,60,108,156])
+  const rows=[100,184].flatMap(y=>[y,y+4.55].map(y=>({x:30,y,n:6,w:200,h:0})))
+  const labels=[['Instrumental',30,65],['Bm',30,85],['Bridge',30,162],['G',30,155],['D',150,155]]
+  const page=labels.map(([s,x,y])=>({s,x,y,w:10,h:10}))
+  const parts=readLead([page],[rows],'Test-lead-D.pdf').parts
+  assert.equal(parts[0].body,'[| Bm]')
+  assert.equal(parts[1].body,'[| G][D]')
+}
