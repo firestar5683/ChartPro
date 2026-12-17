@@ -17,7 +17,9 @@ input{accent-color:#126859;cursor:pointer;min-width:0;margin:0}
 button,select{border:1px solid #cbd8d5;border-radius:6px;color:inherit;background:white;font:600 11px -apple-system;height:23px;cursor:pointer;padding:0 6px}
 button:disabled,select:disabled{opacity:.55;cursor:default}
 button[aria-pressed=true],#play{background:#116658;color:white;border-color:#116658}
-#play{width:32px}
+#play{width:32px;display:grid;place-items:center}
+#play::before{content:"";border:6px solid transparent;border-left:10px solid currentColor;border-right:0}
+#play[aria-label="Pause"]::before{width:4px;height:12px;border:0;border-inline:4px solid currentColor}
 #loopRow{color:#126859}
 #track{flex:1;position:relative;height:22px;margin:0 18px;touch-action:none}
 #track:before,#segment{position:absolute;top:9px;left:0;right:0;height:4px;background:#d6dedc;border-radius:3px;content:""}
@@ -39,7 +41,7 @@ button[aria-pressed=true],#play{background:#116658;color:white;border-color:#116
 <main>
 <div class="row"><output id="current">0:00</output><input type="range" id="seek" min="0" max="1" step="0.1" value="0" aria-label="Position" disabled><output id="total">0:00</output></div>
 <div class="row">
-<button id="play" aria-label="Play" disabled>▶</button>
+<button id="play" aria-label="Play" disabled></button>
 <button id="repeat" aria-pressed="false" disabled>Repeat</button>
 <button id="loop" aria-pressed="false" disabled>Loop A–B</button>
 <select id="speed" aria-label="Playback speed" disabled><option>1×</option></select>
@@ -155,7 +157,6 @@ function tick(){
 function pausePlayer(){player?.pauseVideo?.()}
 function stateChanged({data}){
   playing=data===1
-  el('play').textContent=playing?'Ⅱ':'▶'
   el('play').setAttribute('aria-label',playing?'Pause':'Play')
   if(data===0&&mode){jump(mode==='repeat'?0:left);player.playVideo()}
 }

@@ -52,9 +52,11 @@ async function run(){
   const listen=require('./player')(win,send)
   const check=require('./updates')(win,quit)
   if(planning)handle('planning',m=>m.op==='folderOutput'?files.folderOutput(m):planning.request(m))
+  let testSearch
   ipcMain.on('command',async(e,m)=>{
     if(!trusted(e))return
     try{
+      if(testing&&m.op==='listen'){testSearch=m.query;return}
       if(m.op==='error')throw Error(m.text)
       if(m.op==='markings'){
         const w=new BrowserWindow({width:850,height:950,autoHideMenuBar:true})
@@ -81,6 +83,16 @@ async function run(){
   }
   const assert=require('node:assert/strict')
   assert.equal(await web.executeJavaScript("loadPiano().then(s=>s.length)"),9)
+  await web.executeJavaScript(`
+    start({...base('Check'),artist:'Example Band - original key D',parts:[{name:'Verse 1',body:'[| C]One'}]})
+    if(!$('artist').offsetWidth||$('artist').textContent!=='Example Band')throw Error('Missing artist')
+    $('play').click()
+    updateTransport({playing:true,available:true,duration:60,time:2,rates:[1],speed:1})
+    const icon=getComputedStyle($('transport').shadowRoot.getElementById('play'),'::before')
+    if(icon.borderLeftWidth!=='4px'||icon.borderRightWidth!=='4px'||icon.height!=='12px')throw Error('Missing pause bars')
+    updateTransport(null)
+  `)
+  assert.equal(testSearch,'Check Example Band')
   const data=await web.executeJavaScript("(async()=>{start({...base('Check'),parts:[{name:'Verse 1',body:'[| C]One [| G]two'},{name:'Chorus 1',body:'[| D]Three',page:true}],acoustic:true,capo:2});edited();if(!await saveNow())throw Error('Save failed');return {...chartFiles(false,'Both'),id:song.id}})()")
   assert.equal(JSON.parse(fs.readFileSync(path.join(root,'Songs',data.id+'.chart'))).title,'Check')
   const names=await files.exportCharts(data)

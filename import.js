@@ -341,7 +341,7 @@ async function readPDF(bytes,name){
     const song=lead?readLead(pages,paths,name):chordPDF(pages,name)
     let lines=pages.flatMap(page=>group(page,1).map(r=>r.text))
     song.credit=lines.filter(s=>/CCLI (?:Song|License)|^©|^For use solely/.test(s)).join(' · ')
-    song.artist=lines.slice(0,10).join(' ').match(/recording by ([^)]*)\)/i)?.[1]?.replace(/\s*\(feat\..*/i,'')||''
+    song.artist=recordingArtist(lines.slice(0,20).join('\n'))
     song.ccli=song.credit.match(/Song #\s*(\d+)/)?.[1]
     return song
   }finally{await doc.destroy()}
@@ -433,6 +433,7 @@ function checkChordGuide(part,reference,next){
 }
 function useLineGuide(lead,guide){
   if((lead.ccli&&guide.ccli)?lead.ccli!==guide.ccli:lead.title.toLowerCase()!==guide.title.toLowerCase())return 0
+  lead.artist||=guide.artist
   const inKey=body=>body.replace(token,(_,ch)=>'['+transpose(ch,guide.from,lead.from)+']')
   const intro=guide.parts[0]
   if(intro?.name==='Intro'&&!lead.parts.some(p=>p.name==='Intro')&&intro.body.replace(token,'').trim()===''&&/\[[^\]]*[A-G]/.test(intro.body)){
@@ -475,6 +476,7 @@ function useLineGuide(lead,guide){
 }
 function combine(text,lead){
   if(!lead.parts.some(p=>p.measures)||((lead.ccli&&text.ccli)?lead.ccli!==text.ccli:lead.title.toLowerCase()!==text.title.toLowerCase()))throw Error('Choose a lead sheet and ChordPro for the same song.')
+  text.artist||=lead.artist
   let matched=0,total=0
   for(let part of text.parts){
     const ref=lead.parts.find(p=>p.name===part.name)

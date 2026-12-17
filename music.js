@@ -77,6 +77,14 @@ function bars(line,meter) {
     return '['+(bar?'| ':'')+ch+']'
   })
 }
+function cleanArtist(value){
+  return String(value||'').replace(/\s+/g,' ').trim().replace(/\s*[-–—]\s*original key\s*:?\s*[A-G][#b♯♭]?m?\s*$/i,'').trim()
+}
+function recordingArtist(header){
+  const text=header.replace(/\s*\n\s*(?=[^()\n]*\))/g,' ')
+  const credit=text.match(/\b(?:recording by|recorded by|popularized by|artist\s*:)\s*([^)\n]{1,250})/i)?.[1]
+  return cleanArtist(credit?.replace(/\s*\(feat\..*/i,''))
+}
 function readText(text,file='Song'){
   const song=base(file.replace(/-chordpro-.*/i,'').replace(/\.[^.]+$/,''))
   let part,meta={},pending=''
@@ -117,7 +125,7 @@ function readText(text,file='Song'){
   song.parts=numberSections(song.parts.filter(p=>p.body))
   if(!song.parts.some(p=>/\[[^\]]*[A-G]/.test(p.body)))throw Error('No chords found. Choose a SongSelect ChordPro, chord PDF or lead PDF.')
   song.credit=[meta.artist,meta.ccli&&'CCLI Song # '+meta.ccli,meta.ccli_license&&'CCLI License # '+meta.ccli_license,meta.copyright&&'© '+meta.copyright,meta.footer].filter(Boolean).join(' · ')
-  song.artist=meta.subtitle?.match(/recording by (.+)\)$/i)?.[1]||meta.artist||''
+  song.artist=recordingArtist(meta.subtitle||meta.st||'')||cleanArtist(meta.artist)
   song.ccli=meta.ccli
   return song
 }

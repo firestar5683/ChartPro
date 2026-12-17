@@ -16,6 +16,33 @@ function fail(e){
 function option(parent,value,text=value){$(parent).add(new Option(text,value))}
 for(let key of ['C','C#','Db','D','Eb','E','F','F#','Gb','G','Ab','A','Bb','B'])for(let k of ['from','key','newKey'])option(k,key)
 const artist=$('artist')
+const artistInput=$('artistInput')
+function showArtist(){
+  artistInput.hidden=true
+  $('editArtist').hidden=false
+  $('editArtist').textContent=song.artist?'Edit':'Add Artist'
+  artist.hidden=!song.artist
+  if(artist.textContent!==song.artist){
+    artist.textContent=song.artist
+    artist.setAttribute('aria-expanded','false')
+  }
+  artistOverflow()
+}
+$('editArtist').onclick=()=>{
+  artist.hidden=$('editArtist').hidden=true
+  artistInput.hidden=false
+  artistInput.value=song.artist
+  artistInput.focus();artistInput.select()
+}
+artistInput.onkeydown=e=>{
+  if(e.key==='Escape')artistInput.value=song.artist
+  if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();artistInput.blur()}
+}
+artistInput.onblur=()=>{
+  const value=cleanArtist(artistInput.value)
+  if(value!==song.artist)change(()=>{song.artist=value;song.artistEdited=true})
+  else showArtist()
+}
 function artistOverflow(){
   const expanded=artist.getAttribute('aria-expanded')==='true'
   artist.disabled=!expanded&&artist.scrollWidth<=artist.clientWidth
@@ -41,13 +68,10 @@ function start(s,isSaved=false,pdf=null,bytes=null){
   original=bytes;originalView=false;both=false;focusNote=null;jumpPage=null
   $('sectionWarning').setAttribute('aria-expanded','false')
   song=s;preview=false;undos=[];redos=[];zoom=1
-  artist.textContent=String(song.artist||'').trim().replace(/\s*[-–—]\s*original key\s+[A-G][#b]?m?\s*$/i,'')
-  artist.setAttribute('aria-expanded','false')
-  $('artistRow').hidden=!artist.textContent
-  artistOverflow()
+  song.artist=cleanArtist(song.artist)
   song.id??=crypto.randomUUID()
   render();$('stage').scrollTop=0;document.querySelector('.arrange').scrollTop=0
-  if(stored&&song.hasLead&&!song.melody)send('readLead',{id:song.id})
+  if(stored&&song.hasLead&&(!song.melody||(!song.artist&&!song.artistEdited)))send('readLead',{id:song.id})
 }
 let stored=false,dirty=false,autosave,writing,pendingPDF,revision=0
 function saveLabel(){
@@ -135,6 +159,7 @@ function changeStyle(part,changes){
 }
 function render(){
   closeQuick()
+  showArtist()
   if(!song.acoustic)preview=false
   for(let k of ['title','from','key','meter','bpm'])$(k).value=song[k]
   for(let k of ['acoustic','custom','showTones','showSus','showInversions','chorusSpace'])$(k).checked=song[k]??(k==='showSus'||k==='showInversions'||k==='chorusSpace')
@@ -1480,17 +1505,22 @@ window.receive=async(action,data)=>{
       if(!data.bytes){if(originalView===true)showChart(preview);return status('Original PDF unavailable.')}
       original=Uint8Array.from(atob(data.bytes),c=>c.charCodeAt(0))
       if(originalView)draw()
-      if(!song.melody){
+      if(!song.melody||(!song.artist&&!song.artistEdited)){
         const project=song
         readPDF(original.slice(),'Original-lead-'+song.from+'.pdf').then(parsed=>{
           if(song!==project)return
+          if(!song.artist&&!song.artistEdited&&parsed.artist&&artistInput.hidden){
+            song.artist=parsed.artist
+            showArtist()
+          }
+          if(song.melody)return
           song.melody=parsed.melody||[]
           for(const p of song.parts){
             const source=parsed.parts.find(item=>item.name===p.name)
             if(source?.route)p.route={...source.route,...p.route}
           }
           updatePitch()
-        }).catch(()=>status('Could not estimate the melody. Set the highest note manually.'))
+        }).catch(()=>{if(song===project&&!song.melody)status('Could not estimate the melody. Set the highest note manually.')})
       }
       return
     }
@@ -1769,7 +1799,6 @@ function setupTransport(){
     if(host.hidden){host.hidden=false;offset()}
     const {duration,time,mode,playing,available}=state
     el('play').disabled=volume.disabled=!available
-    el('play').textContent=playing?'Ⅱ':'▶'
     el('play').setAttribute('aria-label',playing?'Pause':'Play')
     for(const id of ['repeat','loop']){
       el(id).setAttribute('aria-pressed',String(mode===id))

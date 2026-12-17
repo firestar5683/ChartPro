@@ -106,8 +106,12 @@ const full='G2 A(4) G2/B D/F# Am7 Ebmaj7 Cadd9 Fsus F#7sus4 Bdim7 [G2] <Am7/E>'
 assert.equal(chartChords(full),'G Asus G/B D/F# Am Eb C Fsus F#sus Bdim [G] <Am/E>')
 assert.equal(chartChords(full,true),full)
 const pair={...base('Song'),key:'D',from:'D',parts:[{name:'Verse 2',body:'[| G2]first, next [| A(4)]one, the\n[| G2/B]last.'}]}
-const guide={...base('Song'),parts:[{name:'Verse 2',body:'first\nnext one\nthe last'}]}
+assert.equal(recordingArtist('Title\n(based on the recording by Example\nBand – original key B)'),'Example Band')
+assert.equal(recordingArtist('Words and Music by Writer'),'')
+assert.equal(recordingArtist('Artist: Example Band\nTempo - 88'),'Example Band')
+const guide={...base('Song'),artist:'Example Band',parts:[{name:'Verse 2',body:'first\nnext one\nthe last'}]}
 assert.equal(useLineGuide(pair,guide),1)
+assert.equal(pair.artist,'Example Band')
 assert.equal(pair.parts[0].body,'[| G2]first,\nnext [| A(4)]one,\nthe [| G2/B]last.')
 const simpleWord=docx(layout(pair))
 assert.ok(simpleWord.includes('| G/B')&&simpleWord.includes('| Asus')&&simpleWord.includes('Next'))
