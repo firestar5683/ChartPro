@@ -890,7 +890,7 @@ function quickDisplay(mode){
   $('quickLyrics').setAttribute('aria-pressed',String(mode==='lyrics'))
   for(const line of draft)line.row.classList.toggle('currentLine',line===l)
   $('quickInfo').textContent='Line '+(draft.indexOf(l)+1)+' · '+({
-    chords:'Enter adds a measure · Esc exits',
+    chords:'Enter adds a measure · S new section · Esc exits',
     lyrics:'Enter moves to the next line · Esc exits',
     ready:'M measures · L lyrics · S section · ↑ ↓ change lines'
   })[mode]
@@ -994,6 +994,18 @@ $('quickChords').onclick=()=>quickMode('chords')
 $('quickLyrics').onclick=()=>quickMode('lyrics')
 $('quickMeasure').onkeydown=e=>{
   if(e.isComposing||browseMeasure(e))return
+  if(e.key.toLowerCase()==='s'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    const {value,selectionStart,selectionEnd}=e.target
+    const selected=selectionStart===0&&selectionEnd===value.length
+    if(!selected&&validChordInput(value.slice(0,selectionStart)+e.key+value.slice(selectionEnd)))return
+    e.preventDefault()
+    if(e.repeat)return
+    if(value.trim()&&!(selected&&quick.replacing)){
+      enterMeasure()
+      if(e.target.value)return
+    }
+    return promptSection()
+  }
   if(e.key==='Enter'){e.preventDefault();if(!e.repeat)enterMeasure()}
   if(e.key==='Escape'){e.preventDefault();e.target.value='';quickMode('ready')}
   if(['ArrowDown','ArrowUp'].includes(e.key)){
