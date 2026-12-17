@@ -292,7 +292,7 @@ function useLineGuide(lead,guide){
     part.body=aligned
     count++
   }
-  if(count)lead.note='Matched SongSelect lyric lines to the lead sheet. Review pickups and repeats.'
+  if(count)lead.note=''
   return count
 }
 function combine(text,lead){

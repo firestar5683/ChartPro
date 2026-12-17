@@ -16,6 +16,8 @@ function option(parent,value,text=value){$(parent).add(new Option(text,value))}
 for(let key of ['C','C#','Db','D','Eb','E','F','F#','Gb','G','Ab','A','Bb','B'])for(let k of ['from','key'])option(k,key)
 function start(s){
   if(!s||!Array.isArray(s.parts)||!Array.isArray(s.order)||![...s.parts,...s.order].every(p=>typeof p.name==='string'&&typeof p.body==='string')||![s.from,s.key].every(n=>/^[A-G][b#]?$/.test(n))||typeof s.title!=='string')throw Error('Invalid chart project.')
+  s.unused??=[]
+  if(!Array.isArray(s.unused)||!s.unused.every(r=>r&&['parts','order'].includes(r.k)&&Number.isInteger(r.i)&&typeof r.part?.name==='string'&&typeof r.part.body==='string'))throw Error('Invalid unused sections.')
   document.body.classList.remove('empty')
   song=s;preview=false;undos=[];zoom=1
   song.id??=crypto.randomUUID()
@@ -43,6 +45,7 @@ function render(){
   $('capo').replaceChildren()
   for(let i=0;i<=11;i++)option('capo',i,'ACOUSTIC: '+chartKey(song,true,i)+' (Capo '+i+')')
   $('capo').value=song.capo
+  $('export').textContent=song.acoustic?'Export Band/Acoustic':'Export Band'
   $('pairHint').hidden=!song.acoustic
   $('capo').hidden=!song.acoustic
   $('capo').style.display=song.acoustic?'block':'none'
@@ -75,7 +78,7 @@ function render(){
         openEdit(k,i)
         $('partName').select()
       },'rename')
-      const remove=button('Remove '+p.name+(k==='order'?' from order':''),'',()=>change(()=>song[k].splice(i,1)),'trash')
+      const remove=button('Remove '+p.name+(k==='order'?' from order':''),'',()=>removeSection(k,i),'trash')
       remove.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>'
       row.dataset.index=i
       row.onpointerdown=e=>{
@@ -84,8 +87,28 @@ function render(){
       box.append(row)
     })
   }
+  $('unusedPanel').hidden=!song.unused.length
+  $('unused').replaceChildren()
+  song.unused.forEach(({part,k,i},index)=>{
+    const row=document.createElement('button')
+    row.className='restore'
+    row.textContent=part.name+(k==='order'?' · Custom order':'')
+    row.title='Restore '+part.name
+    const label=document.createElement('span')
+    label.textContent='↶ Restore'
+    row.append(label)
+    row.onclick=()=>change(()=>{
+      song.unused.splice(index,1)
+      song[k].splice(i,0,part)
+      if(k==='order')song.custom=true
+    })
+    $('unused').append(row)
+  })
   area.scrollTop=scroll
   draw()
+}
+function removeSection(k,i){
+  change(()=>song.unused.unshift({k,i,part:song[k].splice(i,1)[0]}))
 }
 function move(k,i,j){if(i!==j)change(()=>song[k].splice(j,0,...song[k].splice(i,1)),j)}
 function addCopy(i,j=song.order.length){change(()=>song.order.splice(j,0,{...clone(song.parts[i]),page:false}),j)}
@@ -198,7 +221,7 @@ function draw(){
   $('guitar').className=preview?'active':''
   $('guitar').hidden=!song.acoustic
   $('summary').textContent=preview?$('capo').selectedOptions[0]?.text:song.key+'  ·  '+song.meter+(song.bpm?'  ·  '+song.bpm+' BPM':'')
-  $('note').textContent=song.note||'Click a section to edit or drag it to reorder.'
+  $('note').textContent=song.note?.startsWith('Matched SongSelect lyric lines')?'':song.note||''
   const sheet=$('paper')
   sheet.replaceChildren();sheet.classList.remove('warning')
   $('export').disabled=$('word').disabled=!active().length
@@ -308,7 +331,7 @@ $('edit').onclose=()=>{
     }
     change(()=>{if(k==='parts'&&song.custom&&i===song.parts.length)song.order.push(clone(p));song[k][i]=p},i)
   }else if(action==='duplicate')change(()=>song[k].splice(i+1,0,{...clone(song[k][i]),page:false}),i+1)
-  else if(action==='delete')change(()=>song[k].splice(i,1))
+  else if(action==='delete')removeSection(k,i)
 }
 $('delete').onclick=()=>$('edit').close('delete')
 $('duplicate').onclick=()=>$('edit').close('duplicate')
@@ -327,7 +350,6 @@ function exportFiles(word=false){
 }
 $('word').onclick=()=>exportFiles(true)
 $('export').onclick=()=>exportFiles()
-$('help').onclick=()=>$('guide').showModal()
 $('library').onclick=()=>send('library')
 $('chooseFolder').onclick=$('welcomeChoose').onclick=()=>send('chooseFolder')
 $('skipFolder').onclick=()=>$('welcome').close()

@@ -1,13 +1,15 @@
 const editScale=1.5
 let draft,picked,lineAnchor
 const selectedLines=new Set()
+const textMarks=['strong','plain','flipItalic','underline']
+const noteMarks={bold:'symbols',typed:'typed',plain:'normalNotes',italic:'italicNotes',underline:'underlineNotes'}
 function splitSymbol(t){
   if(t.startsWith('<'))return {name:t.replace(/^<|>$/g,''),mark:t.endsWith('>')?'ring':'push'}
   if(t.startsWith('['))return {name:t.slice(1,-1),mark:'stop'}
   return {name:t,mark:''}
 }
 function symbolText(t,full=false){
-  if(t.bar)return !full&&t.name===':||'?repeatEnd:t.name
+  if(t.bar)return t.name
   const name=full?(t.original||transpose(t.name,chartKey(song,preview),song.from)):t.name
   if(t.mark==='ring')return '<'+name+'>'
   if(t.mark==='stop')return '['+name+']'
@@ -20,9 +22,13 @@ function makeLine({raw='',chords='',lyrics='',meters=[],cues=[],lineNo,originals
   for(const m of chords.matchAll(/( *)([|:]+|[^ |:]+)/g)){
     const name=m[2].replace(/@$/,'')
     const original=chordSpans(name).length?originals[ordinal++]:null
-    symbols.push({...splitSymbol(name),typed:!!emphasis?.typed?.includes(symbols.length),bold:!!emphasis?.symbols?.includes(symbols.length),original:original?splitSymbol(original).name:null,gap:m[1].length,hold:m[2].endsWith('@'),bar:/^[|:]/.test(name)})
+    const style={}
+    for(const [key,field] of Object.entries(noteMarks))style[key]=!!emphasis?.[field]?.includes(symbols.length)
+    symbols.push({...splitSymbol(name),...style,original:original?splitSymbol(original).name:null,gap:m[1].length,hold:m[2].endsWith('@'),bar:/^[|:]/.test(name)})
   }
-  return {raw,symbols,lyrics,strong:emphasis?.lyrics||[],cues:[...cues,...meters],lineNo,bold:raw.startsWith('!'),dirty:lineNo==null}
+  const format={}
+  for(const key of textMarks)format[key]=emphasis?.[key==='strong'?'lyrics':key]||[]
+  return {raw,symbols,lyrics,...format,cues:[...cues,...meters],lineNo,bold:raw.startsWith('!'),dirty:lineNo==null}
 }
 function editedSection(){
   const touched=new Set(draft.filter(l=>l.dirty).map(l=>l.lineNo))
@@ -32,23 +38,27 @@ function editedSection(){
     if(prev?.lineNo===l.lineNo&&prev?.bold!==l.bold)touched.add(l.lineNo)
   }
   for(const [i,l] of draft.entries()){
-    const symbols=l.symbols.flatMap((t,i)=>t.bold?[i]:[])
-    const typed=l.symbols.flatMap((t,i)=>t.typed?[i]:[])
-    const marked=symbols.length||l.strong.length||typed.length
+    const format={}
+    for(const [key,field] of Object.entries(noteMarks)){
+      const indices=l.symbols.flatMap((t,i)=>t[key]?[i]:[])
+      if(indices.length)format[field]=indices
+    }
+    for(const key of textMarks)if(l[key].length)format[key==='strong'?'lyrics':key]=l[key]
+    const marked=Object.keys(format).length
     if(!touched.has(l.lineNo)){
-      if(marked)emphasis[lines.length+l.before.length]={symbols,lyrics:l.strong,typed}
+      if(marked)emphasis[lines.length+l.before.length]=format
       if(l.lineNo!==draft[i-1]?.lineNo)lines.push(...l.before,(l.bold?'!':'')+l.raw.replace(/^!/,''))
       continue
     }
     const top=l.symbols.map(t=>' '.repeat(t.gap)+symbolText(t,true)+(t.hold?'@':'')).join('')
     if(!top.trim()&&!l.lyrics.trim())continue
     for(const cue of l.cues)if(cue.text.trim())lines.push('^'+(cue.bar+1)+' '+cue.text.trim())
-    if(marked)emphasis[lines.length]={symbols,lyrics:l.strong,typed}
+    if(marked)emphasis[lines.length]=format
     lines.push((l.bold?'!':'')+'[['+top+']]'+cleanLyrics(l.lyrics))
   }
   return {emphasis:Object.keys(emphasis).length?emphasis:undefined,name:$('partName').value.trim(),body:lines.join('\n'),bold:$('bold').checked,italic:$('italic').checked,page:$('page').checked}
 }
-function editorHint(text='Drag chords for spacing or between lines. Drag cues to another measure. Select lyrics and press ⌘B to bold.'){
+function editorHint(text='Drag chords for spacing or between lines. Drag cues to another measure. Use ⌘B, ⌘I or ⌘U to toggle formatting.'){
   $('editHint').textContent=text
   $('editHint').classList.toggle('error',!!arguments.length)
 }
@@ -91,8 +101,11 @@ function repeatSpan(){
   const lines=draft.filter(l=>l.symbols?.length&&(!selectedLines.size||selectedLines.has(l)))
   if(!lines.length)return
   const first=lines[0],last=lines.at(-1)
+  const markedStart=lines.find(l=>l.symbols.some(t=>t.name==='||:'))
+  const markedEnd=lines.findLast(l=>l.symbols.some(t=>t.name===':||'))
+  if(markedStart&&markedEnd)return {first:markedStart,last:markedEnd,start:markedStart.symbols.find(t=>t.name==='||:'),end:markedEnd.symbols.findLast(t=>t.name===':||'),marked:true}
   const start=first.symbols.find(s=>s.bar),end=last.symbols.at(-1)
-  return {first,last,start,end,marked:start?.name==='||:'&&end.name===':||'}
+  return {first,last,start,end,marked:false}
 }
 function toggleRepeat(){
   const span=repeatSpan()
@@ -103,10 +116,33 @@ function toggleRepeat(){
     first.symbols[0].gap=1
     first.symbols.unshift({name:'||:',gap:0,bar:true})
   }
-  if(marked)last.symbols.pop()
+  if(marked)clearRepeatEnd(last,end)
   else if(end.bar)end.name=':||'
   else last.symbols.push({name:':||',bar:true,gap:6})
   first.dirty=last.dirty=true
+  paintEditor()
+}
+function clearRepeatEnd(l,end){
+  if(end===l.symbols.at(-1))l.symbols.pop()
+  else end.name='|'
+}
+function moveRepeat(l,marker,drop){
+  const targets=cueTargets(),opening=marker.name==='||:'
+  const anchor=targets.findIndex(a=>a.l===l&&(opening?a.t===marker:l.symbols[barBounds(l,a.t).end]===marker))
+  const dest=targets.findIndex(a=>a.t===drop.t)
+  if(anchor<0||dest<0||anchor===dest)return
+  const crossed=targets.slice(Math.min(anchor,dest),Math.max(anchor,dest)+1)
+  if(crossed.some(({l,t},i)=>i>0&&repeatBar(t.name)&&t!==marker))return
+  if(opening){
+    marker.name='|'
+    drop.t.name='||:'
+  }else{
+    clearRepeatEnd(l,marker)
+    const next=drop.l.symbols[barBounds(drop.l,drop.t).end]
+    if(next)next.name=':||'
+    else drop.l.symbols.push({name:':||',bar:true,gap:6})
+  }
+  l.dirty=drop.l.dirty=true
   paintEditor()
 }
 function selectLine(l,range=false,add=false){
@@ -125,8 +161,7 @@ function selectSymbol(l,t){
   selectedLines.clear()
   lineAnchor=null
   picked={l,t}
-  $('earlier').textContent='← Space'
-  $('later').textContent='Space →'
+  $('earlier').hidden=$('later').hidden=true
   $('cutChord').textContent='Remove chord'
   for(const k of ['ring','push','stop','hold','cutChord','earlier','later','beat4']){
     $(k).disabled=!t
@@ -164,39 +199,65 @@ function partialSelection(){
   if(t){
     const {start,end}=barBounds(l,t)
     const notes=l.symbols.slice(Math.max(0,start),end)
-    return {l,notes,bold:notes.every(n=>n.bold)}
+    return {l,notes,bold:notes.every(n=>(l.heavy||n.bold)&&!n.plain)}
   }
   const indices=l.input&&!selectedLines.size&&selectedText(l)
-  if(indices?.length)return {l,indices,bold:indices.every(i=>l.strong.includes(i))}
+  if(indices?.length)return {l,indices,bold:indices.every(i=>(l.heavy||l.strong.includes(i))&&!l.plain.includes(i))}
 }
 function updatePartialBold(){
   const button=$('partialBold'),target=partialSelection()
-  button.disabled=!target||!!target.l.heavy
+  button.disabled=!target
   button.textContent=(target?.bold?'Unbold ':'Bold ')+(target?.notes?'measure':'text')
   button.classList.toggle('active',!!target?.bold)
 }
-function togglePartialBold(){
-  const target=partialSelection()
-  if(!target||target.l.heavy)return
-  const {l,indices,notes,bold}=target
-  l.dirty=true
-  if(notes){
-    for(const n of notes)n.bold=!bold
-    positionLine(l)
-  }else{
-    const marks=new Set(l.strong)
-    for(const i of indices)bold?marks.delete(i):marks.add(i)
-    l.strong=[...marks].sort((a,b)=>a-b)
-    paintWords(l)
+function toggleFormat(key){
+  const targets=selectedLines.size?[...selectedLines].map(l=>({l,notes:l.symbols,indices:Array.from({length:l.lyrics.length},(_,i)=>i)})):[partialSelection()].filter(Boolean)
+  if(!targets.length)return
+  const enabled=!targets.every(({l,notes,indices})=>{
+    const notesOn=notes?.every(t=>key==='b'?(l.heavy||t.bold)&&!t.plain:key==='i'?t.italic:t.underline)
+    const textOn=indices?.every(i=>key==='b'?(l.heavy||l.strong.includes(i))&&!l.plain.includes(i):
+      key==='i'?!!l.slant!==l.flipItalic.includes(i):l.underline.includes(i))
+    return notesOn!==false&&textOn!==false
+  })
+  for(const {l,notes,indices} of targets){
+    l.dirty=true
+    for(const t of notes||[]){
+      if(key==='b'){t.bold=enabled&&!l.heavy;t.plain=!enabled&&l.heavy}
+      else t[key==='i'?'italic':'underline']=enabled
+    }
+    if(indices?.length){
+      function set(field,on){
+        const marks=new Set(l[field])
+        for(const i of indices)on?marks.add(i):marks.delete(i)
+        l[field]=[...marks].sort((a,b)=>a-b)
+      }
+      if(key==='b'){set('strong',enabled&&!l.heavy);set('plain',!enabled&&l.heavy)}
+      if(key==='i')set('flipItalic',enabled!==!!l.slant)
+      if(key==='u')set('underline',enabled)
+      paintWords(l)
+      if(!selectedLines.size){
+        const range=document.createRange()
+        let offset=0
+        for(const child of l.input.childNodes){
+          const node=child.firstChild||child,end=offset+node.length
+          if(indices[0]>=offset&&indices[0]<end)range.setStart(node,indices[0]-offset)
+          if(indices.at(-1)<end){range.setEnd(node,indices.at(-1)+1-offset);break}
+          offset=end
+        }
+        const selection=window.getSelection()
+        selection.removeAllRanges();selection.addRange(range)
+      }
+    }
     positionLine(l)
   }
   updatePartialBold()
 }
 function paintWords(l){
   l.input.replaceChildren()
-  for(const {t,b} of lyricPieces(l.lyrics,l.strong)){
-    if(b)editorElement(l.input,'b','',t)
-    else l.input.append(t)
+  for(const {t,b,i,u} of lyricPieces(l.lyrics,l.strong,l.heavy,l.slant,l)){
+    if(b===!!l.heavy&&i===!!l.slant&&!u){l.input.append(t);continue}
+    const node=editorElement(l.input,b?'b':'span','',t)
+    Object.assign(node.style,{fontWeight:b?'bold':'normal',fontStyle:i?'italic':'normal',textDecoration:u?'underline':'none'})
   }
 }
 function highlight(l){
@@ -227,14 +288,23 @@ function keepNextPosition(l,t,before){
 }
 function positionLine(l){
   const px=(text)=>width(text,12,l.heavy)*editScale
-  const textWidth=lyricPieces(l.lyrics,l.strong,l.heavy).reduce((sum,r)=>sum+width(r.t,12,r.b,l.slant),0)*editScale
+  const offset=l.symbols[0]?.prefix&&!l.symbols[0].gap?width('||: ',12,true)*editScale:0
+  l.input.style.marginLeft=parseFloat(l.track.style.marginLeft)+offset+'px'
+  l.input.style.width=l.max-offset+'px'
+  const textWidth=offset+lyricPieces(l.lyrics,l.strong,l.heavy,l.slant,l).reduce((sum,r)=>sum+width(r.t,12,r.b,r.i),0)*editScale
   let x=0
   for(const t of l.symbols){
     x+=px(' ')*t.gap
-    const heavy=l.heavy||t.bold||repeatBar(t.name)
+    const heavy=repeatBar(t.name)||(l.heavy||t.bold)&&!t.plain
+    t.el.style.fontStyle=t.italic?'italic':'normal'
+    t.el.style.textDecoration=t.underline?'underline':'none'
     t.el.style.fontWeight=heavy?'bold':'normal'
-    const w=width(symbolText(t),12,heavy)*editScale
-    if(t.name===':||')x=Math.max(x,Math.min(textWidth+px(' '),l.max-w))
+    const w=width(t.prefix?'|':symbolText(t),12,heavy)*editScale
+    if(t.prefix){
+      t.prefix.style.left=x+'px'
+      x+=width('||: ',12,true)*editScale
+    }
+    if(t.name===':||'&&t===l.symbols.at(-1))x=Math.max(x,Math.min(textWidth+px(' '),l.max-w))
     t.x=x
     t.el.style.left=x+'px'
     if(!t.bar)t.el.style.width=Math.max(10,w+1)+'px'
@@ -257,8 +327,7 @@ function selectCue(l,c){
   selectSymbol(l,null)
   picked.cue=c
   const targets=cueTargets(),i=targets.findIndex(a=>a.l===l&&a.bar===c.bar)
-  $('earlier').textContent='← Measure'
-  $('later').textContent='Measure →'
+  $('earlier').hidden=$('later').hidden=false
   $('cutChord').textContent='Remove cue'
   $('earlier').disabled=i<1
   $('later').disabled=i<0||i===targets.length-1
@@ -278,9 +347,9 @@ function moveCue(destination){
 }
 function grabCue(e,l,c){
   if(e.button!==0||!e.isPrimary)return
-  const el=e.currentTarget,hold=el===c.above
+  const el=e.currentTarget,hold=el===c.above,repeat=repeatBar(c.name)
   const targets=hold?draft.flatMap(l=>l.symbols.filter(t=>!t.bar&&chordSpans(t.name).length).map(t=>({l,t}))):cueTargets()
-  if(!hold)el.focus({preventScroll:true})
+  if(!hold&&!repeat)el.focus({preventScroll:true})
   const origin=el.getBoundingClientRect(),style=el.style.cssText
   el.setPointerCapture(e.pointerId)
   let target,moved=false
@@ -296,7 +365,7 @@ function grabCue(e,l,c){
     ev.preventDefault()
     if(!moved){
       moved=true
-      if(hold)selectSymbol(l,null)
+      if(hold||repeat)selectSymbol(l,null)
       else el.setSelectionRange(0,0)
       el.classList.add('sliding')
     }
@@ -329,6 +398,7 @@ function grabCue(e,l,c){
     const drop=target
     clearTarget()
     if(ev.type!=='pointerup'||!drop)return
+    if(repeat)return moveRepeat(l,c,drop)
     if(hold){
       if(drop.t.hold)return
       c.hold=false
@@ -398,7 +468,15 @@ function paintEditor(focus){
     track.style.marginTop=22*(Math.max(0,...Object.values(barCount))+Number(hasHold))+'px'
     l.tint=editorElement(track,'div','groupTint')
     for(const t of l.symbols){
-      const el=t.el=editorElement(track,t.bar?'span':'input','symbol',symbolText(t))
+      t.prefix=t.name==='||:'?editorElement(track,'span','symbol','||:'):null
+      const el=t.el=editorElement(track,t.bar?'span':'input','symbol',t.prefix?'|':symbolText(t))
+      if(repeatBar(t.name)){
+        const handle=t.prefix||el
+        handle.classList.add('repeatHandle')
+        handle.title=t.prefix?'Drag to the first measure to repeat':'Drag to the last measure to repeat'
+        handle.onpointerdown=e=>grabCue(e,l,t)
+        if(!t.prefix)continue
+      }
       if(t.hold){
         t.above=editorElement(track,'span','above hold','@')
         t.above.title='Drag to another chord'
@@ -443,9 +521,17 @@ function paintEditor(focus){
       document.execCommand('insertText',false,e.clipboardData.getData('text/plain').replace(/[\r\n]+/g,' '))
     }
     words.oninput=()=>{
-      l.dirty=true;l.lyrics='';l.strong=[]
+      l.dirty=true;l.lyrics=''
+      for(const key of textMarks)l[key]=[]
       for(const node of words.childNodes){
-        if(node.nodeName==='B')for(let j=0;j<node.textContent.length;j++)l.strong.push(l.lyrics.length+j)
+        const style=node.style
+        for(let j=0;j<node.textContent.length;j++){
+          const i=l.lyrics.length+j
+          if(style?.fontWeight==='bold'&&!l.heavy)l.strong.push(i)
+          if(style?.fontWeight==='normal'&&l.heavy)l.plain.push(i)
+          if(style?.fontStyle&&(style.fontStyle==='italic')!==!!l.slant)l.flipItalic.push(i)
+          if(style?.textDecorationLine==='underline')l.underline.push(i)
+        }
         l.lyrics+=node.textContent
       }
       positionLine(l)
@@ -453,13 +539,12 @@ function paintEditor(focus){
     words.onblur=()=>{
       const clean=cleanLyrics(l.lyrics)
       if(clean!==l.lyrics){
-        const marks=new Set(l.strong)
-        l.strong=[]
+        const positions=new Map()
         for(let i=0,j=0;i<l.lyrics.length;i++){
           if(l.lyrics[i]!==clean[j]&&!(/[–—]/.test(l.lyrics[i])&&clean[j]===' '))continue
-          if(marks.has(i))l.strong.push(j)
-          j++
+          positions.set(i,j++)
         }
+        for(const key of textMarks)l[key]=l[key].filter(i=>positions.has(i)).map(i=>positions.get(i))
         l.lyrics=clean
         paintWords(l)
         positionLine(l)
@@ -700,7 +785,7 @@ function setupEditor(){
     if(!old){const input=l.cues.at(-1).el;input.focus();input.select()}
   }
   $('partialBold').onmousedown=e=>e.preventDefault()
-  $('partialBold').onclick=togglePartialBold
+  $('partialBold').onclick=()=>toggleFormat('b')
   document.addEventListener('selectionchange',()=>{
     if($('edit').open&&picked)updatePartialBold()
   })
@@ -712,15 +797,20 @@ function setupEditor(){
       for(const l of draft)l.bold=true
     }
     const bold=!lines.every(l=>l.bold)
-    for(const l of lines)l.bold=bold
+    for(const l of lines){
+      l.bold=bold
+      l.strong=[];l.plain=[]
+      for(const t of l.symbols)t.bold=t.plain=false
+    }
     paintEditor()
   }
   for(const id of ['bold','italic','partName'])$(id).oninput=()=>paintEditor()
   $('edit').addEventListener('keydown',e=>{
-    if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='b'){
+    const key=e.key.toLowerCase()
+    if((e.metaKey||e.ctrlKey)&&['b','u','i'].includes(key)&&e.target!==$('partName')){
       e.preventDefault()
-      if(selectedLines.size)$('lineBold').click()
-      else togglePartialBold()
+      if(key==='b'&&selectedLines.size)$('lineBold').click()
+      else toggleFormat(key)
     }
     if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target!==$('partName'))e.preventDefault()
   })

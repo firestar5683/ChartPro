@@ -34,7 +34,6 @@ function asSpacedText(runs,start,b,italic){
   }
   return withMarks(s,holds)
 }
-const repeatEnd=':|| (REPEAT)'
 const repeatBar=t=>t==='||:'||t===':||'
 function chartChords(s,showTones=false,showSus=true,showInversions=true){
   if(!showInversions)s=s.replace(/([A-G][^\s|/:>\]@]*)\/[A-G][b#]?(?=$|[\s|:>\]@])/g,'$1')
@@ -55,12 +54,15 @@ function cleanLyrics(text){
   return text.replace(/(?<=[\p{L}\p{N}])[–—](?=[\p{L}\p{N}])/gu,' ')
     .replace(/(?<![\p{L}\p{N}-])['‘’]|['‘’](?![\p{L}\p{N}])|[.,;:!?…“”„"«»¡¿–—()，。！？；：]/gu,'')
 }
-function lyricPieces(text,indices=[],bold=false){
+function lyricPieces(text,indices=[],bold=false,italic=false,format={}){
   const marks=new Set(indices),pieces=[]
-  for(let i=0;i<text.length;i++){
-    const b=!!bold||marks.has(i)
-    if(pieces.at(-1)?.b===b)pieces.at(-1).t+=text[i]
-    else pieces.push({t:text[i],b})
+  for(let n=0;n<text.length;n++){
+    const b=!!(bold||marks.has(n))&&!format.plain?.includes(n)
+    const i=!!italic!==!!format.flipItalic?.includes(n)
+    const u=!!format.underline?.includes(n)
+    const last=pieces.at(-1)
+    if(last?.b===b&&last.i===i&&last.u===u)last.t+=text[n]
+    else pieces.push({t:text[n],b,i,u})
   }
   return pieces
 }
@@ -122,7 +124,7 @@ function layout(song,acoustic=false,capture){
       const originalTop=manual?.[1]
       if(manual){
         let index=0
-        manual[1]=originalTop.replace(/[|:]+|[^\s|:]+/g,symbol=>{
+        manual[1]=originalTop.replace(/\|\|:\s+\|(?![|:])/g,'||:').replace(/[|:]+|[^\s|:]+/g,symbol=>{
           const typed=emphasis?.typed?.includes(index)
           index++
           return typed?symbol:chartChords(symbol,song.showTones,song.showSus,song.showInversions)
@@ -169,11 +171,10 @@ function layout(song,acoustic=false,capture){
         }
         const end=chord.at(-1)
         if(end?.t===':||'){
-          end.t=repeatEnd
           end.b=true
-          end.x=Math.max(end.x,Math.min(lx+width(' '),464-width(repeatEnd,12,true)))
+          end.x=Math.max(end.x,Math.min(lx+width(' '),464-width(end.t,12,true)))
         }
-        const bars=chord.filter(r=>/^[|:]/.test(r.t)&&r!==labelRun)
+        const bars=chord.filter(r=>/^[|:]/.test(r.t)&&r!==labelRun&&!r.repeatStart)
         const annotations=[]
         for(let [i,left] of bars.slice(0,-1).entries()){
           const right=bars[i+1]
@@ -219,22 +220,30 @@ function layout(song,acoustic=false,capture){
         const start=Math.max(lx,cx)
         const {text:symbols,holds}=splitMarks(manual[1]),words=manual[2]
         let ordinal=0
-        let startX=start,symbolIndex=0
+        let startX=start,symbolIndex=0,prefixWidth=0
         for(const m of symbols.matchAll(/[|:]+|[^\s|:]+/g)){
-          const x=Math.max(start+width(symbols.slice(0,m.index),12,b),startX)
+          let x=Math.max(start+width(symbols.slice(0,m.index),12,b)+prefixWidth,startX)
           const text=transpose(m[0],song.from,target)
-          const heavy=b||repeatBar(text)||!!emphasis?.symbols?.includes(symbolIndex)
+          const heavy=repeatBar(text)||!!(b||emphasis?.symbols?.includes(symbolIndex))&&!emphasis?.normalNotes?.includes(symbolIndex)
+          const italic=!!emphasis?.italicNotes?.includes(symbolIndex),underline=!!emphasis?.underlineNotes?.includes(symbolIndex)
           symbolIndex++
-          const r=run(x,text,heavy)
+          if(text==='||:'&&!capture){
+            const marker=run(x,text,true)
+            marker.repeatStart=true
+            chord.push(marker)
+            x+=width('||: ',12,true)
+            prefixWidth+=width('||: |',12,true)-width('||:',12,b)
+          }
+          const r=run(x,text==='||:'&&!capture?'|':text,heavy,italic,underline)
           if(chordSpans(text).length&&holds.includes(ordinal++))r.holds=[0]
           chord.push(r)
-          cx=x+width(text+' ',12,heavy)
+          cx=x+width(r.t+' ',12,heavy,italic)
           startX=cx
         }
-        lx=start
-        for(const piece of lyricPieces(words,emphasis?.lyrics,b)){
-          lyric.push(run(lx,piece.t,piece.b,chorus))
-          lx+=width(piece.t,12,piece.b,chorus)
+        lx=start+(symbols.startsWith('||:')?width('||: ',12,true):0)
+        for(const piece of lyricPieces(words,emphasis?.lyrics,b,chorus,emphasis)){
+          lyric.push(run(lx,piece.t,piece.b,piece.i,piece.u))
+          lx+=width(piece.t,12,piece.b,piece.i)
         }
         if(!capture&&Math.max(lx,cx)>464)throw Error('Manual line too wide in '+part.name+'. Add a line or shorten the spacing.')
         finish();first=false

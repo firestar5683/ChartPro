@@ -172,3 +172,10 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 .chordTrack.receiving :is(.symbol,.groupTint,.above){visibility:hidden}
 .transferPreview{position:absolute;top:4px;left:0;color:#154940;line-height:26px;pointer-events:none;white-space:pre}
 .transferPreview .landing{color:white;background:var(--ink);border-radius:3px;box-shadow:0 0 0 3px var(--ink)}
+
+#unusedPanel{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+#unusedPanel .cap{margin-bottom:6px}
+.restore{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;border:0;color:#506163;gap:6px}
+.restore span{color:var(--ink);font-size:12px;white-space:nowrap}
+.scoreLine .repeatHandle{color:var(--ink);font-weight:bold;cursor:grab;touch-action:none;background:#e4f4ed;border-radius:3px}
+.scoreLine .repeatHandle.sliding{position:fixed;z-index:10;cursor:grabbing;color:white;background:var(--ink);box-shadow:0 0 0 3px var(--ink)}

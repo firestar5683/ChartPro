@@ -223,8 +223,8 @@ for(const acoustic of [false,true]){
   layout(styled,acoustic,r=>captured.push(r))
   const [cue,chords,lyrics]=pages[0].slice(2).map(r=>r.runs)
   assert.equal(cue[0].t,'(BUILDING)')
-  assert.deepEqual(chords.map(r=>r.t),['||:',acoustic?'Bb':'C','|',acoustic?'F':'G',acoustic?'C':'D',':|| (REPEAT)'])
-  assert.deepEqual(chords.map(r=>!!r.b),[true,false,true,true,true,true])
+  assert.deepEqual(chords.map(r=>r.t),['||:','|',acoustic?'Bb':'C','|',acoustic?'F':'G',acoustic?'C':'D',':||'])
+  assert.deepEqual(chords.map(r=>!!r.b),[true,true,false,true,true,true,true])
   assert.deepEqual(lyrics.slice(-2).map(r=>[r.t,r.b,r.i]),[['One last ',false,true],['word',true,true]])
   assert.ok(docx(pages).includes('<w:b/><w:i/><w:sz w:val="24"/></w:rPr><w:t xml:space="preserve">word</w:t>'))
   const restored=makeLine(captured[0])
@@ -256,3 +256,12 @@ for(const acoustic of [false,true]){
   assert.deepEqual(layout(filtered,acoustic)[0][2].runs.map(r=>r.t),acoustic?['|','A','A2','|','F','Fsus/A','|']:['|','B','B2','|','G','Gsus/B','|'])
 }
 console.log('Typed chord overrides, inversion filtering, rhythmic slashes and capo passed.')
+
+const toggles={...base('Toggles'),parts:[{name:'Chorus 1',bold:true,body:'[[||: G      :||]]Ab',
+  emphasis:{0:{plain:[0],flipItalic:[0],underline:[0],normalNotes:[1],italicNotes:[1],underlineNotes:[1]}}}]}
+const [topRow,bottomRow]=layout(toggles)[0].slice(2).map(r=>r.runs)
+assert.deepEqual(topRow.map(r=>r.t),['||:','|','G',':||'])
+assert.equal(topRow[1].x,bottomRow[2].x)
+assert.deepEqual([...bottomRow.slice(2),topRow[2]].map(({b,i,u})=>[b,i,u]),[[false,false,true],[true,true,false],[false,true,true]])
+assert.ok(docx(layout(toggles)).includes('<w:i/><w:u w:val="single"/>'))
+console.log('Independent repeat signs and inherited formatting overrides passed.')
