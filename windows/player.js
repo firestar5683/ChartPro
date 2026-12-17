@@ -1,4 +1,4 @@
-const {BrowserWindow,Menu,session,net,shell}=require('electron')
+const {BrowserWindow,Menu,session,shell}=require('electron')
 const template=require('node:fs').readFileSync(require('node:path').join(__dirname,'listen.html'),'utf8')
 const origin='https://io.github.firestar5683.chartpro'
 module.exports=(win,send)=>{
@@ -6,8 +6,16 @@ module.exports=(win,send)=>{
   const store=session.fromPartition('listen')
   store.setPermissionRequestHandler((_,__,answer)=>answer(false))
   store.on('will-download',e=>e.preventDefault())
+  // The HTTPS protocol proxy can drop the referring app origin on the iframe request.
+  store.webRequest.onBeforeSendHeaders({urls:['https://www.youtube.com/embed/*']},(details,done)=>{
+    const headers=details.requestHeaders
+    if(video&&new URL(details.url).pathname==='/embed/'+video){
+      headers.Referer=origin+'/'
+    }
+    done({requestHeaders:headers})
+  })
   store.protocol.handle('https',request=>request.url===origin+'/'&&html?
-    new Response(html,{headers:{'Content-Type':'text/html;charset=utf-8'}}):net.fetch(request,{bypassCustomProtocolHandlers:true}))
+    new Response(html,{headers:{'Content-Type':'text/html;charset=utf-8'}}):store.fetch(request,{bypassCustomProtocolHandlers:true}))
   function dock(){
     if(!panel||!docked||win.isDestroyed())return
     const {x,y,width,height}=win.getContentBounds()
@@ -43,7 +51,9 @@ module.exports=(win,send)=>{
       return
     }
     menu()
-    html=template.replace('VIDEO_ID',id).replace('APP_ORIGIN',origin).replace('window.webkit.messageHandlers.transport.postMessage(','window.playback=(')
+    // Install the transport before listen.html checks for it and starts polling.
+    const bridge='<script>window.webkit={messageHandlers:{transport:{postMessage(state){window.playback=state}}}}</script>'
+    html=template.replace('VIDEO_ID',id).replace('APP_ORIGIN',origin).replace('<script>',bridge+'<script>')
     web.on('will-navigate',e=>e.preventDefault())
     w.loadURL(origin+'/').catch(()=>{})
     timer=setInterval(async()=>{

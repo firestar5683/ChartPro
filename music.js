@@ -119,7 +119,6 @@ function readText(text,file='Song'){
   song.credit=[meta.artist,meta.ccli&&'CCLI Song # '+meta.ccli,meta.ccli_license&&'CCLI License # '+meta.ccli_license,meta.copyright&&'© '+meta.copyright,meta.footer].filter(Boolean).join(' · ')
   song.artist=meta.subtitle?.match(/recording by (.+)\)$/i)?.[1]||meta.artist||''
   song.ccli=meta.ccli
-  song.note='Check bar lines and repeat order. ChordPro omits most downbeats.'
   return song
 }
 

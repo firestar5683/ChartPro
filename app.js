@@ -464,7 +464,7 @@ function draw(){
   $('sectionWarning').hidden=!song.reviewSections
   $('sectionDetails').hidden=!song.reviewSections||$('sectionWarning').getAttribute('aria-expanded')!=='true'
   $('reviewLead').hidden=!song.hasLead||originalView===true
-  $('note').textContent=song.note?.startsWith('Matched SongSelect lyric lines')||song.note?.startsWith('Section labels differ between the two sheets')?'':song.note||''
+  $('note').textContent=song.note?.startsWith('Check bar lines and repeat order. ChordPro omits most')||song.note?.startsWith('Matched SongSelect lyric lines')||song.note?.startsWith('Section labels differ between the two sheets')?'':song.note||''
   const sheet=$('paper')
   sheet.replaceChildren();sheet.classList.remove('warning','pair')
   $('pager').replaceChildren()

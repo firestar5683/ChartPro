@@ -85,7 +85,7 @@ module.exports=(win,send)=>{
         }else{
           if(!result.signedIn)throw Error('Sign in to CCLI again.')
           matches=result.results
-          send('matches',matches)
+          send('matches',result)
         }
       }else{
         const vocal=m.op==='openVocal',entry=vocal?m:matches[m.index]
