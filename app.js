@@ -14,6 +14,17 @@ function fail(e){
 }
 function option(parent,value,text=value){$(parent).add(new Option(text,value))}
 for(let key of ['C','C#','Db','D','Eb','E','F','F#','Gb','G','Ab','A','Bb','B'])for(let k of ['from','key'])option(k,key)
+const artist=$('artist')
+function artistOverflow(){
+  const expanded=artist.getAttribute('aria-expanded')==='true'
+  artist.disabled=!expanded&&artist.scrollWidth<=artist.clientWidth
+  artist.title=artist.disabled?'':expanded?'Collapse artist credit':'Show full artist credit'
+}
+artist.onclick=()=>{
+  artist.setAttribute('aria-expanded',String(artist.getAttribute('aria-expanded')!=='true'))
+  artistOverflow()
+}
+new ResizeObserver(artistOverflow).observe(artist)
 function start(s,isSaved=false,pdf=null,bytes=null){
   if(!s||!Array.isArray(s.parts)||!Array.isArray(s.order)||![...s.parts,...s.order].every(p=>typeof p.name==='string'&&typeof p.body==='string')||![s.from,s.key].every(n=>/^[A-G][b#]?$/.test(n))||typeof s.title!=='string')throw Error('Invalid chart project.')
   s.unused??=[]
@@ -27,6 +38,10 @@ function start(s,isSaved=false,pdf=null,bytes=null){
   vocal=null;pendingVocal=null
   original=bytes;originalView=false;both=false;focusNote=null;jumpPage=null
   song=s;preview=false;undos=[];redos=[];zoom=1
+  artist.textContent=String(song.artist||'').trim().replace(/\s*[-–—]\s*original key\s+[A-G][#b]?m?\s*$/i,'')
+  artist.setAttribute('aria-expanded','false')
+  $('artistRow').hidden=!artist.textContent
+  artistOverflow()
   song.id??=crypto.randomUUID()
   render();$('stage').scrollTop=0;document.querySelector('.arrange').scrollTop=0
   if(stored&&song.hasLead&&!song.melody)send('readLead',{id:song.id})
@@ -119,7 +134,8 @@ function render(){
     box.replaceChildren()
     song[k].forEach((p,i)=>{
       const row=document.createElement('div')
-      row.className='entry '+p.name.toLowerCase().split(' ')[0]
+      row.className='entry'
+      row.dataset.kind=sectionKind(p.name).replaceAll(' ','')
       row.draggable=false
       const grip=document.createElement('span');grip.className='grip';grip.textContent='⠿'
       const dot=document.createElement('span');dot.className='dot'
