@@ -10,7 +10,7 @@ ChartPro starts empty. No music, account, or sign-in data ships with it. Import,
 
 ## Updates
 
-Choose **Check for Updates…** in the ChartPro menu or at the bottom of the window. ChartPro uses [Sparkle](https://sparkle-project.org/) to check GitHub Releases in the background about once an hour while running. It downloads verified updates and normally installs them when you quit. The app may ask for confirmation if it needs permission to replace itself. Updates leave the documents folder alone.
+Choose **Check for Updates…** in the ChartPro menu. ChartPro uses [Sparkle](https://sparkle-project.org/) to check GitHub Releases in the background about once an hour while running. It downloads verified updates and normally installs them when you quit. The app may ask for confirmation if it needs permission to replace itself. Updates leave the documents folder alone.
 
 Update checks send ordinary HTTPS requests to GitHub. System profiling is disabled. Charts and SongSelect credentials are kept out of the update request.
 

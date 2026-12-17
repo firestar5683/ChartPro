@@ -291,7 +291,6 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
         NSData *data=[NSData dataWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:&e];
         [self send:vocal?@"vocalPDF":@"original" data:@{@"id":m[@"id"],@"bytes":data.length<=16000000?[data base64EncodedStringWithOptions:0]?:@"":@""}];
     }else if([op isEqual:@"folder"]){[NSWorkspace.sharedWorkspace openURL:root];}
-    else if([op isEqual:@"updates"]){[_updates checkForUpdates:nil];}
     else if([op isEqual:@"stop"]){[_catalog cancel];}
     else if([op isEqual:@"markings"]){
         if(!_markings){

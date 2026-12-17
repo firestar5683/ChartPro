@@ -927,7 +927,6 @@ function showLibrary(){
   if(!list.children.length)list.textContent=q?'No matching charts.':'Import a chart or choose a charts folder.'
 }
 $('filterSongs').oninput=showLibrary
-$('updates').onclick=()=>send('updates')
 $('emptyImport').onclick=()=>$('source').click()
 $('emptySearch').onclick=()=>$('find').click()
 $('emptyLibrary').onclick=()=>$('library').click()
