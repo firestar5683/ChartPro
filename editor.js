@@ -381,11 +381,19 @@ function positionLine(l){
   }
   l.right=Math.max(x+px(' '),textWidth)
   l.track.style.width=Math.max(l.right,l.max)+'px'
-  const bars=l.symbols.filter(t=>t.bar)
+  const bars=l.symbols.filter(t=>t.bar),rows=[]
+  const holds=Number(l.symbols.some(t=>t.hold))
   for(const c of l.cues){
     const mid=((bars[c.bar]?.x||0)+(bars[c.bar+1]?.x??l.right))/2
-    c.el.style.left=Math.max(20,mid)+'px'
+    const half=parseFloat(c.el.style.width)/2
+    const center=Math.max(half,Math.min(Math.max(l.right,l.max)-half,mid))
+    let row=rows.findIndex(end=>end+5<=center-half)
+    if(row<0)row=rows.length
+    rows[row]=center+half
+    c.el.style.left=center+'px'
+    c.el.style.top=-22*(row+1+holds)+'px'
   }
+  l.track.style.marginTop=22*(rows.length+holds)+'px'
   highlight(l)
 }
 function cueTargets(){
@@ -520,20 +528,17 @@ function paintEditor(focus){
     const track=l.track=editorElement(row,'div','chordTrack')
     track.style.marginLeft=indent+'px'
     if(l.heavy)track.style.fontWeight='bold'
-    const hasHold=l.symbols.some(t=>t.hold)
-    const barCount={}
     for(const c of l.cues){
       const cue=c.el=editorElement(track,'input','above',c.text)
       cue.title='Drag to another measure · Click to edit or remove'
       cue.onfocus=()=>selectCue(l,c)
       cue.onpointerdown=e=>grabCue(e,l,c)
       cue.setAttribute('aria-label','Cue over measure '+(c.bar+1))
-      barCount[c.bar]=(barCount[c.bar]||0)+1
-      cue.style.top=-22*(barCount[c.bar]+Number(hasHold))+'px'
-      cue.style.width=Math.max(46,width(c.text,16,true)+15)+'px'
-      cue.oninput=()=>{l.dirty=true;c.text=cue.value;cue.style.width=Math.max(46,width(c.text,16,true)+15)+'px'}
+      cue.placeholder='Type note'
+      const size=()=>cue.style.width=Math.max(46,width(c.text||cue.placeholder,16,true)+15)+'px'
+      size()
+      cue.oninput=()=>{l.dirty=true;c.text=cue.value;size();positionLine(l)}
     }
-    track.style.marginTop=22*(Math.max(0,...Object.values(barCount))+Number(hasHold))+'px'
     l.tint=editorElement(track,'div','groupTint')
     for(const t of l.symbols){
       t.prefix=t.name==='||:'?editorElement(track,'span','symbol','||:'):null
@@ -845,10 +850,14 @@ function setupEditor(){
     t.gap=2;l.dirty=true
     paintEditor()
   }
-  for(const id of ['buildMark','meterMark'])$(id).onclick=()=>{
+  for(const id of ['buildMark','meterMark','addNote'])$(id).onclick=()=>{
     const {l,t}=picked,bar=picked.cue?.bar??barBounds(l,t).bar
-    const text=id==='meterMark'?'2/4':'(BUILDING)'
+    const text={meterMark:'2/4',buildMark:'(BUILDING)',addNote:''}[id]
     const old=l.cues.find(c=>c.bar===bar&&c.text===text)
+    if(id==='addNote'){
+      if(!l.symbols.some(t=>t.bar)){editorHint('Select a measure or add one before placing a note.');return}
+      if(old){old.el.focus();return}
+    }
     if(old){l.cues.splice(l.cues.indexOf(old),1);if(picked.cue===old)selectSymbol(l,null)}
     else l.cues.push({bar,text})
     l.dirty=true
