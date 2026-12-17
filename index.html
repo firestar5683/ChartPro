@@ -44,7 +44,7 @@
 <div id="divider" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize · Double-click to reset"></div>
 <section>
 <div class="tools">
-<div id="versions"><button id="band">Band</button><button id="guitar">Acoustic</button><button id="original" hidden>Lead Sheet</button></div>
+<div id="versions"><button id="band">Band</button><button id="guitar">Acoustic</button><button id="original" hidden>Lead Sheet</button><button id="harmonies" hidden>Harmonies</button></div>
 <span id="summary"></span><button id="play" title="Search YouTube in Chrome">▶ Listen</button>
 <div class="tempo">
 <span id="tempoValue"></span>
@@ -78,9 +78,9 @@
 </form></dialog>
 <dialog id="pitchDialog"><form method="dialog">
 <div class="cap">Highest melody note</div>
-<p>Choose the highest note you sing in the original key of <strong id="pitchKey"></strong>. The estimate may include harmony or optional notes.</p>
-<label>Original pitch<select id="pitchValue"></select></label>
-<div class="flex"><button value="cancel">Cancel</button><button class="primary" value="apply">Apply</button></div>
+<p>Choose the highest note you sing in the original key of <strong id="pitchKey"></strong>. The tenor estimate sounds one octave below the printed treble notes.</p>
+<label>Original pitch<select size="9" id="pitchValue"></select></label>
+<div class="flex"><button value="auto" id="autoHigh">Automatic</button><div class="spacer"></div><button value="cancel">Cancel</button><button class="primary" value="apply">Apply</button></div>
 </form></dialog>
 <dialog id="orderDialog"><form method="dialog">
 <div class="cap">Suggested song order</div>

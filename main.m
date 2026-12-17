@@ -199,8 +199,18 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
             reply(nil,@"Couldn’t save the original lead sheet.");return;
         }
     }
+    NSString *vocal=msg.body[@"vocal"];
+    NSURL *arrangement=child(projects,[uid.UUIDString stringByAppendingString:@".vocal.pdf"]);
+    if(vocal.length){
+        NSData *data=[[NSData alloc]initWithBase64EncodedString:vocal options:0];
+        if(data.length<5||data.length>16000000||memcmp(data.bytes,"%PDF-",5)||![data writeToURL:arrangement options:NSDataWritingWithoutOverwriting error:&error]){
+            if(pdf.length)[fm removeItemAtURL:source error:nil];
+            reply(nil,@"Couldn’t save the vocal sheet.");return;
+        }
+    }
     if(![chart writeToURL:child(projects,[uid.UUIDString stringByAppendingString:@".chart"]) options:NSDataWritingAtomic error:&error]){
         if(pdf.length)[fm removeItemAtURL:source error:nil];
+        if(vocal.length)[fm removeItemAtURL:arrangement error:nil];
         reply(nil,error.localizedDescription);return;
     }
     reply(@YES,nil);
@@ -219,6 +229,7 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
             if([s isKindOfClass:NSDictionary.class]&&s[@"title"]){
                 NSMutableDictionary *entry=[s mutableCopy];
                 entry[@"hasLead"]=@([fm fileExistsAtPath:[[u.URLByDeletingPathExtension URLByAppendingPathExtension:@"pdf"] path]]);
+                entry[@"hasVocal"]=@([fm fileExistsAtPath:[[u.URLByDeletingPathExtension URLByAppendingPathExtension:@"vocal.pdf"] path]]);
                 [list addObject:entry];
             }
         }
@@ -242,17 +253,20 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
         if(lines)[self send:@"wordRows" data:@{@"name":m[@"name"],@"rows":lines}];
         else [self fail:@"Couldn’t open this Word document. Try saving it as an unprotected DOCX."];
         return;
-    }else if([op isEqual:@"readLead"]){
+    }else if([op isEqual:@"readLead"]||[op isEqual:@"readVocal"]){
+        BOOL vocal=[op isEqual:@"readVocal"];
         NSUUID *uid=[[NSUUID alloc]initWithUUIDString:m[@"id"]];
         if(!uid)return;
-        NSURL *url=child(projects,[uid.UUIDString stringByAppendingString:@".pdf"]);
+        NSURL *url=child(projects,[uid.UUIDString stringByAppendingString:vocal?@".vocal.pdf":@".pdf"]);
         NSData *data=[NSData dataWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:&e];
-        [self send:@"original" data:@{@"id":m[@"id"],@"bytes":data.length<=16000000?[data base64EncodedStringWithOptions:0]?:@"":@""}];
+        [self send:vocal?@"vocalPDF":@"original" data:@{@"id":m[@"id"],@"bytes":data.length<=16000000?[data base64EncodedStringWithOptions:0]?:@"":@""}];
     }else if([op isEqual:@"folder"]){[NSWorkspace.sharedWorkspace openURL:root];}
     else if([op isEqual:@"updates"]){[_updates checkForUpdates:nil];}
     else if([op isEqual:@"stop"]){[_catalog cancel];}
     else if([op isEqual:@"search"]||[op isEqual:@"listen"]){[_catalog query:m[@"query"] listen:[op isEqual:@"listen"]];}
     else if([op isEqual:@"signin"]){[_catalog signIn];}
+    else if([op isEqual:@"checkVocal"])[_catalog checkVocal:m[@"number"]];
+    else if([op isEqual:@"openVocal"])[_catalog openVocal:m[@"path"]];
     else if([op isEqual:@"choose"]){[_catalog select:[m[@"index"] unsignedIntegerValue] song:m[@"id"]];}
     else if([op isEqual:@"export"]){
         NSString *name=[m[@"title"] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];

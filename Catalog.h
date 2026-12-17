@@ -9,7 +9,7 @@
 @property NSString *mode,*script,*expected,*kind,*suggestion;
 @property NSArray *items;
 @property NSDictionary *pendingLead;
-@property NSString *guidePath;
+@property NSString *guidePath,*lookup;
 @property NSTimer *timer;
 @property WKDownload *download;
 @property NSURL *destination;
@@ -31,7 +31,7 @@
     [_web stopLoading];
     if(_mode)[_web loadHTMLString:@"" baseURL:nil];
     if(_destination)[NSFileManager.defaultManager removeItemAtURL:_destination error:nil];
-    _destination=nil;_pendingLead=nil;_guidePath=nil;_suggestion=nil;_mode=nil;_resumed=NO;_expected=nil;_opened=NO;_evaluating=NO;
+    _lookup=nil;_destination=nil;_pendingLead=nil;_guidePath=nil;_suggestion=nil;_mode=nil;_resumed=NO;_expected=nil;_opened=NO;_evaluating=NO;
 }
 -(void)stop:(id)sender {
     [self cancel];
@@ -43,6 +43,7 @@
     [self cancel];_expected=path;_guidePath=guide;
 }
 -(void)error:(NSString *)text {
+    if(_lookup){[self cancel];return;}
     if(self.checkingSession){
         [self resetSessionCheck];
         self.result(@"sessionError",text);
@@ -51,7 +52,7 @@
     NSDictionary *lead=_pendingLead;
     [self cancel];
     if(lead){self.result(@"incoming",@[lead]);return;}
-    self.result(@"catalogStatus",text);
+    self.result([_kind isEqual:@"vocal"]?@"vocalError":@"catalogStatus",text);
 }
 -(void)show:(NSString *)title {
     if(_panel)return;
@@ -101,7 +102,7 @@
         }];
         return;
     }
-    [self cancel];_items=nil;
+    [self cancel];_items=nil;_kind=nil;
     [self begin:@"search" url:u.URL];
 }
 -(void)signIn {
@@ -121,8 +122,20 @@
     _expected=[path stringByAppendingString:[_kind isEqual:@"lead"]?@"/viewleadsheet":@"/viewchordsheet"];
     [self loadChart];
 }
+-(void)checkVocal:(NSString *)number {
+    if(_mode||!number.length||number.length>12||[number rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet.invertedSet].location!=NSNotFound)return;
+    [self query:number listen:NO];_lookup=number;
+}
+-(void)openVocal:(NSString *)path {
+    if(![path isKindOfClass:NSString.class]||[path rangeOfString:@"^/songs/[0-9]+/[A-Za-z0-9_-]+$" options:NSRegularExpressionSearch].location==NSNotFound){
+        self.result(@"vocalError",@"Look up this song in SongSelect to refresh its vocal sheet.");return;
+    }
+    [self cancel];_kind=@"vocal";
+    _expected=[path stringByAppendingString:@"/viewvocalsheet"];
+    [self loadChart];
+}
 -(void)loadChart {
-    self.result(@"catalogStatus",@"Opening your SongSelect chart…");
+    self.result(@"catalogStatus",[_kind isEqual:@"vocal"]?@"Opening the vocal sheet…":@"Opening your SongSelect chart…");
     [self begin:@"download" url:[NSURL URLWithString:[@"https://songselect.ccli.com" stringByAppendingString:_expected]]];
 }
 -(void)webView:(WKWebView *)v didCommitNavigation:(WKNavigation *)navigation {
@@ -131,19 +144,23 @@
 -(void)poll:(NSTimer *)timer {
     if(timer!=_timer)return;
     if(_pendingLead&&++_ticks*timer.timeInterval>10.5){[self error:@""];return;}
-    if(_download)return;
+    if(_download){
+        if([_kind isEqual:@"vocal"]&&++_ticks*timer.timeInterval>35)[self error:@"Vocal sheet download timed out."];
+        return;
+    }
     BOOL login=self.checkingSession;
     if(login&&_panel&&!_web.loading&&[_web.URL.host isEqual:@"profile.ccli.com"]){
         _ticks=0;
         return;
     }
     if(!_pendingLead&&++_ticks*timer.timeInterval>21){
+        if(!login&&[_kind isEqual:@"vocal"]){[self error:@"SongSelect didn’t return the vocal sheet."];return;}
         if(login){[self error:@"CCLI didn’t finish checking your session. Retry sign-in to continue."];return;}
         [self error:[_mode isEqual:@"search"]?@"SongSelect did not return results. Check your connection and retry.":@"SongSelect did not supply the chart. Check sign-in and your sheet access, then retry."];
         return;
     }
     if(_evaluating||[_mode isEqual:@"waiting"])return;
-    if(_web.loading&&!(self.downloading&&_committed)){_authTicks=0;return;}
+    if(_web.loading&&!(self.downloading&&_committed&&![_kind isEqual:@"vocal"])){_authTicks=0;return;}
     if(login&&!_panel&&++_authTicks*timer.timeInterval>=1.4){
         if([_web.URL.host isEqual:@"profile.ccli.com"]){
             _evaluating=YES;
@@ -165,6 +182,14 @@
         NSString *state=data[@"state"];
         if(self.downloading&&![state isEqual:@"account"])self.authTicks=0;
         if([state isEqual:@"results"]){
+            if(self.lookup){
+                NSString *number=self.lookup;[self cancel];
+                for(NSDictionary *entry in data[@"results"]){
+                    if([entry[@"id"] isEqual:number]&&[entry[@"hasVocal"] boolValue]&&[data[@"signedIn"] boolValue])
+                        self.result(@"vocalAvailable",entry);
+                }
+                return;
+            }
             if(![data[@"signedIn"] boolValue]){[self signIn];return;}
             self.items=data[@"results"];[self cancel];self.result(@"matches",data);
         }else if([state isEqual:@"account"]){
@@ -182,7 +207,7 @@
         else if([state isEqual:@"requested"]){
             self.mode=@"waiting";self.ticks=0;
             self.suggestion=[NSString stringWithFormat:@"Song-%@-%@.pdf",self.kind,data[@"key"]?:@""];
-            self.result(@"catalogStatus",@"Downloading your chart…");
+            self.result(@"catalogStatus",[self.kind isEqual:@"vocal"]?@"Downloading harmonies…":@"Downloading your chart…");
         }
     }];
 }
@@ -253,7 +278,15 @@
     if(pdf.length>16000000){[self error:@"Chart exceeds the 16 MB limit."];return;}
     if(pdf.length<5||memcmp(pdf.bytes,"%PDF-",5)!=0){[self error:@"SongSelect did not return a PDF. Check your subscription and try again."];return;}
     NSString *name=_suggestion?:[NSString stringWithFormat:@"Song-%@-chart.pdf",_kind];
-    NSDictionary *file=@{@"name":name,@"bytes":[pdf base64EncodedStringWithOptions:0]};
+    NSMutableDictionary *file=[@{@"name":name,@"bytes":[pdf base64EncodedStringWithOptions:0]} mutableCopy];
+    if([_kind isEqual:@"vocal"]){
+        file[@"path"]=_expected.stringByDeletingLastPathComponent;
+        _download=nil;[self cancel];self.result(@"vocalPDF",file);return;
+    }
+    for(NSDictionary *entry in _items){
+        if([entry[@"hasVocal"] boolValue]&&[entry[@"path"] isEqual:_expected.stringByDeletingLastPathComponent])
+            file[@"vocalPath"]=entry[@"path"];
+    }
     NSDictionary *lead=_pendingLead;
     NSString *guide=_guidePath;
     _download=nil;[self cancel];

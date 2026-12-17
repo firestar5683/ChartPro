@@ -31,7 +31,7 @@ if (mode === 'search') {
       link.origin === location.origin && link.pathname.startsWith(path+'/')).map(link=>link.pathname.split('/').pop())
     const type = formats.includes('viewleadsheet') ? 'lead' : formats.includes('viewchordsheet') ? 'chords' : ''
     if (!type || results.some(r=>r.id===match[1])) continue
-    results.push({title:lines[0],detail:lines[1]||'',id:match[1],path,type,hasGuide:type==='lead'&&formats.includes('viewchordsheet')})
+    results.push({title:lines[0],detail:lines[1]||'',id:match[1],path,type,hasVocal:formats.includes('viewvocalsheet'),hasGuide:type==='lead'&&formats.includes('viewchordsheet')})
     if (results.length === 10) break
   }
   if (results.length || document.querySelector('a.song-item[href]') ||
@@ -40,18 +40,18 @@ if (mode === 'search') {
   if (location.pathname.startsWith('/songs/') && document.querySelector('h1')) {
     const link = document.querySelector('a[href$="/viewleadsheet"]') || document.querySelector('a[href$="/viewchordsheet"]')
     if (link) return {state:'results',signedIn:profile&&!signIn,results:[{title:document.querySelector('h1').innerText,
-      id:link.pathname.split('/')[2],path:link.pathname.split('/').slice(0,4).join('/'),detail:'',hasGuide:link.pathname.endsWith('viewleadsheet')&&!!document.querySelector('a[href$="/viewchordsheet"]'),type:link.pathname.endsWith('viewleadsheet')?'lead':'chords'}]}
+      id:link.pathname.split('/')[2],path:link.pathname.split('/').slice(0,4).join('/'),detail:'',hasVocal:!!document.querySelector('a[href$="/viewvocalsheet"]'),hasGuide:link.pathname.endsWith('viewleadsheet')&&!!document.querySelector('a[href$="/viewchordsheet"]'),type:link.pathname.endsWith('viewleadsheet')?'lead':'chords'}]}
   }
   return {state:'wait'}
 }
 if (mode !== 'download' || location.pathname !== expected) return {state:'wait'}
 if (signIn && !profile) return {state:'account'}
 if (!profile && /sign in to (access|view|download|see)/i.test(document.body.innerText)) return {state:'account'}
-const lead = expected.endsWith('/viewleadsheet')
+const lead = expected.endsWith('/viewleadsheet') || expected.endsWith('/viewvocalsheet')
 const ready = lead ? document.querySelector('svg .measure, svg .staff, svg .note, svg .page-margin') : document.querySelector('code')
 if (!profile || (lead&&!ready)) return {state:'wait'}
 const buttons = [...document.querySelectorAll('button')].filter(visible)
-const target = buttons.find(btn=>lead ? btn.id==='leadSheetDownloadButton' || btn.title==='Download' || /^Download$/i.test(clean(btn.innerText))
+const target = buttons.find(btn=>lead ? btn.id==='leadSheetDownloadButton' || btn.id==='vocalSheetDownloadButton' || btn.title==='Download' || /^Download$/i.test(clean(btn.innerText))
   : /Download PDF/i.test(btn.innerText))
 if (target) {
   const key=buttons.map(b=>clean(b.innerText).replace('♭','b').replace('♯','#')).find(t=>/^[A-G][b#]?$/.test(t))

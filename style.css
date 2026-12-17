@@ -232,3 +232,5 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 #unsaved{width:390px;overflow-wrap:anywhere}
 #subdivisionControl:not([hidden]){display:flex;align-items:center;gap:5px;margin:0 4px;white-space:nowrap;cursor:pointer;color:var(--ink)}
 .tempo{flex-wrap:wrap}
+#pitchValue{display:block;width:100%;margin-top:6px;padding:0;font-size:14px;text-align:center;font-variant-numeric:tabular-nums}
+#pitchValue option{padding:4px 0}

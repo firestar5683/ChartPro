@@ -416,3 +416,14 @@ const tooTall={...base('Tall'),parts:[lineGroup('Bridge',28)]}
 assert.deepEqual(layout(tooTall,false,null,true).oversized,['Bridge'])
 assert.throws(()=>layout(tooTall),/exceeds two pages/)
 console.log('Section boundaries and oversized section export protection passed.')
+
+for(const available of [true,false]){
+  const origin='https://songselect.ccli.com',path='/songs/123/example'
+  const item={origin,pathname:path,innerText:'Example'}
+  const links=[{origin,pathname:path+'/viewleadsheet'}, {origin,pathname:'/songs/999/other/viewvocalsheet'}]
+  if(available)links.push({origin,pathname:path+'/viewvocalsheet'})
+  const document={querySelector:()=>true,querySelectorAll:s=>s==='a.song-item[href]'?[item]:s==='a[href]'?links:[]}
+  const result=vm.runInNewContext('(function(){'+site+'})()',{mode:'search',location:{origin},document})
+  assert.equal(result.results[0].hasVocal,available)
+}
+console.log('Harmony availability is specific to the selected arrangement.')

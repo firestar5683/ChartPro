@@ -22,6 +22,8 @@ function start(s,isSaved=false,pdf=null,bytes=null){
   stopMetro();resetTaps();$('subdivision').checked=false
   clearTimeout(autosave);autosave=null
   stored=isSaved;dirty=false;revision=0;pendingPDF=pdf
+  if(originalView==='vocal'&&!vocal)send('stop')
+  vocal=null;pendingVocal=null
   original=bytes;originalView=false;both=false;focusNote=null;jumpPage=null
   song=s;preview=false;undos=[];zoom=1
   song.id??=crypto.randomUUID()
@@ -30,8 +32,8 @@ function start(s,isSaved=false,pdf=null,bytes=null){
 }
 let stored=false,dirty=false,autosave,writing,pendingPDF,revision=0
 function saveLabel(){
-  $('saved').textContent=writing?'Saving…':!stored?'Not saved':dirty?'Unsaved changes':'Saved locally'
-  $('save').disabled=!!writing||stored&&!dirty
+  $('saved').textContent=writing?'Saving…':!stored?'Not saved':dirty?'Unsaved changes':pendingVocal?'Save for offline vocals':'Saved locally'
+  $('save').disabled=!!writing||stored&&!dirty&&!pendingVocal
 }
 function edited(){
   dirty=true
@@ -45,12 +47,13 @@ async function saveNow(){
     if(!await writing)return false
     if(!dirty)return true
   }
-  if(stored&&!dirty)return true
+  if(stored&&!dirty&&!pendingVocal)return true
   clearTimeout(autosave);autosave=null
-  const at=revision,updated=Date.now()
-  writing=webkit.messageHandlers.storage.postMessage({song:{...song,updated},pdf:pendingPDF||''}).then(()=>{
+  const at=revision,updated=Date.now(),harmony=pendingVocal
+  writing=webkit.messageHandlers.storage.postMessage({song:{...song,updated},pdf:pendingPDF||'',vocal:harmony||''}).then(()=>{
     stored=true
     pendingPDF=null
+    if(harmony){song.hasVocal=true;pendingVocal=null}
     song.updated=updated
     dirty=revision!==at
     if(dirty&&!autosave)autosave=setTimeout(saveNow,30000)
@@ -321,7 +324,9 @@ function draw(){
   if(!song)return
   if(!song.acoustic)preview=false
   $('original').hidden=!song.hasLead
-  $('original').className=originalView?'active':''
+  $('original').className=originalView===true?'active':''
+  $('harmonies').hidden=!song.vocalPath&&!song.hasVocal
+  $('harmonies').className=originalView==='vocal'?'active':''
   $('band').className=preview||originalView?'':'active'
   $('guitar').className=preview&&!originalView?'active':''
   $('guitar').hidden=!song.acoustic
@@ -348,10 +353,12 @@ function draw(){
   $('overflow').textContent=warning+'Export blocked. Shorten the chart or adjust page breaks.'
   $('export').disabled=$('word').disabled=!active().length||!!warning
   if(originalView){
-    $('summary').textContent='Original PDF'
+    const harmony=originalView==='vocal'
+    $('summary').textContent=harmony?'Vocal PDF':'Original PDF'
     $('count').textContent=''
-    if(original)drawOriginal(sheet,original)
-    else sheet.textContent='Opening lead sheet…'
+    const source=harmony?vocal:original
+    if(source)drawOriginal(sheet,source)
+    else sheet.textContent=harmony?'Opening SongSelect vocal sheet…':'Opening lead sheet…'
     return
   }
   if(!active().length){
@@ -590,7 +597,7 @@ for(const k of ['acoustic','custom','showTones','showSus','showInversions']){
     if(k==='custom')document.querySelector('.arrange').scrollTop=0
   })
 }
-let originalView=false,original,chartScroll=0
+let originalView=false,original,chartScroll=0,vocal,pendingVocal
 async function drawOriginal(sheet,bytes){
   const container=document.createElement('div')
   sheet.append(container)
@@ -632,14 +639,34 @@ async function drawOriginal(sheet,bytes){
 }
 $('reviewLead').onclick=()=>$('original').click()
 $('original').onclick=()=>{
-  if(originalView)return
-  chartScroll=$('stage').scrollTop
+  if(originalView===true)return
+  if(originalView==='vocal'&&!vocal)send('stop')
+  if(!originalView)chartScroll=$('stage').scrollTop
   originalView=true
   draw()
   $('stage').scrollTop=0
   if(!original)send('readLead',{id:song.id})
+  if(!song.vocalPath&&!song.hasVocal&&/^\d+$/.test(song.ccli))send('checkVocal',{number:String(song.ccli)})
+}
+$('harmonies').onclick=()=>{
+  if(originalView==='vocal')return
+  if(!originalView)chartScroll=$('stage').scrollTop
+  focusNote=jumpPage=null
+  originalView='vocal'
+  draw()
+  $('stage').scrollTop=0
+  if(!vocal){
+    if(song.hasVocal)send('readVocal',{id:song.id})
+    else send('openVocal',{path:song.vocalPath})
+  }
+}
+function vocalError(text){
+  if(originalView!=='vocal')return
+  showChart(preview)
+  status(text+' Click Harmonies to retry.')
 }
 function showChart(acoustic){
+  if(originalView==='vocal'&&!vocal){send('stop');status('')}
   const scroll=originalView?chartScroll:$('stage').scrollTop
   jumpPage=null;focusNote=null;originalView=false;preview=acoustic;draw()
   $('stage').scrollTop=scroll
@@ -815,14 +842,31 @@ async function loadFiles(files,optionalGuide=false,sources=[]){
       }else if(!optionalGuide)s=combine(...songs)
     }
     s.hasLead=!!leadBytes
+    delete s.hasVocal
+    if(sources[0]?.vocalPath)s.vocalPath=sources[0].vocalPath
     await openCopy(s,leadBytes,leadSource)
   }catch(e){fail(e)}
 }
 window.receive=async(action,data)=>{
   try{
+    if(action==='vocalAvailable'&&String(song?.ccli)===data.id){
+      song.vocalPath=data.path
+      $('harmonies').hidden=false
+      return
+    }
+    if(action==='vocalPDF'){
+      if(!song||(data.id?data.id!==song.id:data.path!==song.vocalPath))return
+      if(!data.bytes)return vocalError('The saved vocal sheet is unavailable.')
+      vocal=Uint8Array.from(atob(data.bytes),c=>c.charCodeAt(0))
+      if(!data.id)pendingVocal=data.bytes
+      saveLabel()
+      if(originalView==='vocal'){status('');draw()}
+      return
+    }
+    if(action==='vocalError')return vocalError(data)
     if(action==='original'){
       if(data.id!==song?.id)return
-      if(!data.bytes){if(originalView)showChart(preview);return status('Original PDF unavailable.')}
+      if(!data.bytes){if(originalView===true)showChart(preview);return status('Original PDF unavailable.')}
       original=Uint8Array.from(atob(data.bytes),c=>c.charCodeAt(0))
       if(originalView)draw()
       if(!song.melody){
@@ -855,7 +899,9 @@ window.receive=async(action,data)=>{
       showLibrary();return
     }
     if(action==='matches')return showMatches(data)
+    if(action==='checkingSession'&&!finder.open)return status(data)
     if(action==='checkingSession')return lockSearch(data)
+    if(action==='sessionError'&&!finder.open)return vocalError(data)
     if(action==='sessionError'){
       lockSearch(data)
       $('signIn').hidden=false
@@ -921,6 +967,7 @@ function findSongs(){
   send('search',{query})
 }
 $('find').onclick=()=>{
+  if(originalView==='vocal'&&!vocal)showChart(preview)
   $('matches').replaceChildren()
   checkSession()
   finder.showModal()
@@ -982,31 +1029,49 @@ function pitchName(midi,key){
 function melodyShift(){
   return song.pitchShift??((pitch(song.key)-pitch(song.from)+18)%12-6)
 }
+function tenorHigh(){
+  const written=song.melody?.[0]?.midi
+  return written==null?null:written-12
+}
+function chosenNote(){
+  const midi=song.highOverride??tenorHigh()
+  return song.melody?.find(n=>n.midi===midi+12)
+}
 function updatePitch(){
-  const midi=song.highOverride??song.melody?.[0]?.midi
+  const midi=song.highOverride??tenorHigh()
   $('high').textContent=midi==null?'Set…':(song.highOverride==null?'≈ ':'')+pitchName(midi+melodyShift(),song.key)+' ▾'
   $('high').title=midi==null?'Set highest note':'Original '+pitchName(midi,song.from)+' · Click to correct'
-  $('viewHigh').hidden=!song.hasLead||!song.melody?.some(n=>n.midi===midi)
+  $('viewHigh').hidden=!song.hasLead||!chosenNote()
 }
 $('high').onclick=()=>{
   $('pitchKey').textContent=song.from
-  $('pitchValue').replaceChildren()
-  const detected=song.melody?.[0]?.midi
-  option('pitchValue','',detected==null?'Not set':'Automatic · '+pitchName(detected,song.from))
-  for(let i=96;i>=36;i--)option('pitchValue',i,pitchName(i,song.from))
-  $('pitchValue').value=song.highOverride??''
+  const list=$('pitchValue'),detected=tenorHigh()
+  list.replaceChildren()
+  $('autoHigh').textContent=detected==null?'Clear':'Automatic · '+pitchName(detected,song.from)
+  for(let i=96;i>=36;i--){
+    const a=pitchName(i,'C'),b=pitchName(i,'F').replace('F#','Gb')
+    option('pitchValue',i,a===b?a:a+' / '+b)
+  }
+  list.value=song.highOverride??detected??60
   $('pitchDialog').returnValue=''
   $('pitchDialog').showModal()
+  list.focus()
+  list.scrollTop=(list.selectedIndex+.5)*list.scrollHeight/list.length-list.clientHeight/2
 }
 $('pitchDialog').onclose=()=>{
-  if($('pitchDialog').returnValue!=='apply')return
+  const action=$('pitchDialog').returnValue
+  if(action!=='apply'&&action!=='auto')return
+  const chosen=Number($('pitchValue').value)
+  const override=action==='auto'||chosen===tenorHigh()?undefined:chosen
+  if(song.highOverride===override)return
   focusNote=null
-  change(()=>{song.highOverride=$('pitchValue').value?Number($('pitchValue').value):undefined})
+  change(()=>{song.highOverride=override})
 }
 $('viewHigh').onclick=()=>{
-  focusNote=song.melody.find(n=>n.midi===(song.highOverride??song.melody[0].midi))
+  focusNote=chosenNote()
+  if(!focusNote)return
   both=false
   jumpPage=focusNote.page
-  if(originalView)draw()
+  if(originalView===true)draw()
   else $('original').click()
 }
