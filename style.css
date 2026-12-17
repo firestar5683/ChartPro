@@ -202,3 +202,29 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 
 #splitDialog input{display:block;margin:6px 0 16px;width:270px}
 #splitDialog .flex{justify-content:flex-end}
+
+.empty #divider{display:none}
+#divider{width:7px;flex:none;cursor:col-resize;touch-action:none;background:linear-gradient(#86a59f,#86a59f) center/3px 38px no-repeat}
+#divider:hover,#divider:focus-visible{background-color:#d7ebe6}
+body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29vw,360px)),min(520px,45vw))}
+#pager{display:flex;gap:4px;flex-wrap:wrap}
+#pager button{font-size:12px;padding:4px 9px}
+#pager button.active{background:var(--ink);border-color:var(--ink);color:white}
+#overflow,#pager button.extra{background:#fff0ee;color:#a3241b;border-color:#cf5449}
+#overflow{padding:9px 18px;font-weight:600;font-size:12px;border-bottom:1px solid #efb6ae}
+.sheet.extra{outline:3px solid #c33732}
+#paper.pair,#paper>div.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+.bottom{flex-wrap:wrap;padding:7px 14px}
+#note{flex:1;min-width:100px}
+
+#pitchDialog,#orderDialog{width:440px;max-width:90vw}
+#pitchDialog .flex,#orderDialog .flex{justify-content:flex-end;margin-top:18px}
+#route{max-height:42vh;overflow:auto;border-block:1px solid var(--line);padding:6px 0 6px 36px}
+#route li{padding:5px}
+#route li::marker{color:var(--ink);font-weight:600}
+#route li.return{background:#e4f3ed;font-weight:600}
+#orderReason,#orderHelp,#pitchDialog p{line-height:1.5;color:#526565}
+#high{font-weight:700;padding-inline:3px}
+#viewHigh{font-size:11px;padding-inline:2px}
+#suggest{margin:7px 0 0 auto}
+@media(max-height:755px){.settings{padding-block:9px}.settings .check{margin:7px 0 3px}}

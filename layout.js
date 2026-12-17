@@ -77,7 +77,7 @@ function lyricLines(body){
   }
   return lines
 }
-function layout(song,acoustic=false,capture){
+function layout(song,acoustic=false,capture,allowOverflow=false){
   const target=chartKey(song,acoustic)
   let pages=[[]],y=71
   function row(runs,h=14) {
@@ -309,18 +309,21 @@ function layout(song,acoustic=false,capture){
     groups.push({part,index,blocks})
   })
   if(capture)return
+  const unitsFor=list=>list.filter(g=>g.blocks.length).map(({part,index,blocks})=>({
+    index,lines:blocks.flat(),forced:part.page&&index>0,count:blocks.length,lastRows:blocks.at(-1).length
+  }))
   function fit(list,gap,step) {
-    const units=list.flatMap(({part,index,blocks})=>blocks.map((lines,j)=>({lines,index,first:j===0,forced:!j&&part.page&&index>0})))
+    const units=unitsFor(list)
     const forced=units.map((u,i)=>u.forced?i:-1).filter(i=>i>=0)
     if(forced.length>1)return
     const heights=[0]
-    for(let u of units)heights.push(heights.at(-1)+u.lines.length*step+(u.first?gap:0))
+    for(let u of units)heights.push(heights.at(-1)+u.lines.length*step+gap)
     if(units.length&&!forced.length&&y+heights.at(-1)-gap<=710)return {units,split:-1,gap,step}
     let best=Infinity,split=-1
     for(let i=1;i<units.length;i++){
       if(forced.length&&i!==forced[0])continue
-      const h1=y+heights[i]-gap,h2=70+heights.at(-1)-heights[i]-(units[i].first?gap:0)
-      const score=Math.abs(h1-h2)+(units[i].first?0:190)
+      const h1=y+heights[i]-gap,h2=70+heights.at(-1)-heights[i]-gap
+      const score=Math.abs(h1-h2)
       if(h1<=692&&h2<=692&&score<best){split=i;best=score}
     }
     if(split!==-1)return {units,split,gap,step}
@@ -356,24 +359,38 @@ function layout(song,acoustic=false,capture){
         if(plan){mode='Repeat cues added';break}
       }
     }
+    if(!plan&&allowOverflow&&short.some(g=>g.blocks.length)){
+      plan={units:unitsFor(short),gap:7,step:13.6,overflow:true}
+      mode=''
+    }
   }
   if(!plan){
     if(groups.filter(g=>g.part.page&&g.index).length>1)throw Error('Only one page break fits. Uncheck New page on the extra sections.')
     if(!groups.some(g=>g.blocks.length))throw Error('Add a section with lyrics or chords.')
     throw Error((acoustic?'Acoustic':'Band')+' exceeds two pages. Shorten a section, adjust the page break or add a repeat.')
   }
+  let excess=0
+  const oversized=[]
   plan.units.forEach((u,i)=>{
-    if(i===plan.split)page()
-    else if(i&&u.first)y+=plan.gap
+    const start=i===plan.split||plan.overflow&&i>0&&(u.forced||y+plan.gap+u.lines.length*plan.step>692)
+    if(start)page()
+    else if(i)y+=plan.gap
+    if(plan.overflow&&y+u.lines.length*plan.step>692){
+      oversized.push(sections[u.index].name)
+      pages.at(-1).height=y+u.lines.length*plan.step+100
+    }
+    if(pages.length>2)excess+=u.count
     for(let [j,r] of u.lines.entries()){
-      const continues=i+1<plan.units.length
+      const continues=i+1<plan.units.length||j<u.lines.length-u.lastRows
       row(continues&&r.at(-1)?.closingBar?r.slice(0,-1):r,plan.step)
-      if(j===0&&(u.first||i===plan.split))pages.at(-1).at(-1).section=u.index
+      if(j===0)pages.at(-1).at(-1).section=u.index
     }
   })
   for(let p of pages)for(let r of p)for(let v of r.runs)if(v.x+width(v.t,v.z,v.b,v.i)>471)throw Error('A line is too wide. Split the chord or cue into two lines.')
+  Object.defineProperty(pages,'oversized',{value:oversized})
+  Object.defineProperty(pages,'excess',{value:excess})
   Object.defineProperty(pages,'mode',{value:mode})
-  if(pages.length>1)pages.forEach((p,i)=>{p.push({y:792-18-14,footer:true,runs:[center('('+(i+1)+' OF '+pages.length+')')]});p.sort((a,b)=>a.y-b.y)})
+  if(pages.length>1)pages.forEach((p,i)=>{p.push({y:(p.height||792)-18-14,footer:true,runs:[center('('+(i+1)+' OF '+pages.length+')')]});p.sort((a,b)=>a.y-b.y)})
   return pages
 }
 const xml=s=>s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')

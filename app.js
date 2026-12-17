@@ -20,10 +20,11 @@ function start(s){
   if(!Array.isArray(s.unused)||!s.unused.every(r=>r&&['parts','order'].includes(r.k)&&Number.isInteger(r.i)&&typeof r.part?.name==='string'&&typeof r.part.body==='string'))throw Error('Invalid unused sections.')
   document.body.classList.remove('empty')
   stopMetro();resetTaps()
-  original=null;originalView=false
+  original=null;originalView=false;both=false;focusNote=null;jumpPage=null
   song=s;preview=false;undos=[];zoom=1
   song.id??=crypto.randomUUID()
   render();$('stage').scrollTop=0;document.querySelector('.arrange').scrollTop=0
+  if(song.hasLead&&!song.melody)send('readLead',{id:song.id})
 }
 function save(){
   song.updated=Date.now()
@@ -44,6 +45,7 @@ function render(){
   $('saved').textContent=song.updated?'Saved locally':''
   $('undo').disabled=!undos.length
   $('sourceKey').textContent=song.from
+  updatePitch()
   $('capo').replaceChildren()
   for(let i=0;i<=11;i++)option('capo',i,'ACOUSTIC: '+chartKey(song,true,i)+' (Capo '+i+')')
   $('capo').value=song.capo
@@ -127,6 +129,7 @@ function pageDropPoint({area,x,y}){
   let best=null,distance=Infinity
   for(const [i,row] of rows.entries()){
     const rect=row.getBoundingClientRect()
+    if($('paper').classList.contains('pair')&&(x<rect.left-25||x>rect.right+25))continue
     for(const after of [false,true]){
       if(rows[i+(after?1:-1)]?.dataset.section===row.dataset.section)continue
       const top=after?rect.bottom:rect.top
@@ -216,6 +219,52 @@ document.onpointerup=e=>{
 }
 $('copyAll').onclick=()=>change(()=>song.order.push(...clone(song.parts)))
 $('undo').onclick=()=>{if(undos.length){song=undos.pop();save();render()}}
+let both=false
+function pageControls(count,container){
+  const pair=both&&count>1
+  const stage=$('stage'),pager=$('pager')
+  pager.replaceChildren()
+  for(let i=0;i<count;i++){
+    const button=document.createElement('button')
+    button.textContent='Page '+(i+1)
+    if(i>1&&!originalView)button.className='extra'
+    button.onclick=()=>{
+      if(originalView){
+        jumpPage=i;both=false;focusNote=null;draw();return
+      }
+      if(both){both=false;draw()}
+      const page=$('paper').querySelectorAll('.sheet')[i]
+      if(page)stage.scrollTop+=page.getBoundingClientRect().top-stage.getBoundingClientRect().top-20
+    }
+    pager.append(button)
+  }
+  if(count>1){
+    const button=document.createElement('button')
+    button.textContent=count===2?'Both':'Side by side'
+    button.className=pair?'active':''
+    button.setAttribute('aria-pressed',String(pair))
+    button.onclick=()=>{both=!pair;zoom=1;draw();stage.scrollTop=stage.scrollLeft=0}
+    pager.append(button)
+  }
+  const scale=Math.max(.1,pair?Math.min((stage.clientWidth-62)/1224,(stage.clientHeight-50)/792):Math.min((stage.clientWidth-46)/612,1.4))*zoom
+  container.classList.toggle('pair',pair)
+  $('paper').style.width=(pair?1224*scale+16:612*scale)+'px'
+  return scale
+}
+const divider=$('divider')
+function resizeSidebar(x){
+  document.body.style.setProperty('--sidebar',Math.min(innerWidth*.45,520,Math.max(284,x))+'px')
+  draw()
+}
+divider.onpointerdown=e=>{if(!e.button)divider.setPointerCapture(e.pointerId)}
+divider.onpointermove=e=>{if(divider.hasPointerCapture(e.pointerId))resizeSidebar(e.clientX)}
+divider.ondblclick=()=>{document.body.style.removeProperty('--sidebar');draw()}
+divider.onkeydown=e=>{
+  if(['ArrowLeft','ArrowRight'].includes(e.key)){
+    e.preventDefault()
+    resizeSidebar(divider.offsetLeft+(e.key==='ArrowLeft'?-12:12))
+  }
+}
 function draw(){
   if(!song)return
   if(!song.acoustic)preview=false
@@ -229,8 +278,23 @@ function draw(){
   $('reviewLead').hidden=!song.reviewSections||!song.hasLead||originalView
   $('note').textContent=song.note?.startsWith('Matched SongSelect lyric lines')?'':song.note||''
   const sheet=$('paper')
-  sheet.replaceChildren();sheet.classList.remove('warning')
-  $('export').disabled=$('word').disabled=!active().length
+  sheet.replaceChildren();sheet.classList.remove('warning','pair')
+  $('pager').replaceChildren()
+  let pages,issue,warning=''
+  if(active().length)for(const guitar of song.acoustic?[preview,!preview]:[preview]){
+    try{
+      const result=layout(song,guitar,null,true)
+      if(guitar===preview)pages=result
+      if(result.oversized.length)warning+='Shorten '+result.oversized.join(', ')+' to fit on one page. '
+      if(result.excess)warning+=(guitar?'Acoustic':'Band')+' has '+result.excess+' extra line'+(result.excess===1?'':'s')+' beyond page 2. '
+    }catch(e){
+      if(guitar===preview)issue=e
+      warning+=(guitar?'Acoustic':'Band')+' · '+e.message+' '
+    }
+  }
+  $('overflow').hidden=!warning
+  $('overflow').textContent=warning+'Export blocked. Shorten the chart or adjust page breaks.'
+  $('export').disabled=$('word').disabled=!active().length||!!warning
   if(originalView){
     $('summary').textContent='Original PDF'
     $('count').textContent=''
@@ -243,12 +307,12 @@ function draw(){
     $('count').textContent='';return
   }
   try{
-    const pages=layout(song,preview),scale=Math.min(($('stage').clientWidth-46)/612,1.4)*zoom
+    if(issue)throw issue
+    const scale=pageControls(pages.length,sheet)
     $('count').textContent=(pages.mode?pages.mode+' · ':'')+pages.length+' page'+(pages.length===1?'':'s')
-    sheet.style.width=612*scale+'px'
     for(let rows of pages){
       const d=document.createElement('div')
-      d.className='sheet';d.style.height=792*scale+'px'
+      d.className=sheet.children.length>1||rows.height?'sheet extra':'sheet';d.style.height=(rows.height||792)*scale+'px'
       for(let {y,runs} of rows)for(let r of runs){
         const el=document.createElement('span')
         el.textContent=r.t
@@ -434,17 +498,18 @@ for(let k of ['title','meter','bpm']){
   $(k).oninput=e=>{song[k]=e.target.value;save();draw();$('undo').disabled=false}
 }
 const recommendedCapo={Bb:3,Eb:3,Ab:1,Db:1,B:4,E:2,D:2,'F#':2,F:5}
-function transposeTo(key){
+function transposeTo(key,delta){
   if(!key||song.key===key)return
   change(()=>{
+    song.pitchShift=delta==null?(pitch(key)-pitch(song.from)+18)%12-6:melodyShift()+delta
     song.key=key
     preview=false
     if(song.acoustic)song.capo=recommendedCapo[key]??song.capo
   })
 }
 $('key').oninput=$('key').onchange=()=>transposeTo($('key').value)
-$('keyDown').onclick=()=>transposeTo(keys[(pitch(song.key)+11)%12])
-$('keyUp').onclick=()=>transposeTo(keys[(pitch(song.key)+1)%12])
+$('keyDown').onclick=()=>transposeTo(keys[(pitch(song.key)+11)%12],-1)
+$('keyUp').onclick=()=>transposeTo(keys[(pitch(song.key)+1)%12],1)
 $('correctKey').onclick=()=>{
   $('from').value=song.from
   $('keyDialog').returnValue=''
@@ -454,6 +519,7 @@ $('keyDialog').onclose=()=>{
   if($('keyDialog').returnValue!=='correct'||$('from').value===song.from)return
   change(()=>{
     if(song.key===song.from)song.key=$('from').value
+    delete song.pitchShift
     song.from=$('from').value
   })
 }
@@ -469,12 +535,13 @@ let originalView=false,original,chartScroll=0
 async function drawOriginal(sheet,bytes){
   const container=document.createElement('div')
   sheet.append(container)
-  const scale=Math.min(($('stage').clientWidth-46)/612,1.4)*zoom
-  sheet.style.width=612*scale+'px'
+
   let doc
   try{
     doc=await pdfjsLib.getDocument({data:bytes.slice(),isEvalSupported:false,disableFontFace:true}).promise
+    if(!container.isConnected)return
     if(doc.numPages>30)throw Error()
+    const scale=pageControls(doc.numPages,container)
     for(let i=1;i<=doc.numPages&&container.isConnected;i++){
       const page=await doc.getPage(i)
       if(!container.isConnected)return
@@ -484,7 +551,22 @@ async function drawOriginal(sheet,bytes){
       canvas.width=viewport.width;canvas.height=viewport.height
       canvas.className='sheet';canvas.style.width='100%'
       container.append(canvas)
-      await page.render({intent:'print',canvasContext:canvas.getContext('2d'),viewport}).promise
+      const ctx=canvas.getContext('2d')
+      await page.render({intent:'print',canvasContext:ctx,viewport}).promise
+      if(!container.isConnected)return
+      const mark=focusNote?.page===i-1?focusNote:null
+      if(mark){
+        const x=mark.x*viewport.scale,y=mark.y*viewport.scale
+        ctx.beginPath();ctx.arc(x,y,12*viewport.scale,0,2*Math.PI)
+        ctx.fillStyle='rgba(255,204,0,.34)';ctx.fill()
+        ctx.lineWidth=1.5*viewport.scale;ctx.strokeStyle='#cf5100';ctx.stroke()
+      }
+      if(jumpPage===i-1){
+        const stage=$('stage'),rect=canvas.getBoundingClientRect(),bounds=stage.getBoundingClientRect()
+        stage.scrollTop+=rect.top-bounds.top+(mark?mark.y*scale-stage.clientHeight/2:-20)
+        stage.scrollLeft+=rect.left-bounds.left+(mark?mark.x*scale-stage.clientWidth/2:-18)
+        jumpPage=null
+      }
     }
   }catch{container.textContent='Could not display the original PDF.'}
   finally{await doc?.destroy()}
@@ -500,7 +582,7 @@ $('original').onclick=()=>{
 }
 function showChart(acoustic){
   const scroll=originalView?chartScroll:$('stage').scrollTop
-  originalView=false;preview=acoustic;draw()
+  jumpPage=null;focusNote=null;originalView=false;preview=acoustic;draw()
   $('stage').scrollTop=scroll
 }
 $('band').onclick=()=>showChart(false)
@@ -544,11 +626,15 @@ $('edit').onclose=()=>{
       parts=action==='split'?splitSections($('splitName').value.trim()):[editedSection()]
       if(parts.some(p=>!p.body.trim()||!p.name))throw Error('Enter a section name and lyrics or chords.')
       if(draft.some(l=>l.symbols.some(t=>!t.name)))throw Error('Type a chord or choose Remove chord.')
-      layout({...song,custom:false,parts},preview)
+      layout({...song,custom:false,parts},preview,null,true)
     }catch(e){
       editorHint(e.message);$('edit').returnValue='';$('edit').showModal();return
     }
-    change(()=>{if(k==='parts'&&song.custom&&i===song.parts.length)song.order.push(...clone(parts));song[k].splice(i,1,...parts)},i)
+    if(parts.length===1&&song[k][i]?.route)parts[0].route=song[k][i].route
+    change(()=>{
+      if(k==='parts'&&song.custom&&i===song.parts.length)song.order.push(...clone(parts))
+      song[k].splice(i,1,...parts)
+    },i)
   }else if(action==='duplicate')change(()=>song[k].splice(i+1,0,{...clone(song[k][i]),page:false}),i+1)
   else if(action==='delete')removeSection(k,i)
 }
@@ -556,6 +642,7 @@ $('delete').onclick=()=>$('edit').close('delete')
 $('duplicate').onclick=()=>$('edit').close('duplicate')
 function exportFiles(word=false){
   try{
+    if(!$('overflow').hidden)throw Error($('overflow').textContent)
     if(!song.title.trim()||!/^[1-9]\d?\/(?:1|2|4|8|16|32)$/.test(song.meter)||!$('bpm').checkValidity())throw Error('Check the title, meter and tempo.')
     const files=[]
     for(const acoustic of word?[preview]:song.acoustic?[false,true]:[false]){
@@ -674,6 +761,18 @@ window.receive=(action,data)=>{
       if(!data.bytes){if(originalView)showChart(preview);return status('Original PDF unavailable.')}
       original=Uint8Array.from(atob(data.bytes),c=>c.charCodeAt(0))
       if(originalView)draw()
+      if(!song.melody){
+        const project=song
+        readPDF(original.slice(),'Original-lead-'+song.from+'.pdf').then(parsed=>{
+          if(song!==project)return
+          song.melody=parsed.melody||[]
+          for(const p of song.parts){
+            const source=parsed.parts.find(item=>item.name===p.name)
+            if(source?.route)p.route={...source.route,...p.route}
+          }
+          updatePitch()
+        }).catch(()=>status('Could not estimate the melody. Set the highest note manually.'))
+      }
       return
     }
     if(action==='welcome')return $('welcome').showModal()
@@ -782,4 +881,64 @@ function showMatches(data){
     }
     $('matches').append(b)
   })
+}
+
+let proposed,focusNote=null,jumpPage=null
+$('suggest').onclick=()=>{
+  const {order,notes}=suggestedOrder(song.parts)
+  proposed=order
+  const seen=new Set()
+  $('route').replaceChildren()
+  for(const p of order){
+    const item=document.createElement('li')
+    item.textContent=p.name
+    if(seen.has(p)){item.className='return';item.textContent+=' · repeat'}
+    seen.add(p)
+    $('route').append(item)
+  }
+  $('orderReason').textContent=notes.join(' ')||'Using the current section list. No clear return directions were found.'
+  $('orderHelp').textContent=(song.order.length?'This replaces your custom order. Undo restores it. ':'')+'Review the sequence before using it. Source sections stay unchanged.'
+  $('applyOrder').disabled=!order.length
+  $('orderDialog').returnValue=''
+  $('orderDialog').showModal()
+}
+$('orderDialog').onclose=()=>{
+  if($('orderDialog').returnValue!=='apply')return
+  change(()=>{song.order=clone(proposed);song.custom=true},0)
+  showChart(preview)
+}
+function pitchName(midi,key){
+  const names=/^(Db|Eb|F|Ab|Bb|Gb)$/.test(key)?keys:sharp
+  return names[(midi%12+12)%12]+(Math.floor(midi/12)-1)
+}
+function melodyShift(){
+  return song.pitchShift??((pitch(song.key)-pitch(song.from)+18)%12-6)
+}
+function updatePitch(){
+  const midi=song.highOverride??song.melody?.[0]?.midi
+  $('high').textContent=midi==null?'Set…':(song.highOverride==null?'≈ ':'')+pitchName(midi+melodyShift(),song.key)+' ▾'
+  $('high').title=midi==null?'Set highest note':'Original '+pitchName(midi,song.from)+' · Click to correct'
+  $('viewHigh').hidden=!song.hasLead||!song.melody?.some(n=>n.midi===midi)
+}
+$('high').onclick=()=>{
+  $('pitchKey').textContent=song.from
+  $('pitchValue').replaceChildren()
+  const detected=song.melody?.[0]?.midi
+  option('pitchValue','',detected==null?'Not set':'Automatic · '+pitchName(detected,song.from))
+  for(let i=96;i>=36;i--)option('pitchValue',i,pitchName(i,song.from))
+  $('pitchValue').value=song.highOverride??''
+  $('pitchDialog').returnValue=''
+  $('pitchDialog').showModal()
+}
+$('pitchDialog').onclose=()=>{
+  if($('pitchDialog').returnValue!=='apply')return
+  focusNote=null
+  change(()=>{song.highOverride=$('pitchValue').value?Number($('pitchValue').value):undefined})
+}
+$('viewHigh').onclick=()=>{
+  focusNote=song.melody.find(n=>n.midi===(song.highOverride??song.melody[0].midi))
+  both=false
+  jumpPage=focusNote.page
+  if(originalView)draw()
+  else $('original').click()
 }

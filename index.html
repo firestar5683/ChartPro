@@ -20,6 +20,7 @@
 <label>Song title<input id="title" maxlength="140"></label>
 <div class="grid"><div><label for="key">Transpose to</label><div class="keyPicker"><button id="keyDown" aria-label="Transpose down one semitone" title="Down one semitone">−</button><select id="key"></select><button id="keyUp" aria-label="Transpose up one semitone" title="Up one semitone">+</button></div></div><label>Meter<input id="meter" list="times" maxlength="6"></label><label>BPM<input id="bpm" type="number" min="1" max="500" step="any" placeholder="—"></label></div>
 <div class="sourceInfo">Original key <strong id="sourceKey"></strong> <button id="correctKey" class="flat">Correct…</button></div>
+<div class="sourceInfo">Highest melody note <button id="high" class="flat" title="Correct highest melody note"></button><button id="viewHigh" class="flat">View highest note</button></div>
 <datalist id="times"><option>4/4</option><option>6/8</option><option>3/4</option><option>2/4</option><option>12/8</option></datalist>
 <label class="check" title="Keep original extensions such as G2 and Am7 in the chart"><input type="checkbox" id="showTones"> Show non-chord tones</label>
 <label class="check" title="Turn off to show Gsus as G and Asus4/E as A/E"><input type="checkbox" id="showSus" checked> Show sus chords</label>
@@ -30,7 +31,7 @@
 
 <div class="arrange">
 <div class="cap">Song sections<button class="flat" id="add">＋ Add</button></div>
-<label class="check"><input type="checkbox" id="custom">Custom order</label>
+<div class="flex"><label class="check"><input type="checkbox" id="custom">Custom order</label><button id="suggest" class="flat">Suggested order…</button></div>
 <div id="parts"></div>
 <div id="unusedPanel" hidden><div class="cap">Unused</div><div id="unused"></div></div>
 <div id="customPanel" hidden>
@@ -40,6 +41,7 @@
 </div>
 <footer><button class="flat" id="folder">Files ↗</button><button class="flat" id="updates">Check for Updates…</button></footer>
 </aside>
+<div id="divider" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize · Double-click to reset"></div>
 <section>
 <div class="tools">
 <div id="versions"><button id="band">Band</button><button id="guitar">Acoustic</button><button id="original" hidden>Lead Sheet</button></div>
@@ -54,6 +56,7 @@
 <button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button>
 </div>
 <div id="status" hidden></div>
+<div id="overflow" role="alert" hidden></div>
 <div id="stage"><div id="emptyState">
 <svg width="54" height="54" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#116658"/><path d="M8 13v11m5-16v19m5-14v10m5-14v18m5-14v10" stroke="#d1fcde" stroke-width="2.7" stroke-linecap="round"/></svg>
 <h1>Open your first chart</h1>
@@ -64,9 +67,21 @@
 <div class="flex"><strong>Piano</strong><output id="pianoNote"></output><div class="spacer"></div><button class="flat" id="closePiano" aria-label="Close piano">×</button></div>
 <div id="pianoKeys" role="group" aria-label="Piano keys"></div>
 </div>
-<div class="bottom"><span id="note"></span><button id="reviewLead" class="flat" hidden>Check lead sheet</button><span id="count"></span></div>
+<div class="bottom"><nav id="pager" aria-label="Preview pages"></nav><span id="note"></span><button id="reviewLead" class="flat" hidden>Check lead sheet</button><span id="count"></span></div>
 </section>
 </main>
+<dialog id="pitchDialog"><form method="dialog">
+<div class="cap">Highest melody note</div>
+<p>Choose the highest note you sing in the original key of <strong id="pitchKey"></strong>. The estimate may include harmony or optional notes.</p>
+<label>Original pitch<select id="pitchValue"></select></label>
+<div class="flex"><button value="cancel">Cancel</button><button class="primary" value="apply">Apply</button></div>
+</form></dialog>
+<dialog id="orderDialog"><form method="dialog">
+<div class="cap">Suggested song order</div>
+<p id="orderReason"></p><ol id="route"></ol>
+<p id="orderHelp"></p>
+<div class="flex"><button value="cancel">Cancel</button><button class="primary" value="apply" id="applyOrder">Use as custom order</button></div>
+</form></dialog>
 <dialog id="keyDialog"><form method="dialog">
 <div class="cap">Correct the imported key</div>
 <p>Use this only if the original chart’s key was read incorrectly. To change the chords, use Transpose to in Song settings.</p>

@@ -377,3 +377,42 @@ assert.deepEqual(sections[2].measures.at(-1).lyrics,[])
 useLineGuide(grouped,{title:grouped.title,parts:[{name:'Verse 1',body:'Start'}]})
 assert.ok(grouped.reviewSections)
 console.log('Shared chorus, alternate endings, pickups and section mismatch warning passed.')
+
+const lineGroup=(name,n)=>({name,body:Array.from({length:n},(_,i)=>'[[| C]]A longer line to avoid merging with '+name+i).join('\n')})
+const keepChorus={...base('Keep together'),parts:[lineGroup('Verse 1',17),lineGroup('Chorus 1',8),lineGroup('Ending',10)]}
+for(const guitar of [true,false]){
+  const sheets=layout(keepChorus,guitar)
+  assert.equal(sheets.length,2)
+  assert.equal(sheets.filter(p=>p.some(r=>r.section===1)).length,1)
+  assert.ok(sheets[1].some(r=>r.section===1))
+  assert.equal(sheets[1].filter(r=>r.runs.some(v=>v.i)).length,8)
+}
+const over={...base('Overflow'),parts:[lineGroup('Verse 1',20),lineGroup('Verse 2',20),lineGroup('Verse 3',10)]}
+const extraPages=layout(over,false,null,true)
+assert.equal(extraPages.length,3)
+assert.ok(extraPages.excess>0)
+assert.throws(()=>layout(over),/exceeds two pages/)
+const orderNames=parts=>suggestedOrder(parts).order.map(p=>p.name)
+assert.deepEqual(orderNames([{name:'Verse 1'},{name:'Chorus 1',route:{segno:true,toCoda:true}},
+  {name:'Bridge',route:{back:'DS'}},{name:'Ending',route:{coda:true}}]),
+  ['Verse 1','Chorus 1','Bridge','Chorus 1','Ending'])
+assert.deepEqual(orderNames([{name:'Verse 1',route:{fineStop:true}},{name:'Tag',route:{back:'DC',fine:true}}]),['Verse 1','Tag','Verse 1'])
+assert.deepEqual(orderNames([{name:'Intro',route:{repeat:true}},{name:'Chorus 1'},{name:'Verse 2',route:{target:'Chorus 1'}}]),['Intro','Intro','Chorus 1','Verse 2','Chorus 1'])
+assert.equal(melodyPitch(0,'D'),78)
+assert.equal(melodyPitch(-1,'A'),76)
+assert.equal(melodyPitch(-4,'F'),70)
+const heads=[{n:468,x:50,y:125.6,h:-31.7},{n:6,w:100,h:0,y:100},{n:32,x:140,y:104.675,w:5.7,h:-4.8},{n:32,x:190,y:94,w:4.3,h:-3.6}]
+assert.equal(melodyNotes([[item(140,150,'Test')]],[heads],'A')[0].midi,76)
+assert.equal(melodyNotes([[]],[heads],'A').length,0)
+console.log('Chorus pagination, overflow preview, return directions and treble melody passed.')
+for(const name of ['Verse 2','Bridge','Instrumental','Tag','Ending','Custom section']){
+  const chart={...base('Together'),parts:[lineGroup('Verse 1',17),lineGroup(name,8),lineGroup('Outro',10)]}
+  const result=layout(chart)
+  assert.equal(result.length,2)
+  assert.equal(result[1].find(r=>r.section!==undefined).section,1)
+  assert.equal(result[0].filter(r=>r.section!==undefined).length,1)
+}
+const tooTall={...base('Tall'),parts:[lineGroup('Bridge',28)]}
+assert.deepEqual(layout(tooTall,false,null,true).oversized,['Bridge'])
+assert.throws(()=>layout(tooTall),/exceeds two pages/)
+console.log('Section boundaries and oversized section export protection passed.')

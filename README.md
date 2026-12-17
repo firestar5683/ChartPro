@@ -52,3 +52,11 @@ Pushing to `main` in the upstream repository starts the Publish ChartPro workflo
 The app trusts the public key in Info.plist. Keep the matching private key in Keychain and the release secret. Never add a private key to the repository. A fork needs its own signing key, bundle identifier, release feed and workflow configuration. Sparkle's license is included in the built app.
 
 The offline piano uses excerpts of [Salamander Grand Piano V2](https://github.com/Tonejs/audio/tree/master/salamander) by Alexander Holm, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The recordings are trimmed, level adjusted, faded and encoded as AAC. Adjacent notes shift playback by one semitone.
+
+### Reading an arrangement
+
+**Suggested order** shows a draft before replacing a custom order. It uses numbered returns, whole-section repeat marks and recognizable D.S. or D.C. directions. Check partial repeats, alternate endings and jumps within sections against the lead sheet. Applying the suggestion leaves the source list intact. Undo restores the previous order.
+
+**Highest melody note** estimates the top written pitch from full-size treble notes on staves with lyrics. It follows the band key even in the capo view. Click the pitch to correct it in the original key. **View highest note** highlights a matching note in the original PDF when available. Check accidentals, optional notes, and scores with multiple voices.
+
+Sections stay on one page. The preview shows overflow in red and blocks export if either requested version exceeds two pages or a section is too tall. Use the page buttons to jump, choose **Both** for a spread, or drag the sidebar divider. Double-click the divider to reset.

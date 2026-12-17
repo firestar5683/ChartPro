@@ -14,11 +14,14 @@ function chordPDF(pages,name){
     if(v)text+='{'+k+': '+v+'}\n'
   }
   let started=false
+  const directions=[]
   for(let [pi,page] of pages.entries()){
     const rs=group(page.filter(i=>i.y>(pi?15:header?.y||80)&&i.h>8),7)
     for(let i=0;i<rs.length;i++){
       const r=rs[i]
       if(pi&&r.text.replace(/\s*\d+$/,'').trim()===first[0].text.trim()&&/\d$/.test(r.text))continue
+      if(heading.test(r.text))directions.push({name:cleanName(r.text),lines:[]})
+      else directions.at(-1)?.lines.push(r.text)
       if(/^\|/.test(r.text)){
         text+=r.text.replace(/ (sus|\d|\()/g,'$1').replace(/\S+/g,'[$&]')+'\n';continue
       }
@@ -38,6 +41,20 @@ function chordPDF(pages,name){
     }
   }
   const song=readText(text,name)
+  numberSections(directions)
+  for(const {name,lines} of directions){
+    const part=song.parts.find(p=>p.name===name)
+    if(!part)continue
+    const body=lines.join(' ')
+    const jump=body.match(/\b(?:to|repeat)\s+(Ch\.?|Chorus|Verse|Bridge|Tag)\s*(\d+)\b/i)
+    const route={}
+    if(jump)route.target=(/^ch/i.test(jump[1])?'Chorus':cleanName(jump[1]))+' '+jump[2]
+    if(/\|\|:|:\|\|/.test(body)){
+      if(/^\|\|:(?!.*\|\|:).*:\|\|$/.test(body))route.repeat=true
+      else route.internal=true
+    }
+    if(Object.keys(route).length)part.route=route
+  }
   song.note='Check PDF spacing, split words and estimated bars. ChordPro gives cleaner lyrics.'
   return song
 }
@@ -114,6 +131,7 @@ function readLead(pages,paths,file){
       const y=staff.y
       let labels=group(items.filter(a=>a.y<y&&a.y>y-49)).flatMap(r=>r.items.filter(a=>!/^coda$/i.test(a.s)&&(heading.test(a.s)||/^(?:VERSE|CHORUS) .*&/.test(a.s))))
       let words=group(items.filter(a=>a.y>y+22&&a.y<Math.min(y+100,(staves[si+1]?.y||999)-25)&&a.h>=8&&!/[\ue000-\uf8ff]|Coda|D\.S\.|repeat|Fine|^\d+$|CCLI|©/.test(a.s)&&!heading.test(a.s)&&!/^(?:VERSE|CHORUS) .*&/.test(a.s)))
+      words=words.filter(r=>r.y<y+66||!r.items.every(a=>a.s.split(/\s+/).every(t=>chordRE.test(t))))
       let chords=[]
       for(let a of items.filter(a=>a.y>y-37&&a.y<y+1).sort((a,b)=>a.x-b.x)){
         if(/[\uea66\uea64\ue260\ue262]/.test(a.s)&&chords.length&&!/^[A-G]/.test(a.s)){
@@ -127,6 +145,8 @@ function readLead(pages,paths,file){
       }
       let bars=staff.items.filter((a,i,b)=>!i||a.x-b[i-1].x>2)
       if(!bars.length)continue
+      const marks=items.filter(a=>a.y>=y-44&&a.y<y+3&&/\ue047|\ue048|\bcoda\b|D\.?\s*[SC]\.?\s+al|\bFine\b|^1,2/i.test(a.s))
+      const dots=ps.filter(p=>p.n===32&&Math.abs(p.w-1.8)<.2&&Math.abs(p.h+1.8)<.2&&Math.abs(p.y-y-7.7)<.35)
       for(let [bi,bar] of bars.entries()){
         const x=bar.x,end=x+bar.w
         const label=labels.find(a=>a.x>=x-5&&a.x<end-5)
@@ -155,7 +175,22 @@ function readLead(pages,paths,file){
           changes.unshift({x:x+1,s:lastChord,held:true})
         }
         if(changes.length)lastChord=changes.at(-1).s
-        current.measures.push({changes,lyrics,meter:meter&&meter!==song.meter?meter:'',barNo:barNo++})
+        const route={}
+        for(const a of marks){
+          const at=a.s.includes('\ue047')?labels.find(l=>l.x>=a.x&&l.x-a.x<14)?.x??a.x:a.x
+          if((at<x-5&&bi)||(at>=end-5&&bi<bars.length-1))continue
+          if(a.s.includes('\ue047'))route.segno=true
+          if(/D\.?\s*[SC]\.?\s+al/i.test(a.s)){
+            route.back=/D\.?\s*S/i.test(a.s)?'DS':'DC'
+            route.fine=/fine/i.test(a.s)
+          }else if(/to coda/i.test(a.s))route.toCoda=true
+          else if(/^coda$/i.test(a.s)||a.s.includes('\ue048')&&!marks.some(m=>/to coda/i.test(m.s)))route.coda=true
+          else if(/^fine$/i.test(a.s))route.fineStop=true
+          else if(/^1,2/.test(a.s))route.internal=true
+        }
+        const repeatStart=dots.some(p=>p.x>x&&p.x<x+12)
+        const repeatEnd=dots.some(p=>p.x<end&&p.x>end-12)
+        current.measures.push({route,repeatStart,repeatEnd,changes,lyrics,meter:meter&&meter!==song.meter?meter:'',barNo:barNo++})
       }
     }
   }
@@ -195,6 +230,7 @@ function readLead(pages,paths,file){
   expandChorusEndings(sections)
   if(!barNo||!lastChord)throw Error('Could not locate staves. Use the ChordPro download for this score.')
   song.key=song.from=key||lastChord.match(/^[A-G][b#]?/)?.[0]||'C'
+  song.melody=melodyNotes(pages,paths,song.from)
   for(let sec of sections){
     const verse=sec.name.match(/^Verse(?:s)?(?:\s+(\d+))?/i)
     const shared=!!verse&&sec.name.includes('&')
@@ -231,7 +267,14 @@ function readLead(pages,paths,file){
       if(verse)body=versePhrases(body)
       const name=verse&&rows>1?(verse[1]?'Verse '+(Number(verse[1])+ri):'Verse'):sec.name
       if(ri&&!verse&&song.parts.at(-1)?.measures===sec.measures)song.parts.at(-1).body+='\n'+body
-      else if(body)song.parts.push({name,body,bold:false,measures:sec.measures})
+      else if(body){
+        const route=Object.assign({},...measures.map(m=>m.route))
+        if(verse&&rows>1)route.stacked=true
+        if(measures[0].repeatStart&&measures.at(-1).repeatEnd&&!route.stacked&&!route.internal&&
+          measures.filter(m=>m.repeatStart).length===1&&measures.filter(m=>m.repeatEnd).length===1)route.repeat=true
+        else if(measures.some(m=>m.repeatEnd)&&!route.stacked)route.internal=true
+        song.parts.push({name,body,bold:false,measures:sec.measures,route})
+      }
     }
   }
   numberSections(song.parts)
@@ -308,6 +351,10 @@ function useLineGuide(lead,guide){
   for(const part of lead.parts){
     const match=guide.parts.find(p=>p.name===part.name)
     if(!match)continue
+    if(match.route){
+      part.route={...part.route,...match.route}
+      if(match.route.internal)delete part.route.repeat
+    }
     let aligned=followLyricLines(part.body,match.body.replace(/^\(\s*(?:\[[^\]]+\])?[^)\n]+\)\s*/gm,''))
     if(!aligned&&/^bridge/i.test(part.name)){
       const next=lead.parts[lead.parts.indexOf(part)+1]
@@ -359,4 +406,89 @@ function combine(text,lead){
   text.note='Matched '+matched+' of '+total+' section chords to the lead sheet. Review pickups, bar lines and repeats.'
   text.key=lead.key
   return text
+}
+
+function suggestedOrder(parts){
+  const notes=new Set(),order=[]
+  let list=parts.slice()
+  const verses=list.filter(p=>p.route?.stacked)
+  if(verses.length>1&&verses.every((p,i)=>list.indexOf(p)===list.indexOf(verses[0])+i)){
+    const turns=list.filter(p=>/^Turnaround/i.test(p.name))
+    if(turns.length===verses.length-1&&list.indexOf(turns[0])>list.indexOf(verses.at(-1))){
+      list=list.filter(p=>!verses.slice(1).includes(p))
+      turns.forEach((turn,i)=>list.splice(list.indexOf(turn)+1,0,verses[i+1]))
+      notes.add('Stacked verses follow the turnarounds.')
+    }
+  }
+  const jump=list.findIndex(p=>p.route?.back)
+  const segno=list.findIndex(p=>p.route?.segno)
+  const to=list.findLastIndex((p,i)=>i<=jump&&p.route?.toCoda)
+  const coda=list.findIndex((p,i)=>i>=jump&&p.route?.coda)
+  for(let i=0;i<list.length;i++){
+    const part=list[i],route=part.route||{}
+    order.push(part)
+    if(route.repeat){
+      order.push(part)
+      notes.add(part.name+' repeats once.')
+    }
+    if(route.internal)notes.add('Check the repeat bars inside '+part.name+'.')
+    if(route.target){
+      const matches=list.filter(p=>p.name===route.target)
+      if(matches.length===1&&matches[0]!==part){
+        if(matches[0]!==list[i+1])order.push(matches[0])
+        notes.add(part.name+' returns to '+route.target+'.')
+      }else notes.add('Check the jump to '+route.target+' after '+part.name+'.')
+    }
+    if(i!==jump)continue
+    const from=route.back==='DC'?0:segno
+    const next=list[i+1]
+    if(next?.route?.stacked&&from>=0&&list[from].route?.stacked){
+      if(!next.route.target&&to>from&&/^Chorus/.test(list[to].name)){
+        order.push(next,list[to]);i++
+        notes.add('The return uses '+next.name+' and '+list[to].name+' before the coda.')
+      }else notes.add('Check the return through '+next.name+' and the coda.')
+      continue
+    }
+    const end=route.fine?list.findIndex(p=>p.route?.fineStop):to
+    if(from<0||end<from||end>i||(!route.fine&&coda<0)||route.target){
+      notes.add('Check the return after '+part.name+' in the original.')
+      continue
+    }
+    order.push(...list.slice(from,end+1))
+    notes.add('Return to '+list[from].name+' through '+list[end].name+'. Check the exact ending.')
+    if(route.fine)break
+    i=Math.max(i,coda-1)
+  }
+  return {order,notes:[...notes]}
+}
+
+function melodyPitch(step,key){
+  const degree=((step+3)%7+7)%7
+  const letter='CDEFGAB'[degree]
+  const fifths=['Cb','Gb','Db','Ab','Eb','Bb','F','C','G','D','A','E','B','F#','C#'].indexOf(key)-7
+  const offset=fifths>0&&'FCGDAEB'.indexOf(letter)<fifths?1:
+    fifths<0&&fifths>=-7&&'BEADGCF'.indexOf(letter)<-fifths?-1:0
+  return 72+Math.floor((step+3)/7)*12+[0,2,4,5,7,9,11][degree]+offset
+}
+function melodyNotes(pages,paths,key){
+  const found=new Map()
+  for(const [page,ps] of paths.entries()){
+    const clefs=ps.filter(p=>p.n===468&&Math.abs(p.h+31.7)<1)
+    const heads=ps.filter(p=>(p.n===32||p.n===71)&&Math.abs(p.w-5.7)<.25&&Math.abs(p.h+4.8)<.25)
+    for(const clef of clefs){
+      const top=clef.y-25.6
+      const line=ps.find(p=>p.n===6&&p.w>19&&Math.abs(p.h)<.05&&Math.abs(p.y-top)<.4)
+      if(!line)continue
+      const lyrics=pages[page].some(a=>a.y>line.y+22&&a.y<line.y+83&&a.h>=8&&/[a-z]{2}/.test(a.s)&&!/coda|CCLI|©|Fine|D\.S\./i.test(a.s))
+      if(!lyrics)continue
+      for(const head of heads){
+        const x=head.x+head.w/2,y=head.y+head.h/2
+        const pos=(line.y-y)/2.275,step=Math.round(pos)
+        if(x<clef.x+18||step>8||step< -16||Math.abs(step-pos)>.16)continue
+        const midi=melodyPitch(step,key)
+        if(!found.has(midi))found.set(midi,{midi,x,y,page})
+      }
+    }
+  }
+  return [...found.values()].sort((a,b)=>b.midi-a.midi)
 }
