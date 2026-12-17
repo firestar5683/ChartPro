@@ -4,7 +4,7 @@ ChartPro is a Windows and macOS editor for chord charts. Import a chart, place c
 
 [Download ChartPro for Windows](https://github.com/firestar5683/ChartPro/releases/latest/download/ChartPro-Setup.exe) · Windows 10 or 11 x64
 
-Run ChartPro-Setup.exe to install for your Windows account. The installer has no Authenticode publisher certificate, so SmartScreen may warn on first download. Use Ctrl for Command and Alt for Option. Save legacy .doc files as .docx before importing them on Windows.
+Run ChartPro-Setup.exe to install for your Windows account in %LOCALAPPDATA%\Programs\ChartPro by default. The installer has no Authenticode publisher certificate, so SmartScreen may warn on first download. Use Ctrl for Command and Alt for Option. Save legacy .doc files as .docx before importing them on Windows.
 
 [Download ChartPro for Mac](https://github.com/firestar5683/ChartPro/releases/latest/download/ChartPro.zip) · Apple silicon and Intel · macOS 15 or later
 
@@ -62,7 +62,7 @@ On Windows x64 with Python 3.10+ and curl, run `python windows/build.py`. The bu
 
 On Mac, run `./build.sh` with Xcode Command Line Tools and Python 3 installed. The build fetches a pinned Sparkle release and verifies its SHA-256 checksum. Outputs are `.build/ChartPro.app` and `.build/ChartPro.zip`. Run `node tests.mjs` with a recent Node.js release. For an end-to-end check, run the compiled ChartPro executable with `--verify` and one absolute source path, or a matching pair, from a scratch directory. This writes both versions and formats below that directory.
 
-The app bundles Mozilla PDF.js 5.4.624 from pdfjs-dist under Apache 2.0. See vendor/pdfjs-LICENSE. No external runtime, browser extension or private service credentials are bundled.
+The app bundles Mozilla PDF.js 5.4.624 from pdfjs-dist under Apache 2.0 with automatic image descriptions disabled. See vendor/pdfjs-LICENSE. No external runtime, browser extension or private service credentials are bundled.
 
 
 ## Release builds

@@ -26,6 +26,13 @@ Root: HKCU; Subkey: "Software\Classes\io.github.firestar5683.chartpro\shell\open
 Filename: "{app}\ChartPro.exe"; Description: "Launch ChartPro"; Flags: postinstall nowait skipifsilent
 Filename: "{app}\ChartPro.exe"; Flags: nowait; Check: IsUpdate
 [Code]
+procedure InitializeWizard;
+begin
+  if (ExpandConstant('{param:DIR|}') = '') and
+     (Lowercase(ExtractFileName(WizardForm.DirEdit.Text)) = 'install-v1.0.73') then
+    WizardForm.DirEdit.Text := ExpandConstant('{localappdata}\Programs\ChartPro');
+end;
+
 function IsUpdate: Boolean;
 begin
   Result := ExpandConstant('{param:UPDATE|0}') = '1';
