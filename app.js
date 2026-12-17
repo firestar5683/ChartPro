@@ -19,7 +19,7 @@ function start(s,isSaved=false,pdf=null,bytes=null){
   s.unused??=[]
   if(!Array.isArray(s.unused)||!s.unused.every(r=>r&&['parts','order'].includes(r.k)&&Number.isInteger(r.i)&&typeof r.part?.name==='string'&&typeof r.part.body==='string'))throw Error('Invalid unused sections.')
   document.body.classList.remove('empty')
-  stopMetro();resetTaps();$('subdivision').checked=false
+  stopMetro();resetTaps()
   clearTimeout(autosave);autosave=null
   stored=isSaved;dirty=false;revision=0;pendingPDF=pdf
   if(originalView==='vocal'&&!vocal)send('stop')
@@ -96,7 +96,7 @@ function change(f,focus){
 }
 function render(){
   for(let k of ['title','from','key','meter','bpm'])$(k).value=song[k]
-  for(let k of ['acoustic','custom','showTones','showSus','showInversions'])$(k).checked=song[k]??(k==='showSus'||k==='showInversions')
+  for(let k of ['acoustic','custom','showTones','showSus','showInversions','chorusSpace'])$(k).checked=song[k]??(k==='showSus'||k==='showInversions'||k==='chorusSpace')
   saveLabel()
   $('undo').disabled=!undos.length
   $('sourceKey').textContent=song.from
@@ -320,6 +320,21 @@ divider.onkeydown=e=>{
     resizeSidebar(divider.offsetLeft+(e.key==='ArrowLeft'?-12:12))
   }
 }
+function pageSummary(chart){
+  return (chart.acoustic?[false,true]:[false]).map(guitar=>{
+    const pages=layout(chart,guitar,null,true)
+    const name=guitar?'Acoustic':'Band'
+    const count=pages.length+' page'+(pages.length===1?'':'s')
+    return {fits:!pages.excess&&!pages.oversized.length,text:name+' · '+(pages.oversized.length?'Section too long':count)+(pages.mode?' ('+pages.mode+')':'')}
+  })
+}
+function fitSuggestion(chart){
+  if(chart.chorusSpace===false)return ''
+  try{
+    if(pageSummary({...chart,chorusSpace:false}).every(p=>p.fits))return 'Turn off “Give Chorus Extra Space” to fit within two pages.'
+  }catch{}
+  return ''
+}
 function draw(){
   if(!song)return
   if(!song.acoustic)preview=false
@@ -350,7 +365,7 @@ function draw(){
     }
   }
   $('overflow').hidden=!warning
-  $('overflow').textContent=warning+'Export blocked. Shorten the chart or adjust page breaks.'
+  $('overflow').textContent=warning?warning+'Export blocked. '+(fitSuggestion(song)||'Shorten the chart or adjust page breaks.'):''
   $('export').disabled=$('word').disabled=!active().length||!!warning
   if(originalView){
     const harmony=originalView==='vocal'
@@ -526,16 +541,15 @@ function scheduleClicks(){
     nextBeat+=60/tempo
   }
 }
-$('subdivision').onchange=syncTempo
+$('subdivision').onchange=e=>change(()=>{song.subdivision=e.target.checked})
 function syncTempo(){
   const bpm=Number(song.bpm)
   const valid=bpm>=1&&bpm<=500
-  const meter=String(song.meter).trim()
-  const factor=meter==='6/8'?3:meter==='4/4'?2:1
-  $('subdivisionControl').hidden=factor===1
-  if(factor===1)$('subdivision').checked=false
-  const subdivide=$('subdivision').checked
-  const rate=subdivide?Number((bpm*factor).toFixed(6)):bpm
+  const supported=subdivisionFactor(song.meter)>1
+  $('subdivisionControl').hidden=!supported
+  const subdivide=supported&&!!song.subdivision
+  $('subdivision').checked=subdivide
+  const rate=Number(chartTempo(song))
   $('tempoValue').textContent=valid?rate+(subdivide?' BPM click':' BPM'):'— BPM'
   metro.disabled=!valid
   if(!valid&&audio)stopMetro()
@@ -590,7 +604,7 @@ $('keyDialog').onclose=()=>{
   })
 }
 $('capo').onchange=()=>change(()=>{song.capo=+$('capo').value;preview=true})
-for(const k of ['acoustic','custom','showTones','showSus','showInversions']){
+for(const k of ['acoustic','custom','showTones','showSus','showInversions','chorusSpace']){
   $(k).onchange=e=>change(()=>{
     song[k]=e.target.checked
     if(k==='acoustic'&&song.acoustic)song.capo=recommendedCapo[song.key]??song.capo
@@ -1020,6 +1034,18 @@ $('suggest').onclick=()=>{
   const added=order.length-seen.size
   $('orderReason').textContent=added?seen.size+' sections + '+added+' suggested repeat'+(added===1?'':'s'):
     reasons.some(Boolean)?'Highlighted verses follow the turnarounds.':'Same order as Song sections.'
+  const proposal={...song,custom:true,order}
+  const fit=$('orderFit')
+  try{
+    const summary=pageSummary(proposal)
+    const over=summary.some(p=>!p.fits)
+    fit.classList.toggle('over',over)
+    fit.textContent=summary.map(p=>p.text).join('   /   ')
+    if(over)fit.append(document.createElement('br'),fitSuggestion(proposal)||'Shorten the arrangement before exporting.')
+  }catch(e){
+    fit.classList.add('over')
+    fit.textContent=e.message
+  }
   $('applyOrder').textContent=song.order.length?'Replace custom order':'Use as custom order'
   $('applyOrder').disabled=!order.length
   $('orderDialog').returnValue=''

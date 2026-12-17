@@ -430,3 +430,22 @@ console.log('Harmony availability is specific to the selected arrangement.')
 
 const explained=suggestedOrder([{name:'Chorus 1'},{name:'Verse 2',route:{target:'Chorus 1',direction:'To Ch.1',guidePage:2}},{name:'Outro',route:{internal:true}}])
 assert.deepEqual(explained.reasons,['','','Chord sheet, p. 2 · “To Ch.1” after Verse 2',''])
+
+const chorusGaps={...base('Spacing'),parts:['Verse 1','Chorus 1','Chorus 2','Bridge','Tag'].map(name=>lineGroup(name,1))}
+for(const guitar of [true,false]){
+  const starts=s=>layout(s,guitar)[0].filter(r=>r.section!=null).map(r=>r.y)
+  const on=starts(chorusGaps),off=starts({...chorusGaps,chorusSpace:false})
+  assert.deepEqual(on.map((v,i)=>v-off[i]),[0,14,28,42,42])
+  assert.equal(layout({...chorusGaps,parts:[chorusGaps.parts[0],{...chorusGaps.parts[1],page:true}]},guitar)[1][0].y,70)
+  for(const [meter,printed] of [['6/8',147],['4/4',98],['3/4',49]]){
+    const c={...chorusGaps,meter,bpm:'49',subdivision:true}
+    const result=layout(c,guitar)
+    assert.equal(result[0][1].runs[0].t,meter+' '+printed+' BPM')
+    assert.ok(docx(result).includes(meter+' '+printed+' BPM'))
+    assert.equal(chartTempo({...c,subdivision:false}),'49')
+  }
+}
+const closeFit={...base('Close'),parts:['Verse 1','Chorus 1','Verse 2','Bridge'].map(name=>lineGroup(name,5)).concat(lineGroup('Ending',22))}
+assert.equal(layout(closeFit,false,null,true).length,3)
+assert.equal(layout({...closeFit,chorusSpace:false}).length,2)
+console.log('Chorus gaps, page fit and printed click tempo passed.')

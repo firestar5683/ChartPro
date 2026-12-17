@@ -77,6 +77,13 @@ function lyricLines(body){
   }
   return lines
 }
+function subdivisionFactor(meter){
+  return String(meter).trim()==='6/8'?3:String(meter).trim()==='4/4'?2:1
+}
+function chartTempo(song){
+  if(!song.subdivision||!Number(song.bpm))return song.bpm
+  return Number((Number(song.bpm)*subdivisionFactor(song.meter)).toFixed(6))
+}
 function layout(song,acoustic=false,capture,allowOverflow=false){
   const target=chartKey(song,acoustic)
   let pages=[[]],y=71
@@ -99,7 +106,8 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
     return a.map(x=>x.trim())
   }
   for(let s of wrap(song.title,462,16,true))row([center(s,16,true,true)],19)
-  let head=[run(0,song.meter+' '+(song.bpm?song.bpm+' BPM':''),true,false,false,16)]
+  const bpm=chartTempo(song)
+  let head=[run(0,song.meter+' '+(bpm?bpm+' BPM':''),true,false,false,16)]
   if(acoustic)head.push(center('(CAPO '+song.capo+')',16))
   row(head,33)
   const groups=[]
@@ -310,19 +318,21 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
   })
   if(capture)return
   const unitsFor=list=>list.filter(g=>g.blocks.length).map(({part,index,blocks})=>({
+    chorus:song.chorusSpace!==false&&/^chorus\b/i.test(part.name),
     index,lines:blocks.flat(),forced:part.page&&index>0,count:blocks.length,lastRows:blocks.at(-1).length
   }))
+  const spaceBefore=(units,i,gap,step)=>i===0?0:gap+(units[i].chorus||units[i-1].chorus?step:0)
   function fit(list,gap,step) {
     const units=unitsFor(list)
     const forced=units.map((u,i)=>u.forced?i:-1).filter(i=>i>=0)
     if(forced.length>1)return
     const heights=[0]
-    for(let u of units)heights.push(heights.at(-1)+u.lines.length*step+gap)
-    if(units.length&&!forced.length&&y+heights.at(-1)-gap<=710)return {units,split:-1,gap,step}
+    for(const [i,u] of units.entries())heights.push(heights.at(-1)+u.lines.length*step+spaceBefore(units,i,gap,step))
+    if(units.length&&!forced.length&&y+heights.at(-1)<=710)return {units,split:-1,gap,step}
     let best=Infinity,split=-1
     for(let i=1;i<units.length;i++){
       if(forced.length&&i!==forced[0])continue
-      const h1=y+heights[i]-gap,h2=70+heights.at(-1)-heights[i]-gap
+      const h1=y+heights[i],h2=70+heights.at(-1)-heights[i]-spaceBefore(units,i,gap,step)
       const score=Math.abs(h1-h2)
       if(h1<=692&&h2<=692&&score<best){split=i;best=score}
     }
@@ -372,9 +382,10 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
   let excess=0
   const oversized=[]
   plan.units.forEach((u,i)=>{
-    const start=i===plan.split||plan.overflow&&i>0&&(u.forced||y+plan.gap+u.lines.length*plan.step>692)
+    const space=spaceBefore(plan.units,i,plan.gap,plan.step)
+    const start=i===plan.split||plan.overflow&&i>0&&(u.forced||y+space+u.lines.length*plan.step>692)
     if(start)page()
-    else if(i)y+=plan.gap
+    else y+=space
     if(plan.overflow&&y+u.lines.length*plan.step>692){
       oversized.push(sections[u.index].name)
       pages.at(-1).height=y+u.lines.length*plan.step+100
