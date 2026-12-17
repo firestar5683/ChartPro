@@ -784,7 +784,20 @@ function paintEditor(focus){
       }
     }
     words.onfocus=()=>{if(picked.l!==l||picked.t||multi.length||selectedLines.size)selectSymbol(l,null)}
-    words.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(quick)quickLine(1,'lyrics');else splitLyrics(l)}}
+    words.onkeydown=e=>{
+      if(e.isComposing)return
+      if(e.key==='Escape'){
+        e.preventDefault()
+        getSelection().removeAllRanges()
+        words.blur()
+        if(quick)quickMode('ready')
+        else $('score').focus({preventScroll:true})
+      }else if(e.key==='Enter'){
+        e.preventDefault()
+        if(quick)quickLine(1,'lyrics')
+        else splitLyrics(l)
+      }
+    }
     const remove=editorElement(row,'button','lineRemove','×')
     remove.type='button';remove.title='Remove line '+(i+1);remove.setAttribute('aria-label',remove.title)
     remove.onclick=()=>{

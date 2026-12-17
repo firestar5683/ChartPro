@@ -960,7 +960,7 @@ function browseMeasure(e){
   quickMode('chords')
   input.value=l.symbols.slice(start+1,end).map(t=>t.name).join(' ')
   input.select()
-  $('quickInfo').textContent='Measure '+(index+1)+' of '+starts.length+' · Enter replaces · Esc cancels'
+  $('quickInfo').textContent='Measure '+(index+1)+' of '+starts.length+' · Enter replaces · M inserts after · Esc cancels'
   return true
 }
 function enterMeasure(){
@@ -1004,6 +1004,10 @@ function enterMeasure(){
     $('quickInfo').textContent=replacing?'Measure too wide · Shorten it or press Esc':'Line full · Press ↓ to continue on the next line'
     return
   }
+  if(!replacing&&at<l.symbols.length){
+    const inserted=l.symbols.slice(0,at).filter(t=>t.bar).length
+    for(const cue of l.cues)if(cue.bar>=inserted)cue.bar++
+  }
   quick.cursor=replacing?entries[0]:null
   quick.replacing=null
   l.symbols=result
@@ -1020,9 +1024,19 @@ $('quickChords').onclick=()=>quickMode('chords')
 $('quickLyrics').onclick=()=>quickMode('lyrics')
 $('quickMeasure').onkeydown=e=>{
   if(e.isComposing||moveBetweenRows(e)||browseMeasure(e))return
-  if(e.key.toLowerCase()==='s'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
-    const {value,selectionStart,selectionEnd}=e.target
-    const selected=selectionStart===0&&selectionEnd===value.length
+  if(e.metaKey||e.ctrlKey||e.altKey)return
+  const {value,selectionStart,selectionEnd}=e.target
+  const selected=selectionStart===0&&selectionEnd===value.length
+  if(e.key.toLowerCase()==='m'&&selected&&quick.replacing){
+    e.preventDefault()
+    quick.cursor=quick.replacing
+    quick.replacing=null
+    e.target.value=''
+    quickMode('chords')
+    $('quickInfo').textContent='Enter inserts after the highlighted measure · Esc cancels'
+    return
+  }
+  if(e.key.toLowerCase()==='s'){
     if(!selected&&validChordInput(value.slice(0,selectionStart)+e.key+value.slice(selectionEnd)))return
     e.preventDefault()
     if(e.repeat)return
@@ -1169,7 +1183,7 @@ const shortcutGroups={
     ['⌘ Z','Undo'],['⇧ ⌘ Z','Redo'],['P','Toggle piano'],['Space','Tap after clicking Tap Tempo']
   ],
   'Quick input':[
-    ['S','Name a new section'],['M','Start entering measures'],['Enter','Add or replace a measure'],
+    ['S','Name a new section'],['M','Insert after the selected measure'],['Enter','Add or replace a measure'],
     ['←  →','Load a measure to edit'],['↑  ↓','Move between chords and lyrics'],['L','Start typing lyrics'],
     ['Enter','Advance to the next lyric line'],['Esc','Leave measure or lyric entry']
   ],
