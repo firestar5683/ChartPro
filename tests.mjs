@@ -501,15 +501,31 @@ const manualPairs={...phraseChart,parts:phraseChart.parts.slice(1,3).map(p=>({..
 manualPairs.parts[0].squeeze=true
 for(const guitar of [false,true]){
   const pages=layout(manualPairs,guitar)
-  assert.deepEqual(pages.squeezed,[0])
+  assert.deepEqual(pages.squeezed,[0,1])
   assert.equal(pages.mode,'')
 }
-assert.deepEqual(phraseRows(manualPairs).slice(2),[['First'],['Second'],['Third'],['Fourth']])
+assert.deepEqual(phraseRows(manualPairs).slice(2),[['First','Second'],['Third','Fourth']])
 manualPairs.parts[0].squeeze=false
 assert.equal(phraseRows(manualPairs).length,8)
-phraseChart.parts[1].squeeze=false
-assert.deepEqual(layout(phraseChart).squeezed,[0,2,3,4,5,6,7,8,9,10,11])
-console.log('Per-section squeeze and manual expansion in compact mode passed.')
+assert.deepEqual(phraseRows(phraseChart).slice(3,6),[['First'],['Second'],['Third','Fourth']])
+const matching={...manualPairs,parts:[
+  {name:'Intro',body:'[| C] [| G]'},
+  {...manualPairs.parts[0],name:'Verse 1',squeeze:true},
+  {...manualPairs.parts[0],name:'Chorus 1',squeeze:true},
+  {...manualPairs.parts[1],name:'Pre-Chorus 1'},
+  {...manualPairs.parts[1],name:'Verse 2'},
+  {...manualPairs.parts[1],name:'Chorus 2'}
+]}
+for(const chorusSpace of [true,false]){
+  const pages=layout({...matching,chorusSpace})
+  assert.deepEqual(pages.squeezed,[1,2,4,5])
+  const rows=pages[0].filter(r=>r.section!=null)
+  assert.equal(rows[1].y-rows[0].y,14+7)
+  assert.equal(rows[2].y-rows[1].y,4*14+(chorusSpace?14:7))
+}
+assert.equal(sectionKind('Pre-Chorus 2'),sectionKind('Pre Chorus 1'))
+assert.notEqual(sectionKind('Chorus 1'),sectionKind('Pre-Chorus 1'))
+console.log('Matching phrase pairs, linked section types and compact chorus spacing passed.')
 
 const listenPage=fs.readFileSync('listen.html','utf8')
 const controls=new Map()

@@ -135,8 +135,12 @@ function render(){
         button('Toggle bold '+p.name,'𝐁',()=>change(()=>p.bold=!p.bold,i),p.bold?'active':'')
         const squeeze=button('Squeeze '+p.name,'⇥⇤',()=>{
           const enable=squeeze.getAttribute('aria-pressed')!=='true'
-          change(()=>p.squeeze=enable,i)
-          if(enable&&box.children[i].querySelector('.squeeze').dataset.fit==='false')status('No phrase pairs fit side by side in '+p.name+' in this view.')
+          const kind=sectionKind(p.name)
+          change(()=>{
+            for(const section of [...song.parts,...song.order,...song.unused.map(u=>u.part)])
+              if(sectionKind(section.name)===kind)section.squeeze=enable
+          },i)
+          if(enable&&box.children[i].querySelector('.squeeze').dataset.fit==='false')status('No matching phrase pairs fit across these sections.')
         },'squeeze')
         button('Duplicate '+p.name,'＋',()=>change(()=>song[k].splice(i+1,0,{...clone(p),page:false}),i+1))
       }
@@ -381,15 +385,15 @@ function draw(){
       warning+=(guitar?'Acoustic':'Band')+' · '+e.message+' '
     }
   }
-  const sectionRows=$(song.custom?'order':'parts').children
+  const sectionRows=$(song.custom?'order':'parts').children,settings=squeezeKinds(active())
   active().forEach((p,i)=>{
     const toggle=sectionRows[i]?.querySelector('.squeeze')
     if(!toggle)return
-    const fit=!!pages?.squeezed.includes(i),pressed=p.squeeze??fit
+    const fit=!!pages?.squeezed.includes(i),pressed=settings.get(sectionKind(p.name))??fit
     toggle.dataset.fit=String(fit)
     toggle.classList.toggle('active',pressed)
     toggle.setAttribute('aria-pressed',String(pressed))
-    toggle.title=pressed?'Restore original lines in '+p.name:'Squeeze '+p.name+' · Pair lines 1–2, 3–4 and so on'
+    toggle.title=(pressed?'Restore original lines':'Squeeze phrase pairs')+' · All matching sections ('+sectionKind(p.name)+')'
   })
   $('overflow').hidden=!warning
   $('overflow').textContent=warning?warning+'Export blocked. '+(fitSuggestion(song)||'Shorten the chart or adjust page breaks.'):''

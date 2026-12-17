@@ -84,6 +84,17 @@ function chartTempo(song){
   if(!song.subdivision||!Number(song.bpm))return song.bpm
   return Number((Number(song.bpm)*subdivisionFactor(song.meter)).toFixed(6))
 }
+function sectionKind(name){
+  return name.trim().toLowerCase().replace(/:$/, '').replace(/\s*\d+[a-z]?$/, '').replace(/[ -]+/g,' ')
+}
+function squeezeKinds(parts){
+  const kinds=new Map()
+  for(const p of parts)if(p.squeeze!=null){
+    const kind=sectionKind(p.name)
+    kinds.set(kind,p.squeeze||kinds.get(kind)||false)
+  }
+  return kinds
+}
 function layout(song,acoustic=false,capture,allowOverflow=false){
   const target=chartKey(song,acoustic)
   let pages=[[]],y=71
@@ -210,14 +221,14 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
           const center=r.x+width(r.t.slice(0,symbol.start),12,r.b)+width(symbol.chord,12,r.b)/2
           fermatas.push(run(Math.max(0,center-width('@',12,true)/2),'@',true))
         }
-        const block=[...rows,fermatas,chord,lyric].filter(a=>a.length)
+        const block=[...rows,fermatas,chord,lyric].filter(row=>row.some(r=>r.t.trim()))
         if(block.length)blocks.push(block)
         lyric=[];chord=[];meters=[];lx=cx=0
       }
       function finishLine(){
         finish()
         first=false
-        if(only){phrase=0;return}
+        if(only){phrase+=phrase%2;return}
         if(blocks.length===startBlock+1)blocks[startBlock].phrase=phrase
         phrase++
       }
@@ -322,14 +333,20 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
       finishLine()
     }
     for(let cue of cues)blocks.push([[run(0,cue.text,true)]])
-    groups.push({part,index,blocks})
+    groups.push({part,index,blocks,kind:sectionKind(part.name),phrase})
   })
   if(capture)return
-  const unitsFor=list=>list.filter(g=>g.blocks.length).map(({part,index,blocks})=>({
+  const unitsFor=list=>list.filter(g=>g.blocks.length).map(({part,index,blocks,squeezed})=>({
+    squeezed,
     chorus:song.chorusSpace!==false&&/^chorus\b/i.test(part.name),
     index,lines:blocks.flat(),forced:part.page&&index>0,count:blocks.length,lastRows:blocks.at(-1).length
   }))
-  const spaceBefore=(units,i,gap,step)=>i===0?0:gap+(units[i].chorus||units[i-1].chorus?step:0)
+  function spaceBefore(units,i,gap,step){
+    if(!i)return 0
+    const prev=units[i-1],next=units[i],extra=prev.chorus||next.chorus
+    if(prev.squeezed||next.squeezed)return extra?step:Math.min(gap,step/2)
+    return gap+(extra?step:0)
+  }
   function fit(list,gap,step) {
     const units=unitsFor(list)
     const forced=units.map((u,i)=>u.forced?i:-1).filter(i=>i>=0)
@@ -346,28 +363,40 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
     }
     if(split!==-1)return {units,split,gap,step}
   }
-  function compact(g){
-    let blocks=[]
-    for(const [originalIndex,block] of g.blocks.entries()){
-      let prev=blocks.at(-1)
-      const paired=block.phrase%2===1&&g.blocks[originalIndex-1]?.phrase===block.phrase-1
-      if(paired&&prev?.length===2&&block.length===2&&block[0][0].t.startsWith('|')&&prev[0].at(-1).t==='|'){
-        const last=prev[1].at(-1)
-        const x=Math.max(prev[0].at(-1).x,last.x+width(last.t,last.z,last.b,last.i)+10)
-        if(block.every(row=>row.every(r=>x+r.x+width(r.t,r.z,r.b,r.i)<462))){
-          prev[0].pop()
-          block.forEach((row,i)=>prev[i].push(...row.map(r=>({...r,x:x+r.x}))))
-          continue
-        }
-      }
-      blocks.push(block.map(row=>row.slice()))
+  const settings=squeezeKinds(sections)
+  const blocked=new Map()
+  for(const g of groups){
+    if(!blocked.has(g.kind))blocked.set(g.kind,new Set())
+    const skip=blocked.get(g.kind)
+    g.joins=new Map()
+    for(const [i,block] of g.blocks.entries()){
+      const prev=g.blocks[i-1]
+      if(block.phrase%2!==1||prev?.phrase!==block.phrase-1)continue
+      if(prev.length!==2||block.length!==2||!block[0][0].t.startsWith('|')||prev[0].at(-1).t!=='|')continue
+      const last=prev[1].at(-1)
+      const x=Math.max(prev[0].at(-1).x,last.x+width(last.t,last.z,last.b,last.i)+10)
+      if(block.every(row=>row.every(r=>x+r.x+width(r.t,r.z,r.b,r.i)<462)))g.joins.set(block.phrase,x)
     }
-    return {...g,blocks}
+    for(let n=1;n<g.phrase;n+=2)if(!g.joins.has(n))skip.add(n)
   }
-  const preferred=groups.map(g=>g.part.squeeze?compact(g):g)
+  function compact(g){
+    const blocks=[]
+    for(const block of g.blocks){
+      const x=g.joins.get(block.phrase)
+      if(x==null||blocked.get(g.kind).has(block.phrase)){
+        blocks.push(block.map(row=>row.slice()))
+        continue
+      }
+      const prev=blocks.at(-1)
+      prev[0].pop()
+      block.forEach((row,i)=>prev[i].push(...row.map(r=>({...r,x:x+r.x}))))
+    }
+    return {...g,blocks,squeezed:blocks.length<g.blocks.length}
+  }
+  const preferred=groups.map(g=>settings.get(g.kind)?compact(g):g)
   let plan=fit(preferred,23,14)||fit(preferred,12,14),mode=''
   if(!plan){
-    const short=groups.map(g=>g.part.squeeze===false?g:compact(g))
+    const short=groups.map(g=>settings.get(g.kind)===false?{...g}:compact(g))
     plan=fit(short,14,14)||fit(short,7,13.6);mode='Compact spacing'
     if(!plan){
       const seen=new Map()
@@ -375,6 +404,7 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
         const p=g.part,key=JSON.stringify([p.name.replace(/\s*\d+$/,''),p.body,!!p.bold,!!p.italic,p.emphasis])
         if(!seen.has(key)){seen.set(key,p.name);continue}
         if(groups.some(a=>a.part.name===seen.get(key)&&a.part.body!==p.body))continue
+        g.squeezed=false
         g.blocks=[[[run(0,'(REPEAT '+seen.get(key).toUpperCase()+')',true)]]]
         plan=fit(short,14,14)||fit(short,7,13.6)
         if(plan){mode='Repeat cues added';break}
@@ -409,7 +439,7 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
     }
   })
   for(let p of pages)for(let r of p)for(let v of r.runs)if(v.x+width(v.t,v.z,v.b,v.i)>471)throw Error('A line is too wide. Split the chord or cue into two lines.')
-  const squeezed=plan.units.filter(u=>u.count<groups[u.index].blocks.length&&u.lines.length>1).map(u=>u.index)
+  const squeezed=plan.units.filter(u=>u.squeezed).map(u=>u.index)
   Object.defineProperty(pages,'squeezed',{value:squeezed})
   Object.defineProperty(pages,'oversized',{value:oversized})
   Object.defineProperty(pages,'excess',{value:excess})
