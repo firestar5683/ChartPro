@@ -789,7 +789,7 @@ function grabChord(e,l,t){
   document.addEventListener('keydown',escape,true)
 }
 function addLine(){
-  const l=makeLine(),i=draft.indexOf(picked.l)
+  const l=makeLine({chords:'| '+chartKey(song,preview)}),i=draft.indexOf(picked.l)
   picked.l.dirty=true
   draft.splice(i+1,0,l)
   selectSymbol(l,null)
