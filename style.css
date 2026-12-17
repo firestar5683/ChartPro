@@ -23,8 +23,6 @@ label{font-size:12px;display:block;font-weight:500;color:#506163}
 label input:not([type=checkbox]),label select,#capo,#partName{display:block;font-size:13px;color:#1c2b2d;margin-top:5px;width:100%;padding:7px}
 .grid{display:grid;grid-template-columns:1.8fr 1fr .9fr;gap:7px;margin-top:12px}
 .check{font-size:13px;margin:14px 0 7px;color:#1e3031}
-.chordFilters{justify-content:space-between;flex-wrap:wrap}
-.chordFilters .check{margin-top:7px;font-size:12px;gap:6px}
 input[type=checkbox]{margin:0;width:15px;height:15px}
 #capo{font-size:12px;color:var(--ink);background:#f2f8f6}
 .flat{border:0;font-size:12px;padding:5px 6px;color:var(--ink);font-weight:550;background:transparent;letter-spacing:0}
