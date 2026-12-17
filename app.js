@@ -262,6 +262,68 @@ function draw(){
     if(testing)fail(e)
   }
 }
+const piano=$('piano'),keyboard=$('keyboard')
+let pianoAudio,pianoOutput
+function playNote(context,output,midi){
+  const now=context.currentTime,hz=440*2**((midi-69)/12)
+  for(const [partial,volume,decay] of [[1,0.53,1.9],[2,0.21,1.2],[3,0.12,0.85],[4,0.06,0.5],[6,0.04,0.22]]){
+    const tone=context.createOscillator(),level=context.createGain()
+    tone.frequency.value=hz*partial
+    level.gain.setValueAtTime(0,now)
+    level.gain.linearRampToValueAtTime(volume,now+0.005)
+    level.gain.exponentialRampToValueAtTime(0.0001,now+decay)
+    tone.connect(level).connect(output)
+    tone.start(now);tone.stop(now+decay)
+  }
+}
+function pianoKey(midi,button,label){
+  try{
+    if(!pianoAudio){
+      pianoAudio=new AudioContext()
+      pianoOutput=pianoAudio.createWaveShaper()
+      pianoOutput.curve=Float32Array.from({length:2049},(_,i)=>0.48*Math.tanh(2.4*(i/1024-1)))
+      pianoOutput.connect(pianoAudio.destination)
+    }
+    if(pianoAudio.state==='suspended')pianoAudio.resume().catch(()=>status('Could not start the piano. Check your audio output.'))
+    playNote(pianoAudio,pianoOutput,midi)
+    $('pianoNote').textContent=label
+    button.classList.add('sounding')
+    clearTimeout(button.release)
+    button.release=setTimeout(()=>button.classList.remove('sounding'),260)
+  }catch{
+    status('Could not play this note. Check your audio output.')
+  }
+}
+function buildKeyboard(){
+  let white=0
+  for(let midi=48;midi<=72;midi++){
+    const name=sharp[midi%12],octave=Math.floor(midi/12)-1
+    const black=name.endsWith('#')
+    const label=black?name[0]+'♯'+octave+' / '+sharp[midi%12+1]+'♭'+octave:name+octave
+    const button=document.createElement('button')
+    button.textContent=black?name[0]+'♯':name==='C'?label:name
+    button.title=label
+    button.setAttribute('aria-label',label)
+    if(black){
+      button.className='blackKey'
+      button.style.left=white/15*100+'%'
+    }else white++
+    button.onpointerdown=e=>{if(e.button===0)pianoKey(midi,button,label)}
+    button.onclick=e=>{if(!e.detail)pianoKey(midi,button,label)}
+    $('pianoKeys').append(button)
+  }
+}
+piano.onclick=()=>{
+  if(!$('pianoKeys').childElementCount)buildKeyboard()
+  keyboard.hidden=!keyboard.hidden
+  piano.setAttribute('aria-expanded',String(!keyboard.hidden))
+  if(keyboard.hidden){
+    $('pianoNote').textContent=''
+    if(pianoAudio)pianoAudio.close()
+    pianoAudio=pianoOutput=null
+  }
+}
+$('closePiano').onclick=()=>{piano.click();piano.focus()}
 const tap=$('tapTempo'),metro=$('metronome')
 let taps=[],tapReset,tapRecorded=false,audio,clockTimer,nextBeat,tempo
 function resetTaps(){
@@ -311,7 +373,7 @@ function scheduleClicks(){
     const tick=audio.createOscillator(),level=audio.createGain()
     tick.frequency.value=1150
     level.gain.setValueAtTime(0,nextBeat)
-    level.gain.linearRampToValueAtTime(0.22,nextBeat+0.002)
+    level.gain.linearRampToValueAtTime(0.5,nextBeat+0.002)
     level.gain.exponentialRampToValueAtTime(0.0001,nextBeat+0.045)
     tick.connect(level).connect(audio.destination)
     tick.start(nextBeat);tick.stop(nextBeat+0.05)

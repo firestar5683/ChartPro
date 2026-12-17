@@ -187,3 +187,17 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 .restore span{color:var(--ink);font-size:12px;white-space:nowrap}
 .scoreLine .repeatHandle{color:var(--ink);font-weight:bold;cursor:grab;touch-action:none;background:#e4f4ed;border-radius:3px}
 .scoreLine .repeatHandle.sliding{position:fixed;z-index:10;cursor:grabbing;color:white;background:var(--ink);box-shadow:0 0 0 3px var(--ink)}
+
+#piano{display:flex;gap:6px;align-items:center;color:var(--ink)}
+#piano[aria-expanded=true]{background:var(--ink);color:white;border-color:var(--ink)}
+@media(max-width:1030px){header{gap:5px;padding-inline:10px}.brand{margin:0}header button{padding-inline:6px}#piano svg{display:none}}
+#keyboard{padding:4px 16px 12px;border-top:1px solid var(--line);background:#f8fafa}
+#keyboard .flex{height:30px;font-size:12px;color:#526565}
+#pianoNote{font-size:14px;color:var(--ink);font-weight:650}
+#closePiano{font-size:20px;padding:0 4px}
+#pianoKeys{position:relative;display:flex;height:clamp(85px,13vh,128px);border-radius:6px;box-shadow:0 2px 4px #18312b1a}
+#pianoKeys button{display:flex;align-items:flex-end;justify-content:center;flex:1;padding:0 0 8px;background:linear-gradient(#e7eeec,white 28%);border:1px solid #adbcb9;box-shadow:inset 0 -3px #dce4e2;border-radius:0 0 5px 5px;font:600 12px -apple-system,sans-serif;color:#455858}
+#pianoKeys .blackKey{position:absolute;z-index:1;top:0;transform:translateX(-50%);height:60%;width:4.2%;background:linear-gradient(#172323,#384748);color:white;font-size:11px;border-color:#142020;box-shadow:inset 0 -4px #132222,0 2px 3px #0003}
+#pianoKeys button:hover{color:var(--ink);background:#dcf3ed}
+#pianoKeys .blackKey:hover{background:#315e57;color:white}
+#pianoKeys button:is(:active,.sounding){background:var(--ink);color:white;box-shadow:inset 0 -2px #084238}
