@@ -229,6 +229,17 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
     if(!msg.frameInfo.mainFrame||![msg.frameInfo.request.URL isFileURL])return;
     NSDictionary *m=msg.body;NSString *op=m[@"op"];
     NSError *e=nil;
+    if([op isEqual:@"appearance"]||[op isEqual:@"ready"]){
+        NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
+        if([op isEqual:@"appearance"]){
+            if(![@[@"light",@"moon",@"full"] containsObject:m[@"mode"]])return;
+            [prefs setObject:m[@"mode"] forKey:@"ChartAppearance"];
+        }
+        NSString *mode=[prefs stringForKey:@"ChartAppearance"]?:@"light";
+        _window.appearance=[NSAppearance appearanceNamed:[mode isEqual:@"light"]?NSAppearanceNameAqua:NSAppearanceNameDarkAqua];
+        [self send:@"appearance" data:mode];
+        if([op isEqual:@"appearance"])return;
+    }
     if([op isEqual:@"ready"]||[op isEqual:@"library"]){
         if(testing){NSMutableArray *a=[NSMutableArray new];for(NSString *path in [NSProcessInfo.processInfo.arguments subarrayWithRange:NSMakeRange(2,NSProcessInfo.processInfo.arguments.count-2)])[a addObject:[NSURL fileURLWithPath:path]];[self send:@"test" data:@YES];[self incoming:a];return;}
         NSMutableArray *list=[NSMutableArray array];

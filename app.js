@@ -956,7 +956,15 @@ async function loadFiles(files,optionalGuide=false,sources=[]){
     await openCopy(s,leadBytes,leadSource)
   }catch(e){fail(e)}
 }
+const appearanceButtons=$('appearance').querySelectorAll('button')
+for(const button of appearanceButtons)button.onclick=()=>send('appearance',{mode:button.dataset.mode})
 window.receive=async(action,data)=>{
+  if(action==='appearance'){
+    document.documentElement.classList.toggle('dark',data!=='light')
+    document.documentElement.classList.toggle('fullMoon',data==='full')
+    for(const button of appearanceButtons)button.setAttribute('aria-pressed',String(button.dataset.mode===data))
+    return
+  }
   if(action==="transport")return updateTransport(data)
   try{
     if(action==='vocalAvailable'&&String(song?.ccli)===data.id){

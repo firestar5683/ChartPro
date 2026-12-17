@@ -44,7 +44,11 @@
 <div id="order"></div><button id="copyAll">Append all</button>
 </div>
 </div>
-<footer><button class="flat" id="folder">Files ↗</button><button class="flat" id="updates">Check for Updates…</button></footer>
+<footer><button class="flat" id="folder">Files ↗</button><button class="flat" id="updates">Check for Updates…</button><div id="appearance" role="group" aria-label="Appearance">
+<button data-mode="light" title="Light mode" aria-label="Light mode" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+<button data-mode="moon" title="Dark mode with white paper" aria-label="Dark mode with white paper" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z"/></svg></button>
+<button data-mode="full" title="Full moon mode with dark paper" aria-label="Full moon mode with dark paper" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor"/></svg></button>
+</div></footer>
 </aside>
 <div id="divider" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize · Double-click to reset"></div>
 <section>

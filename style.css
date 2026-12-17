@@ -58,7 +58,7 @@ input[type=checkbox]{margin:0;width:15px;height:15px}
 #parts.compact{display:flex;flex-wrap:wrap;gap:5px}
 .compact .entry{background:var(--soft);font-size:12px;padding:1px 2px;min-height:28px}
 .compact .dot{margin:0}.compact .edit{padding:3px}
-footer{justify-content:space-between;padding:9px 14px}
+footer{justify-content:space-between;padding:9px 10px;gap:3px;flex-wrap:wrap}
 section{flex:1;min-width:0;background:#e6ebeb}
 .tools{flex-wrap:wrap;padding:10px 20px;background:#f8fafa;border-bottom:1px solid var(--line);color:#455858;font-size:12px}
 .tools button{padding:5px 9px;font-size:12px}
@@ -272,3 +272,35 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 #artist:disabled{opacity:1;color:inherit;background:none}
 #artist[aria-expanded=true]{white-space:normal;overflow-wrap:anywhere}
 #transport{flex:none;background:white;border-top:1px solid var(--line);color:#203336;font-size:12px}
+
+#appearance{display:flex;background:var(--soft);border-radius:8px;padding:2px}
+#appearance button{background:transparent;border:0;padding:5px;color:inherit}
+#appearance button:hover{background:#80989433}
+#appearance button[aria-pressed=true]{background:var(--ink);color:white}
+.dark #appearance button[aria-pressed=true]{color:#102c27}
+#appearance svg{display:block;width:16px;height:16px;stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}
+@media screen{
+  .fullMoon div.sheet{background:#141d1f;color:#f5f9f8;box-shadow:0 0 0 1px var(--line)}
+  .fullMoon canvas.sheet{filter:invert(1) hue-rotate(180deg)}
+  .fullMoon .hot:hover{background:#80e0c816;box-shadow:inset 3px 0 var(--ink)}
+}
+:root.dark{color-scheme:dark;--ink:#80e0c8;--line:#394849;--soft:#283638;--panel:#1a2426;--muted:#b5c6c7;--text:#edf5f4;background:var(--panel);color:var(--text)}
+.dark :is(header,aside,dialog,.tools,.bottom,#keyboard,#transport){background:var(--panel);color:var(--text)}
+.dark section,.dark #score,.dark #order,.dark #versions{background:#101719}
+.dark :is(button,select,input,textarea){background:var(--soft);border-color:#46595a}
+.dark :is(button,select):hover{background:#35494a;border-color:#67928c}
+.dark .flat,.dark .entry button,.dark #versions button{background:transparent}
+.dark :is(.cap,label,.sourceInfo,.tip,dialog p,.entry button,#unused .entry,#emptyState p,#matches small,#orderReason,#pitchDialog p,#route small,#keyboard .flex){color:var(--muted)}
+.dark :is(.check,.entry .edit,label input:not([type=checkbox]),label select,#partName){color:var(--text)}
+.dark :is(#capo,#versions .active,.entry button:hover,.entry button.active,#tapTempo.armed,#insert button,#route li.return,.scoreLine .repeatHandle){color:var(--ink);background:#23443f}
+.dark :is(.primary,#pager button.active,#marking button.active,#insert button.active,#repeatBars.active,#piano[aria-expanded=true],#metronome[aria-pressed=true],#transport button[aria-pressed=true],#transport #play,.scoreLine.selectedLine .lineSelect){background:var(--ink);border-color:var(--ink);color:#102c27}
+.dark .primary:hover{background:#a1f0dc}
+.dark :is(#insert #clearLines,.scoreLine .lineSelect,.scoreLine input.above){background:var(--soft);color:var(--text)}
+.dark :is(#delete,#editHint.error,#orderFit.over){color:#ff9b91}
+.dark .scoreLine{border-color:var(--line)}
+.dark .scoreLine input.symbol{background:transparent;color:var(--ink)}
+.dark .scoreLine :is(.above,.words,.lineRemove),.dark .transferPreview,.dark #transport #loopRow{color:var(--text)}
+.dark .scoreLine :is(.groupTint,.cueLanding,input.symbol.chosen,input.symbol:hover,input.symbol:focus,.words:focus){background:#2a5149}
+.dark .scoreLine.selectedLine{background:#193630;box-shadow:-6px 0 #193630}
+.dark .scoreLine :is(input.symbol,.above,.repeatHandle).sliding,.dark .transferPreview .landing{background:var(--ink);color:#102c27}
+.dark #pianoKeys button:is(:hover,:active,.sounding){color:#102c27}
