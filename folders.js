@@ -29,7 +29,7 @@ function folderSpreads(pieces){
   }
   return pages
 }
-async function folderCover(doc,plan,acoustic,refs){
+async function folderCover(doc,plan,acoustic){
   const page=doc.addPage([612,792])
   const regular=await doc.embedFont('Helvetica'),bold=await doc.embedFont('Helvetica-Bold')
   const clean=s=>String(s||'').replace(/♭/g,'b').replace(/♯/g,'#').replace(/\s+/g,' ').trim()
@@ -48,7 +48,6 @@ async function folderCover(doc,plan,acoustic,refs){
   const tx=54+times.length*45
   times.forEach((t,i)=>text(clock(t,0),54+i*45,108,9,bold))
   text('MIN',tx,108,9,bold);text('SERVICE ORDER',tx+42,108,9,bold)
-  text('KEY',490,108,9,bold);text('PAGE',529,108,9,bold)
   line(116)
   let seconds=-plan.rows.reduce((sum,r)=>sum+(r.pre?r.duration:0),0)
   const rows=plan.rows.map(r=>{
@@ -73,19 +72,27 @@ async function folderCover(doc,plan,acoustic,refs){
       const at=y+height*.7
       times.forEach((t,i)=>text(clock(t,seconds),54+i*45,at,10))
       text(Math.floor(r.duration/60)+':'+String(r.duration%60).padStart(2,'0'),tx,at,10,regular,.3)
-      text(r.title,tx+42,at,10,refs.has(r)?bold:regular,0,440-tx)
-      text(r.key,490,at,10,bold,0,35)
-      text(refs.get(r),529,at,10,bold,0,35)
+      text(r.title,tx+42,at,10,r.include?bold:regular,0,518-tx)
       seconds+=r.duration
     }
     y+=height
     for(const s of extra){text(s,tx+42,y+6*scale,9,regular,.3,510-tx);y+=12*scale}
   }
 }
+function folderGroups(plans){
+  const groups=plans.map(plan=>({name:plan.name+' '+plan.date,services:[plan],acoustic:false}))
+  const services=plans.filter(plan=>plan.also)
+  if(services.length){
+    const dates=[...new Set(services.map(p=>p.date))].join(' + ')
+    groups.push({name:'Acoustic Versions '+dates,services,acoustic:true})
+  }
+  return groups
+}
 async function buildFolders(plans,download,progress=()=>{}){
-  const doc=await PDFLib.PDFDocument.create(),cache=new Map()
-  for(const plan of plans){
-    for(const acoustic of plan.also?[false,true]:[false]){
+  const cache=new Map(),outputs=[]
+  for(const {name,services,acoustic} of folderGroups(plans)){
+    const doc=await PDFLib.PDFDocument.create()
+    for(const plan of services){
       if(doc.getPageCount())doc.addPage([612,792])
       const pieces=[]
       for(const row of plan.rows.filter(r=>r.include)){
@@ -100,15 +107,10 @@ async function buildFolders(plans,download,progress=()=>{}){
           }catch(e){throw Error(row.title+' — '+e.message)}
         }
         const source=cache.get(file.id)
-        pieces.push(source.getPageIndices().map(index=>({row,index,source})))
+        pieces.push(source.getPageIndices().map(index=>({index,source})))
       }
-      const pages=folderSpreads(pieces),refs=new Map()
-      pages.forEach((p,i)=>{
-        if(!p)return
-        const n=doc.getPageCount()+2+i
-        refs.set(p.row,p.index?refs.get(p.row)+'–'+n:String(n))
-      })
-      await folderCover(doc,plan,acoustic,refs)
+      const pages=folderSpreads(pieces)
+      await folderCover(doc,plan,acoustic)
       for(const p of pages){
         if(!p){doc.addPage([612,792]);continue}
         if(!p.index){
@@ -117,8 +119,9 @@ async function buildFolders(plans,download,progress=()=>{}){
         }
       }
     }
+    outputs.push({name,doc})
   }
-  return doc
+  return outputs
 }
 
 const planCall=m=>webkit.messageHandlers.planning.postMessage(m)
@@ -140,11 +143,12 @@ async function openFolders(){
   function update(){
     if(loading){build.disabled=true;message('Loading order and charts…');return}
     const plans=[...selected.values()]
+    const count=folderGroups(plans).length
     const rows=plans.flatMap(p=>p.rows.filter(r=>r.include))
     const missing=rows.filter(r=>!r.band)
     build.disabled=!rows.length||!!missing.length||plans.some(p=>!p.rows.some(r=>r.include))
     message(missing.length?'Choose a PDF or uncheck '+missing[0].title:plans.length?
-      plans.reduce((n,p)=>n+1+Number(p.also),0)+' selected · Print double-sided, flip on long edge':'Select a service to see its music.')
+      count+(count===1?' PDF':' separate PDFs')+' · Print double-sided, flip on long edge':'Select a service to see its music.')
   }
   function check(parent,label){
     const el=add(parent,'label'),input=add(el,'input')
@@ -216,15 +220,17 @@ async function openFolders(){
     build.disabled=body.disabled=true
     try{
       const chosen=[...selected.values()].sort((a,b)=>a.sort.localeCompare(b.sort)||a.name.localeCompare(b.name))
-      const doc=await buildFolders(chosen,(plan,f)=>{
+      const outputs=await buildFolders(chosen,(plan,f)=>{
         if(!active())throw Error('Canceled')
         return planCall({op:'folderPDF',path:plan.path+'/all_attachments/'+f.id+'/open'})
       },message)
-      if(!active())return
-      const bytes=await doc.saveAsBase64()
-      if(!active())return
-      await planCall({op:'folderOutput',name:chosen.map(p=>p.name+' '+p.date).join(' + '),bytes})
-      message(doc.getPageCount()+' pages · Saved in Exports · Print double-sided, flip on long edge')
+      for(const {name,doc} of outputs){
+        if(!active())return
+        const bytes=await doc.saveAsBase64()
+        if(!active())return
+        await planCall({op:'folderOutput',name,bytes})
+      }
+      message(outputs.length+(outputs.length===1?' PDF':' PDFs')+' saved in Exports · Print double-sided, flip on long edge')
     }catch(e){message(e.message)}
     finally{if(active())body.disabled=build.disabled=false}
   }

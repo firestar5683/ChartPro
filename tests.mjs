@@ -792,6 +792,14 @@ assert.match(beatError('3/4',4),/4 beats/)
 {
   const ctx=vm.createContext({})
   vm.runInContext(fs.readFileSync('folders.js','utf8'),ctx)
+  const services=['Early','Late'].map(name=>({name,date:'Sunday',also:true}))
+  const groups=ctx.folderGroups(services)
+  assert.deepEqual(Array.from(groups,g=>g.name),['Early Sunday','Late Sunday','Acoustic Versions Sunday'])
+  assert.deepEqual(Array.from(groups,g=>g.services.length),[1,1,2])
+  services[0].also=false
+  assert.equal(ctx.folderGroups(services)[2].services[0],services[1])
+  services[1].also=false
+  assert.equal(ctx.folderGroups(services).length,2)
   const spread=pieces=>Array.from(ctx.folderSpreads(pieces))
   assert.deepEqual(spread([[1],[2,3],[4],[5],[6]]),[null,1,2,3,4,5,null,6])
   assert.throws(()=>spread([[1,2,3]]))

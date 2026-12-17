@@ -85,8 +85,8 @@ The offline piano uses excerpts of [Salamander Grand Piano V2](https://github.co
 
 ## Print folders
 
-Use **File → Accounts** to check or disconnect SongSelect and Planning Center on this computer. **File → Build Folders** lists upcoming Services plans. Choose one or more, then optionally check **Also print acoustic** beside each plan. Review PDFs to adjust included items or choose another attachment. The cover includes the full order, scheduled times and page numbers. The music uses the plan’s PDF attachments. Acoustic folders reuse the band copy wherever there is no acoustic sheet.
+Use **File → Accounts** to check or disconnect SongSelect and Planning Center on this computer. **File → Build Folders** lists upcoming Services plans. Choose one or more, then optionally check **Also print acoustic** beside each plan. Review PDFs to adjust included items or choose another attachment. The cover includes the full order and scheduled times. The music uses the plan’s PDF attachments. Acoustic folders reuse the band copy wherever there is no acoustic sheet.
 
-**Build Print PDF** opens a single PDF and saves it in Exports. Print collated copies, double-sided, flipping on the long edge. Leave blank pages enabled. Use ordinary page order and one page per side. Each cover starts a fresh sheet. Two consecutive single-page pieces share a spread. A lone single page goes on the right. Each two-page piece starts on the left. Files longer than two pages need a shorter attachment.
+**Build Print PDFs** opens a separate PDF per service and one additional PDF for all selected acoustic versions. Each file is saved in Exports. Print collated copies, double-sided, flipping on the long edge. Leave blank pages enabled. Use ordinary page order and one page per side. Each cover starts a fresh sheet. Two consecutive single-page pieces share a spread. A lone single page goes on the right. Each two-page piece starts on the left. Files longer than two pages need a shorter attachment.
 
 Folder assembly uses pdf-lib 1.17.1 under the MIT license in vendor/pdf-lib-LICENSE.
