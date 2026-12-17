@@ -543,14 +543,21 @@ function positionLine(l){
   const holds=Number(l.symbols.some(t=>t.hold))
   for(const c of l.cues){
     const left=bars[c.bar]?.x||0
-    const mid=c.offset==null?(left+(bars[c.bar+1]?.x??l.right))/2:left+c.offset*editScale
     Object.assign(c.el.style,{fontWeight:c.plain?'normal':'bold',fontStyle:c.italic?'italic':'normal',textDecoration:c.underline?'underline':'none',
       width:Math.max(46,width(c.text||c.el.placeholder,16,!c.plain,c.italic)+15)+'px'})
     const half=parseFloat(c.el.style.width)/2
+    const right=bars[c.bar+1]?.x??l.right
+    if(c.besideMeter){
+      const margin=half+12
+      const after=Math.max(right-left,52)+margin
+      c.offset=left+after+half<=l.max?after/editScale:left>=margin+half?-margin/editScale:undefined
+    }
+    const mid=c.offset==null?(left+right)/2:left+c.offset*editScale
     const center=Math.max(half,Math.min(Math.max(l.right,l.max)-half,mid))
-    let row=rows.findIndex(end=>end+5<=center-half)
+    let row=rows.findIndex(spans=>spans.every(([a,b])=>b+5<=center-half||center+half+5<=a))
     if(row<0)row=rows.length
-    rows[row]=center+half
+    rows[row]??=[]
+    rows[row].push([center-half,center+half])
     c.el.style.left=center+'px'
     c.el.style.top=-22*(row+1+holds)+'px'
   }
@@ -577,6 +584,7 @@ function moveCue(destination){
   l.dirty=true
   if(destination){
     cue.bar=destination.bar
+    delete cue.besideMeter
     cue.offset=destination.offset
     destination.l.cues.push(cue)
     destination.l.dirty=true
@@ -812,11 +820,11 @@ function paintEditor(focus){
             }else positionLine(l)
           }
         }
-        if(quick&&!t.name){
-          l.symbols.splice(l.symbols.indexOf(t),1)
-          if(l.symbols.at(-1)?.bar)l.symbols.pop()
+        if(!t.name.trim()&&l.symbols.includes(t)){
+          removeChord(l,t)
           selectSymbol(l,null)
-          paintEditor()
+          positionLine(l)
+          if(quick)quickSync()
         }else el.value=symbolText(t)
       }
     }
@@ -921,14 +929,30 @@ function nudge(by){
   }
   if(picked.t)spacingMove(picked.l,picked.t)(by)
 }
+function removeChord(l,t){
+  const a=l.symbols,i=a.indexOf(t)
+  if(i<0)return
+  const removeBar=a[i-1]?.bar&&(!a[i+1]||a[i+1].bar)
+  const j=removeBar?i-1:i
+  const gap=a[j].gap
+  for(const n of a.splice(j,removeBar?2:1)){n.el?.remove();n.above?.remove();n.prefix?.remove()}
+  if(a[j])a[j].gap=gap
+  if(removeBar){
+    const bar=a.slice(0,j).filter(s=>s.bar).length
+    for(const c of l.cues)if(c.bar===bar)c.el?.remove()
+    l.cues=l.cues.filter(c=>c.bar!==bar)
+    for(const c of l.cues)if(c.bar>bar)c.bar--
+  }
+  l.dirty=true
+}
 function lineTransfer(from,t,to,up){
   const i=from.symbols.indexOf(t),next=from.symbols[i+1]
   const carriesBar=!!from.symbols[i-1]?.bar
   const start=carriesBar?i-1:i
   const source=from.symbols.slice(),target=to.symbols.slice()
-  const moving=source.splice(start,i-start+1).map(s=>({...s}))
+  const moving=source.splice(start,up?i-start+1:source.length-start).map(s=>({...s}))
   const spaces=(l,x)=>Math.round(x/(width(' ',12,l.heavy)*editScale))
-  if(next){
+  if(up&&next){
     const before=source[start-1]
     const x=before?before.x+width(symbolText(before),12,from.heavy)*editScale:0
     source[start]={...next,gap:spaces(from,next.x-x)}
@@ -947,12 +971,13 @@ function lineTransfer(from,t,to,up){
   if(width(top+' ',12,to.heavy)*editScale>to.max)return null
   const bar=from.symbols.slice(0,start).filter(s=>s.bar).length
   const newBar=target.slice(0,at).filter(s=>s.bar).length
-  const sourceCues=[],targetCues=to.cues.map(c=>({...c,bar:c.bar+Number(carriesBar&&c.bar>=newBar)}))
+  const count=moving.filter(s=>s.bar).length
+  const sourceCues=[],targetCues=to.cues.map(c=>({...c,bar:c.bar+(c.bar>=newBar?count:0)}))
   for(const c of from.cues){
-    if(carriesBar&&c.bar===bar)targetCues.push({...c,bar:newBar})
+    if(c.bar>=bar&&c.bar<bar+count)targetCues.push({...c,bar:newBar+c.bar-bar})
     else sourceCues.push({...c,bar:c.bar-Number(carriesBar&&c.bar>bar)})
   }
-  return {target,moving,to,apply(){
+  return {target,moving,note:moving[i-start],to,apply(){
     Object.assign(from,{symbols:source,cues:sourceCues,dirty:true})
     Object.assign(to,{symbols:target,cues:targetCues,dirty:true})
   }}
@@ -1027,7 +1052,7 @@ function grabChord(e,l,t){
     clearPreview()
     if(ev.type==='pointerup'&&drop){
       drop.apply()
-      const note=drop.moving.at(-1)
+      const note=drop.note
       selectSymbol(drop.to,note)
       paintEditor(note)
       editorHint()
@@ -1095,7 +1120,7 @@ function movePickedDown(){
     const transfer=lineTransfer(l,t,to,false)
     if(!transfer)return editorHint('That chord won’t fit on the next line.')
     transfer.apply()
-    paintEditor(transfer.moving.at(-1))
+    paintEditor(transfer.note)
   }
 }
 const editorKeys=[
@@ -1191,19 +1216,8 @@ function setupEditor(){
   $('later').onclick=()=>nudge(1)
   $('cutChord').onclick=()=>{
     if(picked.cue)return moveCue(null)
-    const {l,t}=picked,a=l.symbols,i=a.indexOf(t)
-    if(i<0)return
-    const removeBar=a[i-1]?.bar&&(!a[i+1]||a[i+1].bar)
-    const j=removeBar?i-1:i
-    const gap=a[j].gap
-    a.splice(j,removeBar?2:1)
-    if(a[j])a[j].gap=gap
-    if(removeBar){
-      const bar=a.slice(0,j).filter(s=>s.bar).length
-      l.cues=l.cues.filter(c=>c.bar!==bar)
-      for(const c of l.cues)if(c.bar>bar)c.bar--
-    }
-    l.dirty=true
+    const {l,t}=picked
+    removeChord(l,t)
     selectSymbol(l,null);paintEditor()
   }
   $('addChord').onclick=()=>addSymbol(false)
@@ -1227,7 +1241,10 @@ function setupEditor(){
       if(old){old.el.focus();return}
     }
     if(old){l.cues.splice(l.cues.indexOf(old),1);if(picked.cue===old)selectSymbol(l,null)}
-    else l.cues.push({bar,text})
+    else{
+      const besideMeter=!text&&l.cues.some(c=>c.bar===bar&&/^\d+\/\d+$/.test(c.text))
+      l.cues.push({bar,text,besideMeter})
+    }
     l.dirty=true
     paintEditor()
     if(!old){const input=l.cues.at(-1).el;input.focus();input.select()}

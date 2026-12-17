@@ -203,6 +203,22 @@ for(const ending of ['','      |']){
   assert.deepEqual(upper.cues,[{bar:1,text:'Build'}])
   assert.deepEqual(lower.cues,[{bar:0,text:'2/4'}])
 }
+for(const start of ['G','D','F#']){
+  const upper=editorLine('| G     | D / F# |'),lower=editorLine('| A')
+  upper.cues=[{bar:1,text:'2/4'}]
+  lower.cues=[{bar:0,text:'Solo'}]
+  const move=lineTransfer(upper,upper.symbols.find(t=>t.name===start),lower,false)
+  assert.equal(move.note.name,start)
+  move.apply()
+  assert.equal(lower.symbols.map(t=>t.name).join(' '),({G:'| G | D / F# | A',D:'| D / F# | A','F#':'F# | A'})[start])
+  assert.equal(lower.cues[0].bar,({G:2,D:1,'F#':0})[start])
+  assert.equal([...upper.cues,...lower.cues].filter(c=>c.text==='2/4').length,1)
+}
+const cleared=editorLine('| G | D | A')
+cleared.cues=[{bar:1,text:'2/4'},{bar:2,text:'Solo'}]
+removeChord(cleared,cleared.symbols[3])
+assert.deepEqual(cleared.symbols.map(t=>t.name),['|','G','|','A'])
+assert.deepEqual(cleared.cues,[{bar:1,text:'Solo'}])
 const multiple=editorLine('| E      B | F#')
 assert.deepEqual(lineTransfer(multiple,multiple.symbols[2],editorLine('| C'),true).moving.map(s=>s.name),['B'])
 console.log('Moving chords between lines preserves pickup space, bar lines, cues and holds.')

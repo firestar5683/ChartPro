@@ -235,10 +235,12 @@ function layout(song,acoustic=false,capture,allowOverflow=false){
         if(bars.length>=2)cues=cues.filter(c=>c.bar>=bars.length-1).map(c=>({...c,bar:c.bar-bars.length+1}))
         const rows=[]
         for(const marks of annotations.sort((a,b)=>a[0].x-b[0].x)){
-          const free=rows.find(r=>r.at(-1).x+width(r.at(-1).t,12,r.at(-1).b,r.at(-1).i)+3<=marks[0].x)
+          const end=r=>r.x+width(r.t,12,r.b,r.i)+3
+          const free=rows.find(row=>marks.every(m=>row.every(r=>end(r)<=m.x||end(m)<=r.x)))
           if(free)free.push(...marks)
           else rows.push(marks)
         }
+        for(const row of rows)row.sort((a,b)=>a.x-b.x)
         const fermatas=[]
         for(const r of chord)for(const i of r.holds||[]){
           const symbol=chordSpans(r.t)[i]
