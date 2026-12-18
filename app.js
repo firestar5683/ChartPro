@@ -402,13 +402,13 @@ $('copyAll').onclick=()=>change(()=>song.order.push(...clone(song.parts)))
 function restoreChange(from,to){
   if(!from.length)return
   resetTaps()
-  const current=quick?.i
+  const current=quick
   to.push(clone(song))
   song=from.pop()
   if(!song.acoustic)preview=false
   edited()
   render()
-  if(current!=null&&active()[current])quickStart(current)
+  if(current)quickStart(current.i,current.k)
 }
 $('undo').onclick=()=>restoreChange(undos,redos)
 $('redo').onclick=()=>restoreChange(redos,undos)
@@ -870,18 +870,17 @@ function closeQuick(){
   $('quickMeasure').value=''
   $('quickMeasure').hidden=true
 }
-function quickStart(i=0){
-  if(!active()[i])return
+function quickStart(i=0,k=song.custom?'order':'parts'){
+  if(!song[k][i])return
   closeQuick()
-  const k=song.custom?'order':'parts'
   $('quickToggle').checked=true
   $('quickSection').replaceChildren()
-  active().forEach((part,j)=>option('quickSection',String(j),visibleSection(part).name))
+  song[k].forEach((part,j)=>option('quickSection',String(j),(song[k]===active()?'':'Source · ')+visibleSection(part).name))
   $('quickSection').value=String(i)
   $('quickPanel').hidden=false
   $('quickPanel').append($('score'))
   openEdit(k,i,true)
-  quick={i,last:JSON.stringify(editedSection())}
+  quick={i,k,last:JSON.stringify(editedSection())}
   quickMode('ready')
 }
 function quickSync(){
@@ -893,7 +892,7 @@ function quickSync(){
   if(!typing||quick.field!==field)record()
   quick.field=typing?field:null
   quick.last=state
-  const part=active()[quick.i]
+  const part=song[quick.k][quick.i]
   if(editing.key)setAcousticEdit(part,editing.key,changes)
   else{
     retainAcousticEdits(part,changes)
@@ -1082,7 +1081,7 @@ function enterMeasure(){
   quickSync()
 }
 $('quickToggle').onchange=()=> $('quickToggle').checked?quickStart():closeQuick()
-$('quickSection').onchange=()=>quickStart(Number($('quickSection').value))
+$('quickSection').onchange=()=>quickStart(Number($('quickSection').value),quick.k)
 $('quickChords').onclick=()=>quickMode('chords')
 $('quickLyrics').onclick=()=>quickMode('lyrics')
 $('quickMeasure').onkeydown=e=>{
@@ -1177,9 +1176,10 @@ function promptSection(){
       $('edit').showModal()
     }
     if(split||modal)return $('edit').close(split?'split':'next')
-    const at=quick?quick.i+1:active().length
-    change(()=>active().splice(at,0,{name:name.value.trim(),body:''}),at)
-    quickStart(at)
+    const k=quick?.k||(song.custom?'order':'parts')
+    const at=quick?quick.i+1:song[k].length
+    change(()=>song[k].splice(at,0,{name:name.value.trim(),body:''}),song[k]===active()?at:undefined)
+    quickStart(at,k)
   }
   dialog.showModal()
   name.select()
@@ -1207,16 +1207,21 @@ $('edit').onclose=()=>{
     }
     if(song[k][i]?.squeeze!=null)for(const part of parts)part.squeeze=song[k][i].squeeze
     if(parts.length===1&&song[k][i]?.route)parts[0].route=song[k][i].route
-    const at=editing.insertAt??i
+    const creating=action==='next'||action==='split'
+    const offset=action==='next'?1:selectedChords().size?parts.length-1:Number(!selectedLines.has(draft[0]))
+    if(action==='next')parts.push({name:$('splitName').value.trim(),body:''})
+    const appendOrder=k==='parts'&&song.custom&&i===song.parts.length
+    const target=appendOrder?'order':k
+    const at=(appendOrder?song.order.length:i)+(creating?offset:0)
     change(()=>{
-      if(k==='parts'&&song.custom&&i===song.parts.length)song.order.push(...clone(parts))
-      song[k].splice(at,editing.insertAt==null?1:0,...parts)
-    },at)
-    if(action==='next'){
-      openEdit(k,song[k].length)
-      editing.insertAt=at+1
-      $('partName').value=$('splitName').value.trim()
-      $('score').focus()
+      if(appendOrder)song.order.push(...clone(parts))
+      song[k].splice(i,1,...parts)
+    },song[target]===active()?at:undefined)
+    if(creating){
+      quickStart(at,target)
+      const last=draft.at(-1)
+      selectSymbol(last,last.symbols.findLast(t=>!t.bar))
+      quickMode('ready')
     }
   }else if(action==='duplicate')change(()=>song[k].splice(i+1,0,{...clone(song[k][i]),page:false}),i+1)
   else if(action==='delete')removeSection(k,i)
@@ -1257,6 +1262,7 @@ const shortcutGroups={
     ['Enter','Confirm a new measure or split lyrics'],['Esc','Finish typing and use shortcuts']
   ],
   'With a selection':[
+    ['Drag word ↑ / ↓','Move through this word up or from this word down'],
     ['Backspace / Delete','Remove selected chords'],
     ['Enter','Move a chord or note down a line'],
     ['Space','Nudge a chord right'],['⇧ Space','Nudge a chord left'],

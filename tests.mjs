@@ -226,6 +226,21 @@ const individual=partitionChords(new Set([selectionLine.symbols.at(-1),selection
 assert.deepEqual(individual.moved[0].symbols.map(s=>s.name),['|','A','|','F#'])
 assert.equal(individual.remaining[0].cues[0].bar,0)
 assert.equal(selectionLine.cues[0].bar,1)
+const lyricTop=makeLine({lyrics:'One two three'}),lyricBottom=makeLine({lyrics:'Four five'})
+lyricTop.strong=[4,5,6]
+lyricBottom.underline=[0,1]
+const downPhrase=lyricTransfer(lyricTop,lyricBottom,[4,5,6],false)
+assert.equal(downPhrase.source.lyrics,'One')
+assert.equal(downPhrase.target.lyrics,'two three Four five')
+assert.deepEqual(downPhrase.target.strong,[0,1,2])
+assert.deepEqual(downPhrase.target.underline,[10,11])
+const upPhrase=lyricTransfer(downPhrase.target,downPhrase.source,[4,5,6,7,8],true)
+assert.equal(upPhrase.target.lyrics,lyricTop.lyrics)
+assert.deepEqual(upPhrase.target.strong,lyricTop.strong)
+assert.deepEqual(upPhrase.source.underline,lyricBottom.underline)
+const interlude=editorLine('| G      | D')
+keepNextPosition(interlude,interlude.symbols[1],'Gsus')
+assert.equal(interlude.symbols[2].gap,6)
 const cleared=editorLine('| G | D | A')
 cleared.cues=[{bar:1,text:'2/4'},{bar:2,text:'Solo'}]
 removeChord(cleared,cleared.symbols[3])

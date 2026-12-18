@@ -470,6 +470,25 @@ function lyricSpacing(l,start){
     return start+by
   }
 }
+function lyricTransfer(from,to,indices,up){
+  const cut=up?indices.at(-1)+1:indices[0]
+  const head=from.lyrics.slice(0,cut).trimEnd(),tail=from.lyrics.slice(cut).trimStart()
+  const offset=from.lyrics.length-tail.length
+  const left=up?to.lyrics.trimEnd():tail,right=up?head:to.lyrics.trimStart()
+  const join=left&&right?' ':''
+  const start=left.length+join.length
+  const source={lyrics:up?tail:head,dirty:true}
+  const target={lyrics:left+join+right,dirty:true}
+  for(const key of textMarks){
+    const before=from[key].filter(i=>i<head.length)
+    const after=from[key].filter(i=>i>=offset).map(i=>i-offset)
+    source[key]=up?after:before
+    const padding=to.lyrics.length-right.length
+    target[key]=up?[...to[key].filter(i=>i<left.length),...before.map(i=>i+start)]:
+      [...after,...to[key].filter(i=>i>=padding).map(i=>i-padding+start)]
+  }
+  return {source,target}
+}
 function grabWord(e,l){
   const el=l.input
   if(e.button!==0||!e.isPrimary||e.ctrlKey)return
@@ -483,15 +502,50 @@ function grabWord(e,l){
   selectionAnchor=target
   if(!e.altKey&&document.activeElement===el)return
   const move=lyricSpacing(l,target.indices[0])
-  let moved=false
+  let moved=false,destination,transfer
+  function clearDestination(){
+    if(!destination)return
+    destination.input.classList.remove('lyricLanding')
+    paintWords(destination)
+    destination=transfer=null
+  }
   el.setPointerCapture(e.pointerId)
   function slide(ev){
-    const dx=ev.clientX-e.clientX
-    if(!moved&&Math.abs(dx)<5)return
+    const dx=ev.clientX-e.clientX,dy=ev.clientY-e.clientY
+    if(!moved&&Math.abs(dx)<5&&Math.abs(dy)<14)return
     ev.preventDefault()
     moved=true
     selectionAnchor=null
     window.getSelection().removeAllRanges()
+    const up=dy<0
+    const line=draft[draft.indexOf(l)+(up?-1:1)]
+    const rect=line?.row.getBoundingClientRect()
+    if(rect&&ev.clientY>=rect.top&&ev.clientY<rect.bottom&&ev.clientX>=rect.left&&ev.clientX<=rect.right){
+      if(destination===line)return
+      clearDestination()
+      move(0)
+      el.classList.remove('spacing')
+      destination=line
+      transfer=lyricTransfer(l,line,target.indices,up)
+      if(lyricWidth({...line,...transfer.target})>parseFloat(line.input.style.width)){
+        transfer=null
+        editorHint('The phrase won’t fit on that line.')
+        paintWords(l)
+        return
+      }
+      line.input.classList.add('lyricLanding')
+      paintWords({...l,...transfer.source})
+      paintWords({...line,...transfer.target})
+      return
+    }
+    clearDestination()
+    if(Math.abs(dy)>22){
+      move(0)
+      el.classList.remove('spacing')
+      paintWords(l)
+      positionLine(l)
+      return
+    }
     el.classList.add('spacing')
     const start=move(dx)
     paintWords(l)
@@ -506,7 +560,16 @@ function grabWord(e,l){
     document.removeEventListener('keydown',escape,true)
     if(el.hasPointerCapture(e.pointerId))el.releasePointerCapture(e.pointerId)
     if(!moved)return
-    if(ev.type!=='pointerup'){move(0);paintWords(l);positionLine(l)}
+    if(ev.type==='pointerup'&&transfer){
+      Object.assign(l,transfer.source)
+      Object.assign(destination,transfer.target)
+      positionLine(destination)
+      selectSymbol(destination,null)
+      editorHint()
+    }else if(ev.type!=='pointerup')move(0)
+    clearDestination()
+    paintWords(l)
+    positionLine(l)
     el.classList.remove('spacing')
     el.blur()
     window.getSelection().removeAllRanges()
@@ -552,6 +615,7 @@ function editorElement(parent,tag,cls,text=''){
   return el
 }
 function keepNextPosition(l,t,before){
+  if(!l.lyrics.trim())return
   const next=l.symbols[l.symbols.indexOf(t)+1]
   if(!next)return
   const diff=width(before,12,l.heavy)-width(symbolText(t),12,l.heavy)
@@ -879,7 +943,7 @@ function paintEditor(focus){
     const words=l.input=editorElement(row,'div','words')
     words.contentEditable='plaintext-only'
     words.spellcheck=false
-    words.title='Drag a word to move it and the words after it · Click to edit · Option-drag while editing'
+    words.title='Drag sideways to space words or up and down to move a phrase · Click to edit · Option-drag while editing'
     words.onpointerdown=e=>grabWord(e,l)
     words.setAttribute('role','textbox')
     words.setAttribute('aria-label','Line '+(i+1)+' lyrics')

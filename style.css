@@ -153,6 +153,7 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 .scoreLine .words:not(:focus){cursor:grab}
 .scoreLine .words:empty:before{content:"Lyrics";color:#788583;pointer-events:none}
 .scoreLine .words:focus{background:#f6faf9;border-color:var(--ink)}
+.scoreLine .words.lyricLanding{box-shadow:inset 0 -2px var(--ink);color:var(--ink)}
 .scoreLine .words.spacing{cursor:grabbing;caret-color:transparent;user-select:none;-webkit-user-select:none;background:linear-gradient(to right,transparent var(--word),var(--ink) var(--word) calc(var(--word) + 1px),#d6efe7 calc(var(--word) + 1px))}
 .scoreLine .above{position:absolute;transform:translateX(-50%);font:bold 16px Arial;color:#27524a;text-align:center}
 .scoreLine input.above{cursor:grab;touch-action:none;-webkit-user-drag:none;height:20px;background:#f5f8f7;min-width:42px}
