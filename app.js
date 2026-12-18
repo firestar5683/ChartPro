@@ -1159,7 +1159,14 @@ $('partName').onkeydown=e=>{
   if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('edit').close('ok')}
 }
 $('add').onclick=()=>openEdit('parts',song.parts.length)
-$('split').onclick=promptSection
+$('split').onclick=$('quickSplit').onclick=promptSection
+document.addEventListener('keydown',e=>{
+  if(e.key.toLowerCase()!=='s'||e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return
+  if(!($('edit').open||quick)||document.querySelector('dialog[open]:not(#edit)'))return
+  if(e.target.isContentEditable||e.target.closest('input,textarea,select')||!selectedChords().size)return
+  e.preventDefault()
+  if(!e.repeat)promptSection()
+},true)
 function promptSection(){
   const modal=$('edit').open
   const chords=(modal||quick)&&selectedChords().size

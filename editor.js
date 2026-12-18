@@ -170,7 +170,9 @@ function updateLineTools(){
   button.classList.toggle('active',heavy)
   $('clearLines').hidden=!selectedLines.size&&!multi.length
   button.hidden=!!multi.length
-  $('split').textContent=selectedChords().size||selectedLines.size&&selectedLines.size<draft.length?'New section from selection…':'New section…'
+  const canSplit=selectedChords().size||selectedLines.size&&selectedLines.size<draft.length
+  $('quickSplit').hidden=!canSplit
+  $('split').textContent=canSplit?'New section from selection…':'New section…'
   updatePartialBold()
   const repeat=repeatSpan()
   $('repeatBars').disabled=!repeat
@@ -364,7 +366,7 @@ function addTarget(target,range){
   selectionAnchor=range?anchor:items.some(item=>matchesTarget(item,target))?target:items.at(-1)
   markSelection()
   updateLineTools()
-  if(multi.length)$(quick?'score':'partialBold').focus({preventScroll:true})
+  if(multi.length)$('score').focus({preventScroll:true})
 }
 function formatted(targets,key){
   return targets.length>0&&targets.every(({l,notes,indices,cue})=>{
