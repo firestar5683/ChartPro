@@ -74,7 +74,55 @@ function editedSection(rows=draft){
   }
   return {emphasis:Object.keys(emphasis).length?emphasis:undefined,name:$('partName').value.trim(),body:lines.join('\n'),bold:$('bold').checked,italic:$('italic').checked,page:$('page').checked}
 }
+function selectedChords(){
+  return new Set(multi.flatMap(item=>item.notes||[]).filter(t=>!t.bar))
+}
+function partitionChords(selected,lines=draft){
+  const remaining=[],moved=[]
+  const touched=new Set(lines.filter(l=>l.symbols.some(t=>selected.has(t))).map(l=>l.lineNo))
+  for(const l of lines){
+    if(!touched.has(l.lineNo)){remaining.push(l);continue}
+    const keep={...l,symbols:[],cues:[],dirty:true}
+    const take=makeLine()
+    take.bold=l.bold
+    let bar=-1
+    for(let i=0;i<l.symbols.length;){
+      const first=i===0
+      const start=l.symbols[i].bar?l.symbols[i++]:null
+      if(start)bar++
+      const notes=[]
+      while(i<l.symbols.length&&!l.symbols[i].bar)notes.push(l.symbols[i++])
+      if(!notes.length){
+        const row=keep.symbols.length?keep:take
+        if(row.symbols.length&&start)row.symbols.push(start)
+        continue
+      }
+      const whole=notes.every(t=>selected.has(t))
+      for(const row of [keep,take]){
+        const subset=notes.filter(t=>selected.has(t)===(row===take))
+        if(!subset.length)continue
+        if(start){
+          const index=row.symbols.filter(t=>t.bar).length
+          if(whole===(row===take))for(const c of l.cues)if(c.bar===bar)row.cues.push({...c,bar:index})
+          row.symbols.push({...start,name:row===take&&!whole?'|':start.name,gap:row.symbols.length||(first&&row===keep)?start.gap:0})
+        }
+        if(subset[0]!==notes[0])subset[0]={...subset[0],gap:start?1:0}
+        row.symbols.push(...subset)
+      }
+    }
+    remaining.push(keep)
+    if(take.symbols.length)moved.push(take)
+  }
+  return {remaining,moved}
+}
 function splitSections(name){
+  const selected=selectedChords()
+  if(selected.size){
+    const {remaining,moved}=partitionChords(selected)
+    const original=editedSection(remaining)
+    const next={...editedSection(moved),name}
+    return original.body.trim()?[original,{...next,page:false}]:[next]
+  }
   const first=draft.findIndex(l=>selectedLines.has(l)),end=first+selectedLines.size
   if(first<0||draft.slice(first,end).some(l=>!selectedLines.has(l)))throw Error('Select consecutive lines to keep the song in order.')
   for(const at of [first,end]){
@@ -122,7 +170,7 @@ function updateLineTools(){
   button.classList.toggle('active',heavy)
   $('clearLines').hidden=!selectedLines.size&&!multi.length
   button.hidden=!!multi.length
-  $('split').textContent=selectedLines.size&&selectedLines.size<draft.length?'New section from selection…':'New section…'
+  $('split').textContent=selectedChords().size||selectedLines.size&&selectedLines.size<draft.length?'New section from selection…':'New section…'
   updatePartialBold()
   const repeat=repeatSpan()
   $('repeatBars').disabled=!repeat
@@ -316,7 +364,7 @@ function addTarget(target,range){
   selectionAnchor=range?anchor:items.some(item=>matchesTarget(item,target))?target:items.at(-1)
   markSelection()
   updateLineTools()
-  if(multi.length)$('partialBold').focus({preventScroll:true})
+  if(multi.length)$(quick?'score':'partialBold').focus({preventScroll:true})
 }
 function formatted(targets,key){
   return targets.length>0&&targets.every(({l,notes,indices,cue})=>{
@@ -1126,7 +1174,7 @@ function movePickedDown(){
 const editorKeys=[
   ['addBar','M','Insert a measure and edit it'],
   ['addLine','L','Add a line and type lyrics'],
-  ['split','S','Add a section or split selected lines'],
+  ['split','S','New section from selected chords or lines'],
   ['ring',', or .','Hit and ring'],
   ['stop','[ or ]','Hit and stop'],
   ['hold','2','Toggle fermata'],
@@ -1143,6 +1191,17 @@ function editorShortcut(e){
     return
   }
   if(el.isContentEditable||el===$('partName'))return
+  if(!typing&&(key==='Backspace'||key==='Delete')&&multi.length){
+    const selected=selectedChords()
+    if(!selected.size)return
+    e.preventDefault()
+    const index=draft.indexOf(picked.l)
+    draft=partitionChords(selected).remaining
+    selectSymbol(draft[index],null)
+    paintEditor()
+    $('score').focus({preventScroll:true})
+    return
+  }
   const chord=el.matches('input.symbol')
   if(key==='Enter'&&(chord||el.matches('input.above')||el===$('score'))){
     e.preventDefault()

@@ -1163,10 +1163,12 @@ $('add').onclick=()=>openEdit('parts',song.parts.length)
 $('split').onclick=promptSection
 function promptSection(){
   const modal=$('edit').open
-  const split=(modal||quick)&&selectedLines.size>0&&selectedLines.size<draft.length
+  const chords=(modal||quick)&&selectedChords().size
+  const split=chords||((modal||quick)&&selectedLines.size>0&&selectedLines.size<draft.length)
   const dialog=$('splitDialog')
   const name=$('splitName')
-  name.value=split?'Chorus '+(song[editing.k].filter(p=>/^chorus\b/i.test(p.name)).length+1):''
+  dialog.querySelector('[value=create]').textContent=chords?'Move chords to new section':'Create section'
+  name.value=split&&!chords?'Chorus '+(song[editing.k].filter(p=>/^chorus\b/i.test(p.name)).length+1):''
   dialog.returnValue=''
   dialog.onclose=()=>{
     if(dialog.returnValue!=='create')return
@@ -1255,6 +1257,7 @@ const shortcutGroups={
     ['Enter','Confirm a new measure or split lyrics'],['Esc','Finish typing and use shortcuts']
   ],
   'With a selection':[
+    ['Backspace / Delete','Remove selected chords'],
     ['Enter','Move a chord or note down a line'],
     ['Space','Nudge a chord right'],['⇧ Space','Nudge a chord left'],
     ['⇧ Click','Select a range'],['⌘ Click','Add or remove individual items'],

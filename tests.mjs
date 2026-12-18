@@ -214,6 +214,18 @@ for(const start of ['G','D','F#']){
   assert.equal(lower.cues[0].bar,({G:2,D:1,'F#':0})[start])
   assert.equal([...upper.cues,...lower.cues].filter(c=>c.text==='2/4').length,1)
 }
+const selectionLine=editorLine('| A     | G     | D / F#')
+selectionLine.lyrics='One two'
+selectionLine.cues=[{bar:1,text:'Build'}]
+const chordSelection=partitionChords(new Set(selectionLine.symbols.slice(3)),[selectionLine])
+assert.equal(chordSelection.remaining[0].lyrics,'One two')
+assert.deepEqual(chordSelection.remaining[0].symbols.map(s=>s.name),['|','A'])
+assert.deepEqual(chordSelection.moved[0].symbols.map(s=>s.name),['|','G','|','D','/','F#'])
+assert.deepEqual(chordSelection.moved[0].cues,[{bar:0,text:'Build'}])
+const individual=partitionChords(new Set([selectionLine.symbols.at(-1),selectionLine.symbols[1]]),[selectionLine])
+assert.deepEqual(individual.moved[0].symbols.map(s=>s.name),['|','A','|','F#'])
+assert.equal(individual.remaining[0].cues[0].bar,0)
+assert.equal(selectionLine.cues[0].bar,1)
 const cleared=editorLine('| G | D | A')
 cleared.cues=[{bar:1,text:'2/4'},{bar:2,text:'Solo'}]
 removeChord(cleared,cleared.symbols[3])
