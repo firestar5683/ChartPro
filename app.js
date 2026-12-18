@@ -66,7 +66,6 @@ function start(s,isSaved=false,pdf=null,bytes=null){
   if(originalView==='vocal'&&!vocal)send('stop')
   vocal=null;pendingVocal=null
   original=bytes;originalView=false;both=false;focusNote=null;jumpPage=null
-  $('sectionWarning').setAttribute('aria-expanded','false')
   song=s;preview=false;undos=[];redos=[];zoom=1
   song.artist=cleanArtist(song.artist)
   song.id??=crypto.randomUUID()
@@ -486,9 +485,6 @@ function draw(){
   $('guitar').hidden=!song.acoustic
   syncTempo()
   $('summary').textContent=preview?$('capo').selectedOptions[0]?.text:song.key+'  ·  '+song.meter
-  $('sectionWarning').hidden=!song.reviewSections
-  $('sectionDetails').hidden=!song.reviewSections||$('sectionWarning').getAttribute('aria-expanded')!=='true'
-  $('reviewLead').hidden=!song.hasLead||originalView===true
   $('note').textContent=song.note?.startsWith('Check bar lines and repeat order. ChordPro omits most')||song.note?.startsWith('Matched SongSelect lyric lines')||song.note?.startsWith('Section labels differ between the two sheets')?'':song.note||''
   const sheet=$('paper')
   sheet.replaceChildren();sheet.classList.remove('warning','pair')
@@ -812,12 +808,6 @@ async function drawOriginal(sheet,bytes){
   }catch{container.textContent='Could not display the original PDF.'}
   finally{await doc?.destroy()}
 }
-$('sectionWarning').onclick=()=>{
-  const details=$('sectionDetails')
-  details.hidden=!details.hidden
-  $('sectionWarning').setAttribute('aria-expanded',String(!details.hidden))
-}
-$('reviewLead').onclick=()=>$('original').click()
 $('original').onclick=()=>{
   closeQuick()
   if(originalView===true)return

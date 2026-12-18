@@ -428,9 +428,9 @@ assert.deepEqual(sections.map(p=>p.measures.length),[1,2,2,3,2])
 assert.equal(sections[3].measures.at(-1).lyrics[0][0].s,'More')
 assert.deepEqual(sections[2].measures.at(-1).lyrics,[])
 useLineGuide(grouped,{title:grouped.title,parts:[{name:'Verse 1',body:'Start'}]})
-assert.ok(grouped.reviewSections)
+assert.equal(grouped.reviewSections,undefined)
 assert.equal(grouped.note,'')
-console.log('Shared chorus, alternate endings, pickups and section mismatch warning passed.')
+console.log('Shared chorus, alternate endings, pickups and silent section name differences passed.')
 
 const lineGroup=(name,n)=>({name,body:Array.from({length:n},(_,i)=>'[[| C]]A longer line to avoid merging with '+name+i).join('\n')})
 const keepChorus={...base('Keep together'),parts:[lineGroup('Verse 1',17),lineGroup('Chorus 1',8),lineGroup('Ending',10)]}

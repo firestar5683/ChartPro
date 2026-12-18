@@ -323,9 +323,6 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 .dark .scoreLine :is(.symbol,input.above).multiChosen{background:#23594e;color:#e2fff8}
 
 .entry .chordReview::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#db9200;margin-right:5px;vertical-align:middle}
-#sectionWarning{width:18px;height:18px;border-radius:50%;padding:0;background:#ffc354;color:#482c00;border:0;font-size:12px;font-weight:750}
-#sectionWarning:is(:hover,[aria-expanded=true]){background:#ffa926}
-#sectionDetails{font-size:12px;line-height:1.45;padding:8px 10px;background:var(--soft);border-radius:7px;margin-bottom:8px}
 .sorting .entry.mergeTarget,.sorting .sheet .hot.mergeTarget{background:#21b79b29;box-shadow:inset 0 0 0 2px var(--ink)}
 #quickLabel{margin:0;display:flex;gap:6px;align-items:center;font-size:12px;white-space:nowrap}
 #quickPanel{padding:10px 16px;background:var(--soft);border-bottom:1px solid var(--line)}

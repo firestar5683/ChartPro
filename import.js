@@ -467,11 +467,7 @@ function useLineGuide(lead,guide){
     if(lead.from&&guide.from)checkChordGuide(part,inKey(match.body),lead.parts[index+1])
     if(aligned||part.chordReview)count++
   }
-  if(count||sameSections)lead.note=''
-  if(!sameSections){
-    lead.reviewSections=true
-    lead.note=''
-  }
+  lead.note=''
   return count||Number(sameSections)
 }
 function combine(text,lead){
