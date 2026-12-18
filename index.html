@@ -68,7 +68,7 @@
 </div>
 <div id="quickPanel" hidden>
 <div class="flex"><select id="quickSection" aria-label="Quick input section"></select>
-<button id="quickChords" title="Enter measures (M)">Measures</button><button id="quickLyrics" title="Enter lyrics (L)">Lyrics</button>
+<button type="button" id="quickChords" title="Enter measures (M)">Measures</button><button type="button" id="quickLyrics" title="Enter lyrics (L)">Lyrics</button>
 <input id="quickMeasure" aria-label="Measure" placeholder="Gsus / / G" autocomplete="off" spellcheck="false" hidden>
 <button type="button" id="quickCustom" aria-pressed="false" title="Allow extra beats in this measure only">Custom Measure</button><button id="quickSplit" type="button" hidden>New section from selection (S)</button><span id="quickInfo" role="status"></span></div>
 </div>
@@ -141,7 +141,7 @@
 <div class="flex"><div class="spacer"></div><button value="cancel">Cancel</button><button class="primary" value="correct">Correct key</button></div>
 </form></dialog>
 <dialog id="edit"><form method="dialog">
-<div class="cap">Edit section <span id="editKey"></span></div>
+<div class="cap">Edit section <span id="editKey"></span><label class="check"><input type="checkbox" id="editQuick"> Quick Input</label></div>
 <div class="flex sectionOptions"><label class="spacer">Section name<input id="partName" maxlength="42"></label>
 <button type="button" id="repeatBars" title="Add or remove bold repeat signs around the section or selected lines">||: Repeat section :||</button>
 <label class="check"><input type="checkbox" id="bold"> Bold section</label><label class="check"><input type="checkbox" id="italic"> Italic lyrics</label><label class="check"><input type="checkbox" id="page"> New page</label></div>

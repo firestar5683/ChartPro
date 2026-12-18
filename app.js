@@ -853,10 +853,15 @@ setupEditor()
 let quick=null
 function closeQuick(){
   if(!quick)return
+  if(quick.popup){
+    $('editQuick').checked=false
+    $('status').before($('quickPanel'))
+    $('quickSection').hidden=false
+    for(const l of draft)l.row.classList.remove('currentLine')
+  }else $('insert').after($('score'))
   quick=null
   $('quickPanel').hidden=true
   $('quickToggle').checked=false
-  $('insert').after($('score'))
   $('quickMeasure').value=''
   $('quickMeasure').hidden=true
 }
@@ -874,7 +879,7 @@ function quickStart(i=0,k=song.custom?'order':'parts'){
   quickMode('ready')
 }
 function quickSync(){
-  if(!quick||draft.some(l=>l.symbols.some(t=>!t.name)))return
+  if(!quick||quick.popup||draft.some(l=>l.symbols.some(t=>!t.name)))return
   const changes=editedSection(),state=JSON.stringify(changes)
   if(quick.last===state)return
   const field=document.activeElement
@@ -1168,7 +1173,7 @@ function promptSection(){
   dialog.returnValue=''
   dialog.onclose=()=>{
     if(dialog.returnValue!=='create')return
-    if(split&&quick){
+    if(split&&quick&&!modal){
       closeQuick()
       $('edit').showModal()
     }
@@ -1182,7 +1187,32 @@ function promptSection(){
   name.select()
 }
 $('cancelSplit').onclick=()=>$('splitDialog').close()
+function finishQuickMeasure(){
+  const input=$('quickMeasure')
+  if(!quick?.popup||input.hidden||!input.value.trim())return true
+  enterMeasure()
+  if(!input.value)return true
+  input.focus()
+  return false
+}
+$('editQuick').onchange=e=>{
+  if(!e.target.checked){
+    if(!finishQuickMeasure()){e.target.checked=true;return}
+    closeQuick()
+    $('score').focus({preventScroll:true})
+    return
+  }
+  quick={popup:true}
+  $('quickSection').hidden=true
+  $('score').before($('quickPanel'))
+  $('quickPanel').hidden=false
+  quickMode('ready')
+}
+$('edit').addEventListener('submit',e=>{
+  if(e.submitter?.value==='ok'&&!finishQuickMeasure())e.preventDefault()
+})
 $('edit').onclose=()=>{
+  if(quick?.popup)closeQuick()
   const {k,i,key}=editing,action=$('edit').returnValue
   if(action==='inherit')return change(()=>resetAcoustic(song[k][i],key),i)
   if(action==='ok'||action==='split'||action==='next'){

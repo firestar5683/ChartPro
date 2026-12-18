@@ -328,7 +328,12 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 #quickPanel{padding:10px 16px;background:var(--soft);border-bottom:1px solid var(--line)}
 #quickPanel>.flex{flex-wrap:wrap;margin-bottom:9px;font-size:12px}
 #quickPanel #score{max-height:32vh;min-height:90px}
-#quickPanel .currentLine{box-shadow:inset 3px 0 var(--ink)}
+#edit .cap .check{font-size:12px;text-transform:none;letter-spacing:0}
+#edit #quickPanel{border-radius:7px;margin-bottom:8px;padding:8px}
+#edit #quickPanel>.flex{margin:0}
+#edit #quickSplit{display:none}
+#edit #quickPanel+#score{max-height:calc(100vh - 405px)}
+#quickPanel .currentLine,#edit #quickPanel:not([hidden])+#score .currentLine{box-shadow:inset 3px 0 var(--ink)}
 #quickPanel [aria-pressed=true]{color:white;background:#116658}
 #quickInfo{font-size:12px}
 #quickSection{max-width:180px}
