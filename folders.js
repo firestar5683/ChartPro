@@ -1,11 +1,11 @@
-function folderItems(items,files){
+function folderItems(items,files,pro=false){
   return items.slice().sort((a,b)=>a.attributes.sequence-b.attributes.sequence).map(item=>{
     const a=item.attributes,ref=name=>item.relationships[name]?.data?.id
     const owners={Item:item.id,Key:ref('key'),Arrangement:ref('arrangement'),Song:ref('song'),Media:ref('media')}
     const options=files.filter(f=>{
       const target=f.relationships.attachable?.data
       return target?.id&&target.id===owners[target.type]&&!f.attributes.deleted_at&&
-        (/\.pdf$/i.test(f.attributes.filename)||f.attributes.filetype==='pdf')
+        (pro&&/\.docx$/i.test(f.attributes.filename)||/\.pdf$/i.test(f.attributes.filename)||f.attributes.filetype==='pdf')
     }).sort((a,b)=>String(b.attributes.updated_at).localeCompare(String(a.attributes.updated_at)))
     const acoustic=f=>/\bacoustic\b|\bcapo\b/i.test(f.attributes.filename)
     const band=options.filter(f=>!acoustic(f))
@@ -13,6 +13,11 @@ function folderItems(items,files){
       band.find(f=>/\bhymn\b/i.test(f.attributes.filename))||
       band.find(f=>!/\b(vocal|lead sheet|piano|choir|bass|drums|strings|lyrics)\b/i.test(f.attributes.filename))
     const title=a.title||'Untitled',header=a.item_type==='header'
+    if(pro){
+      const reading=/\b(responsive|reading|liturgy)\b/i.test(title)
+      const word=band.filter(f=>/\.docx$/i.test(f.attributes.filename))
+      return {title,header,options,reading,include:false,band:word.find(f=>/\bband\b/i.test(f.attributes.filename))||word[0]||best||band[0]}
+    }
     const include=!header&&!!(a.key_name||/responsive reading/i.test(title)||best&&/\b(band|hymn)\b/i.test(best.attributes.filename))
     return {title,header,key:a.key_name||'',duration:a.length||0,pre:a.service_position==='pre',
       description:a.description||'',options,include,band:best,acoustic:options.find(acoustic)}
@@ -128,9 +133,18 @@ async function buildFolders(plans,download,progress=()=>{}){
 }
 
 const planCall=m=>webkit.messageHandlers.planning.postMessage(m)
-async function openFolders(){
+async function openFolders(pro=false){
   const dialog=$('folders'),body=$('folderPlans'),build=$('printFolders'),info=$('folderInfo')
   if(dialog.open)return
+  dialog.querySelector('.cap').textContent=pro?'Build ProPresenter':'Build Folders'
+  build.textContent=pro?'Review Slides':'Build Print PDFs'
+  $('printHint').hidden=pro
+  $('proHint').hidden=!pro
+  $('currentPro').hidden=!pro||!song
+  $('currentPro').onclick=()=>{
+    try{reviewPro([{name:song.title,groups:proBreaks(proSongs(song))}])}
+    catch(e){message(e.message)}
+  }
   dialog.showModal()
   const session={}
   dialog.folderSession=session
@@ -149,6 +163,11 @@ async function openFolders(){
     const count=folderGroups(plans).length
     const rows=plans.flatMap(p=>p.rows.filter(r=>r.include))
     const missing=rows.filter(r=>!r.band)
+    if(pro){
+      build.disabled=!rows.length||!!missing.length
+      message(missing.length?'Choose a DOCX or PDF for '+missing[0].title:rows.length?rows.length+' selected':'Select a service, then check the items you need.')
+      return
+    }
     const missingAcoustic=plans.filter(p=>p.also).flatMap(p=>p.rows).find(r=>r.include&&!acousticPDF(r))
     build.disabled=!rows.length||!!missing.length||!!missingAcoustic||plans.some(p=>!p.rows.some(r=>r.include))
     message(missing.length?'Choose a PDF or uncheck '+missing[0].title:missingAcoustic?'Choose an acoustic PDF for '+missingAcoustic.title:plans.length?
@@ -162,7 +181,7 @@ async function openFolders(){
   function showRows(box,plan){
     const chosen=plan.rows.filter(r=>r.include)
     const swaps=chosen.filter(r=>acousticPDF(r)&&acousticPDF(r)!==r.band).length
-    plan.summary.textContent=chosen.length+' pieces'+(plan.also?' · '+swaps+' acoustic substitutions':'')+' · Review PDFs'
+    plan.summary.textContent=pro?chosen.length+' selected · Choose songs and readings':chosen.length+' pieces'+(plan.also?' · '+swaps+' acoustic substitutions':'')+' · Review PDFs'
     box.replaceChildren()
     for(const r of plan.rows.filter(r=>!r.header)){
       const line=add(box,'div')
@@ -170,14 +189,20 @@ async function openFolders(){
       include.checked=r.include
       include.onchange=()=>{r.include=include.checked;showRows(box,plan);update()}
       const pick=add(line,'select')
-      pick.setAttribute('aria-label',r.title+' PDF')
-      pick.add(new Option(r.options.length?'Choose PDF…':'No matching PDF',''))
+      pick.setAttribute('aria-label',r.title+(pro?' source':' PDF'))
+      pick.add(new Option(pro?(r.options.length?'Choose DOCX or PDF…':'No DOCX or PDF'):r.options.length?'Choose PDF…':'No matching PDF',''))
       for(const f of r.options)pick.add(new Option(f.attributes.filename,f.id))
       pick.value=r.band?.id||''
       pick.onchange=()=>{
         r.band=r.options.find(f=>f.id===pick.value)
         if(r.band)include.checked=r.include=true
         showRows(box,plan);update()
+      }
+      if(pro){
+        const reading=check(line,'Responsive reading')
+        reading.checked=r.reading
+        reading.onchange=()=>{r.reading=reading.checked}
+        continue
       }
       if(!plan.also||!include.checked)continue
       if(r.options.length>1){
@@ -207,6 +232,7 @@ async function openFolders(){
     line.className='planLine'
     const include=check(line,plan.name+' · '+plan.date+(plan.title?' · '+plan.title:''))
     const also=check(line,'Also print acoustic')
+    also.parentElement.hidden=pro
     const details=add(box,'details')
     details.hidden=true
     const summary=add(details,'summary','Review PDFs')
@@ -231,11 +257,11 @@ async function openFolders(){
           summary.textContent='Loading order and charts…'
           const [items,files,times]=await Promise.all(['items','all_attachments','plan_times'].map(k=>lib.list(plan.path+'/'+k)))
           if(!active())return
-          plan.rows=folderItems(items,files)
+          plan.rows=folderItems(items,files,pro)
           plan.times=times.filter(t=>t.attributes.time_type==='service').map(t=>t.attributes.starts_at).sort()
         }
         selected.set(plan.path,plan);showRows(list,plan)
-        details.open=plan.rows.some(r=>r.include&&!r.band)
+        details.open=pro||plan.rows.some(r=>r.include&&!r.band)
       }catch(e){summary.textContent=e.message;include.checked=also.checked=plan.also=false}
       finally{loading--;include.disabled=also.disabled=false;if(active())update()}
     }
@@ -244,6 +270,7 @@ async function openFolders(){
     build.disabled=body.disabled=true
     try{
       const chosen=[...selected.values()].sort((a,b)=>a.sort.localeCompare(b.sort)||a.name.localeCompare(b.name))
+      if(pro)return await buildPro(chosen,active,message)
       const outputs=await buildFolders(chosen,(plan,f)=>{
         if(!active())throw Error('Canceled')
         return planCall({op:'folderPDF',path:plan.path+'/all_attachments/'+f.id+'/open'})
@@ -266,7 +293,7 @@ async function openFolders(){
       const login=add(body,'button','Link Planning Center')
       login.onclick=async()=>{
         login.disabled=true
-        try{await planCall({op:'login'});if(active()){dialog.close();openFolders()}}
+        try{await planCall({op:'login'});if(active()){dialog.close();openFolders(pro)}}
         catch(e){message(e.message);login.disabled=false}
       }
       return

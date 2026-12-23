@@ -51,7 +51,7 @@ async function run(){
   const catalog=require('./catalog')(win,send)
   const listen=require('./player')(win,send)
   const check=require('./updates')(win,quit)
-  if(planning)handle('planning',m=>m.op==='folderOutput'?files.folderOutput(m):planning.request(m))
+  if(planning)handle('planning',m=>m.op==='proOutput'?files.proOutput(m):m.op==='folderOutput'?files.folderOutput(m):planning.request(m))
   let testSearch
   ipcMain.on('command',async(e,m)=>{
     if(!trusted(e))return
@@ -68,7 +68,7 @@ async function run(){
   })
   const item=(label,accelerator,action)=>({label,accelerator,click:()=>send(action)})
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    {label:'File',submenu:[item('New','Ctrl+N','newSong'),item('Open…','Ctrl+O','openChart'),item('Save','Ctrl+S','save'),item('Accounts…',undefined,'accounts'),item('Build Folders…',undefined,'folders'),item('Close Chart','Ctrl+W','closeChart'),{label:'Exit',click:()=>win.close()}]},
+    {label:'File',submenu:[item('New','Ctrl+N','newSong'),item('Open…','Ctrl+O','openChart'),item('Save','Ctrl+S','save'),item('Accounts…',undefined,'accounts'),item('Build ProPresenter…',undefined,'presenter'),item('Build Folders…',undefined,'folders'),item('Close Chart','Ctrl+W','closeChart'),{label:'Exit',click:()=>win.close()}]},
     {label:'Edit',submenu:['undo','redo'].map((action,i)=>({label:i?'Redo':'Undo',accelerator:i?'Ctrl+Y':'Ctrl+Z',click:async()=>{
       if(await web.executeJavaScript("document.activeElement.matches('input,textarea,[contenteditable]')"))web[action]()
       else send(action)

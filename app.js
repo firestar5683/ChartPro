@@ -1579,6 +1579,7 @@ window.receive=async(action,data)=>{
       }
       return
     }
+    if(action==='presenter')return openFolders(true)
     if(action==='folders')return openFolders()
     if(['newSong','openChart','closeChart'].includes(action))return fileCommand(action)
     if(action==='welcome')return $('welcome').showModal()

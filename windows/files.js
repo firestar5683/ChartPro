@@ -172,6 +172,16 @@ async function library(root,win,send,testing){
     if(!testing&&await shell.openPath(file))throw Error('Saved in Exports. Open the PDF there to print.')
     return true
   }
-  return {command,storage,exportCharts,folderOutput}
+  async function proOutput(m){
+    const stem=m.name.replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').slice(0,100).replace(/^\.+/,'')||'Presentation'
+    const bytes=Buffer.from(m.bytes,'base64')
+    if(bytes.length<32||bytes.length>12000000||bytes[0]!==10)throw Error('Invalid presentation.')
+    let file=path.join(exports,stem+'.pro')
+    for(let i=2;await exists(file);i++)file=path.join(exports,stem+' ('+i+').pro')
+    await fs.writeFile(file,bytes,{flag:'wx'})
+    if(!m.open||testing)return true
+    return !(await shell.openPath(file))
+  }
+  return {command,storage,exportCharts,folderOutput,proOutput}
 }
 module.exports={library,pdf,readWord,word}

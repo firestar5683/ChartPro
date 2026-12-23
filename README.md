@@ -83,6 +83,12 @@ The offline piano uses excerpts of [Salamander Grand Piano V2](https://github.co
 
 **Give Choruses Extra Space** adds one blank line between a chorus and its neighbors by default. This also applies when the chorus is squeezed. Adjacent squeezed sections share a smaller base gap. Turn it off to save space. Suggested order checks page counts for each selected version before you apply it. Sections stay on one page. The preview shows overflow in red and blocks export if either requested version exceeds two pages or a section is too tall. Use the page buttons to jump, choose **Both** for a spread, or drag the sidebar divider. Double-click the divider to reset.
 
+## ProPresenter
+
+Choose **File → Build ProPresenter**. Use the open chart offline, or select a Planning Center service and check the songs and readings you need. The picker prefers the band Word chart. You can select another DOCX or text-based PDF. Check **Responsive reading** for documents with speaker labels or bold responses.
+
+Review the words, repeats, speaker changes and line breaks. A blank line in an editing box starts another slide. Speaker labels appear once per change. Each item saves as a separate 1920 × 1080 **.pro** in Documents/ChartPro/Exports. Install CMG Sans on the projection computer. With **Open in ProPresenter** checked, confirm the playlist in ProPresenter’s import dialog. On Windows, associate .pro files with ProPresenter first.
+
 ## Print folders
 
 Use **File → Accounts** to check or disconnect SongSelect and Planning Center on this computer. **File → Build Folders** lists upcoming Services plans. Choose one or more, then optionally check **Also print acoustic** beside each plan. Review PDFs to adjust included items or choose another attachment. The cover includes the full order and scheduled times. The music uses the plan’s PDF attachments. Acoustic folders reuse the band copy wherever there is no acoustic sheet.

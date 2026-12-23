@@ -59,14 +59,15 @@ module.exports=app=>{
       body.append('file',new Blob([xml?word({word:xml,footer}):await pdf(pages)],{type}),name)
       return api('https://upload.planningcenteronline.com/v2/files',{method:'POST',headers,body})
     }
-    if(op==='folderPDF'){
+    if(op==='folderPDF'||op==='folderWord'){
       if(!/^\/service_types\/\d+\/plans\/\d+\/all_attachments\/\d+\/open$/.test(path))throw Error('Invalid plan attachment.')
       const result=await api(host+'/services/v2'+path,{method:'POST',headers})
       const url=result.data.attributes.attachment_url
-      if(new URL(url).protocol!=='https:')throw Error('Missing PDF download link.')
+      if(new URL(url).protocol!=='https:')throw Error('Missing download link.')
       const res=await fetch(url,{signal:AbortSignal.timeout(45000)})
-      if(!res.ok||Number(res.headers.get('content-length'))>32000000)throw Error('Could not download the PDF.')
+      if(!res.ok||Number(res.headers.get('content-length'))>32000000)throw Error('Could not download the attachment.')
       const bytes=Buffer.from(await res.arrayBuffer())
+      if(op==='folderWord')return {xml:require('./files').readWord(bytes)}
       if(bytes.length>32000000||bytes.subarray(0,5).toString()!=='%PDF-')throw Error('Choose a PDF under 32 MB.')
       return bytes.toString('base64')
     }

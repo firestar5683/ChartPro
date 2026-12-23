@@ -89,6 +89,25 @@ static NSDictionary *pcItem(void){
 }
 -(void)handle:(NSDictionary *)m reply:(PCReply)reply {
     NSString *op=m[@"op"];
+    if([op isEqual:@"proOutput"]){
+        NSData *bytes=[[NSData alloc]initWithBase64EncodedString:m[@"bytes"] options:0];
+        if(bytes.length<32||bytes.length>12000000||((const unsigned char*)bytes.bytes)[0]!=10){reply(nil,@"Invalid presentation.");return;}
+        NSString *stem=[[m[@"name"] componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"/:\r\n"]] componentsJoinedByString:@"-"];
+        if(!stem.length||[stem hasPrefix:@"."])stem=@"Presentation";
+        if(stem.length>100)stem=[stem substringToIndex:100];
+        NSURL *file=child(exports,[stem stringByAppendingPathExtension:@"pro"]);
+        for(int i=2;[fm fileExistsAtPath:file.path];i++)file=child(exports,[NSString stringWithFormat:@"%@ (%d).pro",stem,i]);
+        NSError *error=nil;
+        if(![bytes writeToURL:file options:NSDataWritingWithoutOverwriting error:&error]){reply(nil,error.localizedDescription);return;}
+        if(![m[@"open"] boolValue]){reply(@YES,nil);return;}
+        NSWorkspace *ws=NSWorkspace.sharedWorkspace;
+        NSURL *app=[ws URLForApplicationWithBundleIdentifier:@"com.renewedvision.propresenter"];
+        if(!app){reply(@NO,nil);return;}
+        [ws openURLs:@[file] withApplicationAtURL:app configuration:NSWorkspaceOpenConfiguration.configuration completionHandler:^(NSRunningApplication *running,NSError *err){
+            dispatch_async(dispatch_get_main_queue(),^{reply(@(err==nil),nil);});
+        }];
+        return;
+    }
     if([op isEqual:@"disconnect"]){
         OSStatus s=SecItemDelete((__bridge CFDictionaryRef)pcItem());
         if(s!=errSecSuccess&&s!=errSecItemNotFound){reply(nil,@"Unable to remove the Keychain entry.");return;}
@@ -117,7 +136,8 @@ static NSDictionary *pcItem(void){
     NSString *path=m[@"path"]?:@"";
     BOOL upload=[op isEqual:@"upload"],write=[op isEqual:@"create"];
     NSString *pattern=@"^/songs(/[0-9]+/arrangements(/[0-9]+/keys(/[0-9]+/attachments)?)?)?$";
-    if([op isEqual:@"folderPDF"]){
+    BOOL word=[op isEqual:@"folderWord"];
+    if(word||[op isEqual:@"folderPDF"]){
         if([path rangeOfString:@"^/service_types/[0-9]+/plans/[0-9]+/all_attachments/[0-9]+/open$" options:NSRegularExpressionSearch].location==NSNotFound){reply(nil,@"Invalid plan attachment.");return;}
         NSURL *endpoint=[NSURL URLWithString:[pcHost stringByAppendingFormat:@"/services/v2%@",path]];
         NSMutableURLRequest *request=[NSMutableURLRequest requestWithURL:endpoint];
@@ -127,13 +147,19 @@ static NSDictionary *pcItem(void){
             if(failure){reply(nil,failure);return;}
             id link=result[@"data"][@"attributes"][@"attachment_url"];
             NSURL *url=[link isKindOfClass:NSString.class]?[NSURL URLWithString:link]:nil;
-            if(![url.scheme isEqual:@"https"]){reply(nil,@"Missing PDF download link.");return;}
+            if(![url.scheme isEqual:@"https"]){reply(nil,@"Missing download link.");return;}
             NSURLSessionConfiguration *cfg=NSURLSessionConfiguration.ephemeralSessionConfiguration;
             cfg.timeoutIntervalForRequest=45;
             NSURLSession *download=[NSURLSession sessionWithConfiguration:cfg];
             [[download dataTaskWithURL:url completionHandler:^(NSData *bytes,NSURLResponse *r,NSError *error){
                 dispatch_async(dispatch_get_main_queue(),^{
-                    if(error||bytes.length>32000000||bytes.length<5||memcmp(bytes.bytes,"%PDF-",5)!=0)
+                    if(word){
+                        if(error||bytes.length<4||bytes.length>16000000||memcmp(bytes.bytes,"PK",2)!=0){reply(nil,@"Choose a DOCX under 16 MB.");return;}
+                        NSError *err=nil;
+                        NSArray *lines=wordLines(bytes,@"docx",&err);
+                        if(!lines)reply(nil,@"Could not read the Word chart.");
+                        else reply(lines,nil);
+                    }else if(error||bytes.length>32000000||bytes.length<5||memcmp(bytes.bytes,"%PDF-",5)!=0)
                         reply(nil,@"Could not download the PDF. Choose another file.");
                     else reply([bytes base64EncodedStringWithOptions:0],nil);
                 });

@@ -859,6 +859,9 @@ assert.match(beatError('3/4',4),/4 beats/)
   const item={attributes:{title:'Example',key_name:'A'},relationships:{key:{data:{id:'2'}}}}
   const file=(filename,id)=>({attributes:{filename},relationships:{attachable:{data:{type:'Key',id}}}})
   const [row]=ctx.folderItems([item],[file('Wrong (BAND).pdf','1'),file('Right (BAND).pdf','2'),file('G (Acoustic).pdf','2')])
+  const doc=file('Chart (BAND).docx','2')
+  assert.equal(ctx.folderItems([item],[row.band,doc],true)[0].band,doc)
+  assert.equal(ctx.folderItems([item],[row.band,doc])[0].band,row.band)
   assert.equal(row.options.length,2)
   assert.equal(row.band.attributes.filename,'Right (BAND).pdf')
   assert.equal(row.acoustic.attributes.filename,'G (Acoustic).pdf')
@@ -870,4 +873,25 @@ assert.match(beatError('3/4',4),/4 beats/)
   assert.equal(ctx.acousticPDF(row),row.band)
   row.overrideAcoustic=false
   assert.equal(ctx.acousticPDF(row),row.acoustic)
+}
+
+{
+  const ctx=vm.createContext({TextEncoder,btoa,crypto:{randomUUID:()=> 'test-id'},
+    document:{createElement:()=>({getContext:()=>({measureText:s=>({width:s.length*43})})})}})
+  vm.runInContext(fs.readFileSync('presenter.js','utf8'),ctx)
+  assert.equal(ctx.slideLyrics('A-men  hal-le-lu-jah'),'Amen hallelujah')
+  const groups=ctx.proChart(['Title','4/4 100 BPM','| A','1.   A-men','Interlude: | G','| D','Chorus 1: Hello','(REPEAT CHORUS 1)'].map(text=>({text})))
+  assert.deepEqual(Array.from(groups,g=>g.lines.join(' ')),['Amen','','Hello','Hello'])
+  const slides=ctx.proBreaks(groups)
+  assert.equal(slides[0].name,'Opening')
+  assert.equal(slides.at(-1).name,'Closing')
+  assert.equal(slides[2].slides[0].length,0)
+  const reading=ctx.proReading([{text:'Leader: Welcome.'},{text:'Together.'},{text:'All: We are ready.'}])
+  assert.equal(reading.length,2)
+  assert.equal(reading[1].role,'Congregation')
+  const result=ctx.proBreaks(reading)
+  assert.equal(result[1].slides.length,1)
+  const data=Buffer.from(ctx.proFile('Test',result),'base64')
+  assert(data.includes('CMGSans-MediumItalic')&&data.includes('CMGSans-ExtraBold'))
+  assert(!data.includes('Leader: Welcome'))
 }

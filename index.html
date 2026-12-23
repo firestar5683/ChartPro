@@ -5,7 +5,7 @@
 <script id="pianoSamples" type="application/json"><!-- piano --></script>
 <!-- pdf.worker -->
 <!-- pdf -->
-<script defer src="pdf-lib.min.js"></script><script defer src="folders.js"></script><script defer src="music.js"></script><script defer src="import.js"></script><script defer src="layout.js"></script><script defer src="editor.js"></script><script defer src="home.js"></script><script defer src="app.js"></script><script defer src="planning.js"></script></head>
+<script defer src="pdf-lib.min.js"></script><script defer src="presenter.js"></script><script defer src="folders.js"></script><script defer src="music.js"></script><script defer src="import.js"></script><script defer src="layout.js"></script><script defer src="editor.js"></script><script defer src="home.js"></script><script defer src="app.js"></script><script defer src="planning.js"></script></head>
 <body class="empty">
 <header>
 <div class="brand"><svg width="32" height="32" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#116658"/><path d="M8 13v11m5-16v19m5-14v10m5-14v18m5-14v10" stroke="#d1fcde" stroke-width="2.7" stroke-linecap="round"/></svg>ChartPro</div>
@@ -98,9 +98,18 @@
 <div id="shortcutGroups"></div>
 <p>Try <strong>M</strong>, type <strong>B//D</strong> and press <strong>Enter</strong> for B on beat 1 and D on beat 4 in 4/4.</p>
 </dialog>
+<dialog id="proReview">
+<div class="cap">Review ProPresenter Slides</div>
+<p>1920 × 1080 · Install CMG Sans on the projection computer.</p>
+<div id="proSlides"></div>
+<p id="proInfo" role="status"></p>
+<div class="flex"><label class="check"><input type="checkbox" id="openPro" checked>Open in ProPresenter</label><div class="spacer"></div><button onclick="this.closest('dialog').close()">Back</button><button id="savePro" class="primary">Save Presentations</button></div>
+</dialog>
 <dialog id="folders">
 <div class="cap">Build Folders</div>
-<p>Each service gets its own PDF. Checked acoustic folders share a separate PDF and use the band chart when needed.</p>
+<button id="currentPro" hidden>Use Open Chart</button>
+<p id="proHint" hidden>Choose a service and select the songs or readings you need. Review the slides before saving.</p>
+<p id="printHint">Each service gets its own PDF. Checked acoustic folders share a separate PDF and use the band chart when needed.</p>
 <fieldset id="folderPlans"></fieldset>
 <p id="folderInfo" role="status"></p>
 <div class="flex"><div class="spacer"></div><button onclick="this.closest('dialog').close()">Close</button><button class="primary" id="printFolders" disabled>Build Print PDFs</button></div>
