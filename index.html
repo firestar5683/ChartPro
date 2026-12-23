@@ -173,6 +173,7 @@
 <p>Your originals stay untouched. Editable copies and exports live in Documents/ChartPro. You can change the folder in Library anytime.</p>
 <div class="flex"><button class="primary" id="welcomeChoose">Choose charts folder…</button><button id="welcomeNew">New Song…</button><button class="flat" id="skipFolder">Skip for now</button></div>
 </dialog>
+<dialog id="loadingChart" aria-labelledby="loadingLabel"><div class="flex" role="status"><span id="loadingLabel"></span></div></dialog>
 <dialog id="songs"><div class="cap">Local library<button id="libraryNew" class="flat">＋ New Song</button><button class="flat" onclick="this.closest('dialog').close()">Close</button></div>
 <div class="flex"><input id="filterSongs" type="search" placeholder="Search charts" aria-label="Search charts"><button id="chooseFolder">Choose charts folder…</button></div>
 <div class="flex" id="folderBar" hidden><span class="tip" id="homePath"></span><button class="flat" id="forgetFolder">Disconnect</button></div>

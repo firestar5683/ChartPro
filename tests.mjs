@@ -856,4 +856,12 @@ assert.match(beatError('3/4',4),/4 beats/)
   assert.equal(row.options.length,2)
   assert.equal(row.band.attributes.filename,'Right (BAND).pdf')
   assert.equal(row.acoustic.attributes.filename,'G (Acoustic).pdf')
+  assert.equal(ctx.acousticPDF(row),row.acoustic)
+  assert.equal(ctx.acousticPDF({...row,acoustic:null}),row.band)
+  row.overrideAcoustic=true
+  assert.equal(ctx.acousticPDF(row),undefined)
+  row.chosenAcoustic=row.band
+  assert.equal(ctx.acousticPDF(row),row.band)
+  row.overrideAcoustic=false
+  assert.equal(ctx.acousticPDF(row),row.acoustic)
 }

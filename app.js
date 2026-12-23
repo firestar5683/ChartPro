@@ -8,7 +8,16 @@ function status(t){
   clearTimeout(timer)
   if(t)timer=setTimeout(()=>status(''),9000)
 }
+const loadingChart=$('loadingChart')
+loadingChart.oncancel=e=>e.preventDefault()
+async function showLoading(label){
+  if(loadingChart.open)return
+  $('loadingLabel').textContent=label+'…'
+  loadingChart.showModal()
+  if(!document.hidden)await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
+}
 function fail(e){
+  loadingChart.close()
   const text=e.message||String(e)
   status(text)
   if(testing)send('error',{text})
@@ -1312,7 +1321,10 @@ for(const [title,rows] of Object.entries(shortcutGroups)){
 }
 $('shortcuts').onclick=()=>$('shortcutDialog').showModal()
 $('markings').onclick=()=>send('markings')
-$('library').onclick=()=>send('library')
+$('library').onclick=async()=>{
+  await showLoading('Loading library')
+  send('library')
+}
 $('chooseFolder').onclick=$('welcomeChoose').onclick=()=>send('chooseFolder')
 $('skipFolder').onclick=()=>$('welcome').close()
 $('welcome').onclose=()=>send('welcomed')
@@ -1367,12 +1379,18 @@ function showLibrary(){
       detail.className='tip'
       if(entry.path){
         detail.textContent=entry.path
-        b.onclick=()=>{$('songs').close();status('Opening chart…');send('sourceFile',{index:entry.index,name:entry.path.split('/').at(-1)})}
+        b.onclick=async()=>{
+          $('songs').close()
+          await showLoading('Loading '+entry.title)
+          send('sourceFile',{index:entry.index,name:entry.path.split('/').at(-1)})
+        }
       }else{
         detail.textContent=entry.key+'  ·  '+entry.meter+'  ·  '+new Date(entry.updated).toLocaleString()
         b.onclick=async()=>{
           $('songs').close()
-          if(entry.id!==song?.id&&await canLeave())start(entry,true)
+          if(entry.id===song?.id||!await canLeave())return
+          await showLoading('Loading '+entry.title)
+          try{start(entry,true)}catch(e){fail(e)}finally{loadingChart.close()}
         }
       }
       b.append(detail)
@@ -1449,14 +1467,15 @@ async function openCopy(s,leadBytes,leadSource){
     })
   }
   status('')
-  if(!await canLeave())return
+  if(!await canLeave()){loadingChart.close();return}
   start(s,false,leadSource,leadBytes)
+  loadingChart.close()
   if(testing){song.acoustic=true;song.capo=2;$('format').value='Both';render();exportFiles()}
 }
 async function loadFiles(files,optionalGuide=false,sources=[]){
   try{
     if(!files.length||files.length>2)throw Error('Select one chart or a matching lead and ChordPro pair.')
-    status('Reading chart…')
+    await showLoading('Loading '+files[0].name)
     if(files.some(f=>/\.docx?$/i.test(f.name))){
       if(files.length!==1)throw Error('Open one Word chart at a time.')
       const file=files[0]
@@ -1608,9 +1627,11 @@ window.receive=async(action,data)=>{
     }
     if(action==='incoming'){
       if(finder.open)finder.close()
+      await showLoading('Loading '+(data[0]?.name||'chart'))
       return loadFiles(data.map(f=>new File([Uint8Array.from(atob(f.bytes),c=>c.charCodeAt(0))],f.name)),data.length===2&&!testing,data)
     }
     if(action==='ready'||action==='library'){
+      loadingChart.close()
       data.sort((a,b)=>b.updated-a.updated)
       if(action==='ready'){
         if(data.length)start(data[0],true)

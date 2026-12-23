@@ -18,6 +18,9 @@ function folderItems(items,files){
       description:a.description||'',options,include,band:best,acoustic:options.find(acoustic)}
   })
 }
+function acousticPDF(row){
+  return row.overrideAcoustic?row.chosenAcoustic:row.acoustic||row.band
+}
 function folderSpreads(pieces){
   const pages=[]
   for(let i=0;i<pieces.length;i++){
@@ -96,7 +99,7 @@ async function buildFolders(plans,download,progress=()=>{}){
       if(doc.getPageCount())doc.addPage([612,792])
       const pieces=[]
       for(const row of plan.rows.filter(r=>r.include)){
-        const file=acoustic&&row.acoustic||row.band
+        const file=acoustic?acousticPDF(row):row.band
         if(!file)throw Error('Choose a PDF or skip “'+row.title+'”.')
         progress('Preparing '+row.title+'…')
         if(!cache.has(file.id)){
@@ -146,8 +149,9 @@ async function openFolders(){
     const count=folderGroups(plans).length
     const rows=plans.flatMap(p=>p.rows.filter(r=>r.include))
     const missing=rows.filter(r=>!r.band)
-    build.disabled=!rows.length||!!missing.length||plans.some(p=>!p.rows.some(r=>r.include))
-    message(missing.length?'Choose a PDF or uncheck '+missing[0].title:plans.length?
+    const missingAcoustic=plans.filter(p=>p.also).flatMap(p=>p.rows).find(r=>r.include&&!acousticPDF(r))
+    build.disabled=!rows.length||!!missing.length||!!missingAcoustic||plans.some(p=>!p.rows.some(r=>r.include))
+    message(missing.length?'Choose a PDF or uncheck '+missing[0].title:missingAcoustic?'Choose an acoustic PDF for '+missingAcoustic.title:plans.length?
       count+(count===1?' PDF':' separate PDFs')+' · Print double-sided, flip on long edge':'Select a service to see its music.')
   }
   function check(parent,label){
@@ -157,7 +161,7 @@ async function openFolders(){
   }
   function showRows(box,plan){
     const chosen=plan.rows.filter(r=>r.include)
-    const swaps=chosen.filter(r=>r.acoustic).length
+    const swaps=chosen.filter(r=>acousticPDF(r)&&acousticPDF(r)!==r.band).length
     plan.summary.textContent=chosen.length+' pieces'+(plan.also?' · '+swaps+' acoustic substitutions':'')+' · Review PDFs'
     box.replaceChildren()
     for(const r of plan.rows.filter(r=>!r.header)){
@@ -175,7 +179,27 @@ async function openFolders(){
         if(r.band)include.checked=r.include=true
         showRows(box,plan);update()
       }
-      if(plan.also&&include.checked)add(line,'small',r.acoustic?.attributes.filename||'Same PDF for acoustic')
+      if(!plan.also||!include.checked)continue
+      if(r.options.length>1){
+        const override=check(line,'Print different acoustic chart')
+        override.parentElement.className='acousticOverride'
+        override.checked=!!r.overrideAcoustic
+        override.onchange=()=>{
+          r.overrideAcoustic=override.checked
+          showRows(box,plan);update()
+        }
+      }
+      if(r.overrideAcoustic){
+        const alternate=add(line,'select')
+        alternate.setAttribute('aria-label',r.title+' acoustic PDF')
+        alternate.add(new Option('Choose acoustic PDF…',''))
+        for(const f of r.options)alternate.add(new Option(f.attributes.filename,f.id))
+        alternate.value=r.chosenAcoustic?.id||''
+        alternate.onchange=()=>{
+          r.chosenAcoustic=r.options.find(f=>f.id===alternate.value)
+          showRows(box,plan);update()
+        }
+      }else add(line,'small',r.acoustic?.attributes.filename||'Same PDF for acoustic')
     }
   }
   function show(plan){

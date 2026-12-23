@@ -360,3 +360,11 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 .accountLine{grid-template-columns:1fr 1fr auto;padding:18px 0}
 #folderPlans section{background:transparent}
 #folderPlans summary{cursor:pointer;color:var(--ink);padding:0 6px 12px 32px;font-weight:500}
+
+#folderPlans .acousticOverride{padding-left:23px;font-size:11px}
+#folderPlans .acousticOverride input{width:13px;height:13px;margin:0}
+#loadingChart{width:fit-content;max-width:min(440px,85vw);font-weight:600;font-size:15px;overflow-wrap:anywhere}
+#loadingChart .flex{gap:14px}
+#loadingChart .flex::before{content:"";flex:none;width:20px;height:20px;border:3px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:loadingChart 0.8s linear infinite}
+@keyframes loadingChart{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#loadingChart .flex::before{animation:none}}
