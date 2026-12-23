@@ -174,4 +174,4 @@ async function library(root,win,send,testing){
   }
   return {command,storage,exportCharts,folderOutput}
 }
-module.exports={library,pdf,readWord}
+module.exports={library,pdf,readWord,word}

@@ -28,7 +28,7 @@ function servicesLibrary(call){
   async function publish(plan,report){
     const {chart,name,files}=plan
     let {songID,arrID,keyID}=plan
-    if(!files.length)throw Error('Choose a PDF.')
+    if(!files.length)throw Error('Choose a file.')
     if(!songID){
       if((await matches(chart)).some(item=>!plan.seen.includes(item.id)))throw Error('A matching song appeared. Check the library again.')
       const attrs={title:chart.title.trim()}
@@ -55,8 +55,9 @@ function servicesLibrary(call){
     path+='/keys/'+keyID+'/attachments'
     for(const file of files){
       const before=await list(path)
-      if(before.some(a=>!plan.known.includes(a.id)&&samePDF(a,file.name)))throw Error('A matching file appeared. Review the files again.')
-      const result=await call({op:'upload',name:file.name,pages:file.pages})
+      if(file.word&&before.some(isWordAttachment))continue
+      if(before.some(a=>!plan.known.includes(a.id)&&sameFilename(a,file.name)))throw Error('A matching file appeared. Review the files again.')
+      const result=await call({op:'upload',...file})
       const uuid=result.data?.[0]?.id
       if(!uuid)throw Error('No file ID received for '+file.name)
       const id=await create(path,'Attachment',{file_upload_identifier:uuid,filename:file.name})
@@ -66,7 +67,10 @@ function servicesLibrary(call){
   }
   return {list,matches,arrangements,keysFor,publish}
 }
-function samePDF(item,name){
+function isWordAttachment({attributes:a}){
+  return !a.deleted_at&&[a.filename,a.display_name].some(n=>/\.docx$/i.test(n?.trim()))
+}
+function sameFilename(item,name){
   return [item.attributes.filename,item.attributes.display_name].some(n=>n?.toLowerCase()===name.toLowerCase())
 }
 function openPlanning(call){
@@ -109,7 +113,7 @@ function openPlanning(call){
     const state=await call({op:'status'})
     disconnect.hidden=!state.signedIn
     if(!state.signedIn){
-      element('p','Sign in to find a song and upload PDFs to its concert key.')
+      element('p','Sign in to find a song and upload charts to its concert key.')
       button('Sign in to Planning Center',async()=>{
         message.textContent='Finish signing in with Planning Center…'
         await call({op:'login'})
@@ -121,6 +125,9 @@ function openPlanning(call){
     const exportData=chartFiles(false,'PDF')
     chart=clone(song)
     files=exportData.files.map(f=>({...f,name:exportData.title.replace(/[\x00-\x1f"\\/:]/g,'-').slice(0,100)+(f.acoustic?' (ACOUSTIC).pdf':' (BAND).pdf')}))
+    const band=files[0]
+    const word={name:band.name.slice(0,-3)+'docx',word:docx(band.pages),footer:band.pages.length>1?wordFooter():''}
+    files.push(word)
     found=await lib.matches(chart)
     body.replaceChildren()
     element('strong',org+' · '+chart.title+' · '+chart.key)
@@ -147,17 +154,20 @@ function openPlanning(call){
       if(arr)element('span',arr.attributes.name)
       element('strong',(key?'Use existing key ':'Add key ')+chart.key)
       if(attachments.length)element('p','Already here\n'+attachments.map(a=>a.attributes.display_name||a.attributes.filename).join('\n'))
+      const hasWord=attachments.some(isWordAttachment)
       const options=files.map(file=>{
-        const exists=attachments.some(a=>samePDF(a,file.name))
+        if(file.word)return null
+        const exists=attachments.some(a=>sameFilename(a,file.name))
         const label=element('label',file.name+(exists?' · Add another copy':''))
         label.className='check'
         const box=document.createElement('input')
         box.type='checkbox';box.checked=!exists;label.prepend(box)
         return box
       })
-      element('p','Existing files stay in place. Both versions use the band key.')
-      const send=button(files.length===1?'Upload PDF':'Upload PDFs',async()=>{
-        const selected=files.filter((_,i)=>options[i].checked)
+      element('p',hasWord?'Keeping the existing Word document.':'Included automatically · '+files.at(-1).name)
+      element('p','Existing files stay in place. All charts use the band key.')
+      const send=button('Upload Charts',async()=>{
+        const selected=files.filter((file,i)=>file.word||options[i].checked)
         message.textContent='Uploading to '+org+'…'
         uploading=true
         await lib.publish({songID,arrID:arr?.id,keyID:key?.id,name:name?.value.trim(),chart,files:selected,seen:found.map(i=>i.id),known:attachments.map(i=>i.id)},step=>{
@@ -167,8 +177,8 @@ function openPlanning(call){
         element('strong',title+' · '+(arr?.attributes.name||name.value)+' · '+chart.key)
         close.textContent='Done'
       },true)
-      function validate(){send.disabled=!!(name&&!name.value.trim())||!options.some(o=>o.checked)}
-      options.forEach(box=>box.onchange=validate)
+      function validate(){send.disabled=!!(name&&!name.value.trim())||(hasWord&&!options.some(o=>o?.checked))}
+      options.filter(Boolean).forEach(box=>box.onchange=validate)
       if(name)name.oninput=validate
       validate()
       button('Back',songID?()=>choose(songID,title):init)

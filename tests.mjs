@@ -536,6 +536,12 @@ assert.equal(writes.length,3)
 plan.files=[{name:'Other.pdf'}]
 await library.publish(plan,()=>{})
 assert.equal(writes[3],keyPath+'/5/attachments')
+const wordPlan={...plan,files:[{name:'Band.docx',word:'<document/>',footer:''}]}
+await library.publish(wordPlan,()=>{})
+assert.equal(attachments.at(-1).attributes.filename,'Band.docx')
+attachments.at(-1).attributes.filename='Existing chart.DOCX'
+await library.publish(wordPlan,()=>{})
+assert.equal(writes.length,5)
 const interrupted=services(async m=>{if(m.op==='upload')throw Error('Offline');return {data:m.path.endsWith('/keys')?[{id:'5',attributes:{starting_key:'Bb'}}]:[]}})
 await assert.rejects(interrupted.publish(plan,()=>{}),/Offline/)
 console.log('Services key creation, reuse, paired attachments, duplicate guards and interrupted upload passed.')

@@ -162,12 +162,17 @@ static NSDictionary *pcItem(void){
     if(upload){
         NSString *name=m[@"name"],*boundary=NSUUID.UUID.UUIDString;
         NSArray *pages=m[@"pages"];
-        if(!pages.count||pages.count>2||!name.length||[name rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"\"\r\n"]].location!=NSNotFound){reply(nil,@"Invalid chart PDF.");return;}
+        NSString *xml=m[@"word"];
+        if((!xml.length&&(!pages.count||pages.count>2))||!name.length||[name rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"\"\r\n"]].location!=NSNotFound){reply(nil,@"Invalid chart file.");return;}
         r.HTTPMethod=@"POST";
         [r setValue:[@"multipart/form-data; boundary=" stringByAppendingString:boundary] forHTTPHeaderField:@"Content-Type"];
+        NSError *error=nil;
+        NSData *file=xml.length?makeWord(xml,m[@"footer"],&error):makePDF(pages);
+        if(!file){reply(nil,error.localizedDescription?:@"Could not prepare chart.");return;}
+        NSString *type=xml.length?@"application/vnd.openxmlformats-officedocument.wordprocessingml.document":@"application/pdf";
         NSMutableData *body=[NSMutableData data];
-        [body appendData:[[NSString stringWithFormat:@"--%@\r\nContent-Disposition: form-data; name=\"file\"; filename=\"%@\"\r\nContent-Type: application/pdf\r\n\r\n",boundary,name] dataUsingEncoding:NSUTF8StringEncoding]];
-        [body appendData:makePDF(pages)];
+        [body appendData:[[NSString stringWithFormat:@"--%@\r\nContent-Disposition: form-data; name=\"file\"; filename=\"%@\"\r\nContent-Type: %@\r\n\r\n",boundary,name,type] dataUsingEncoding:NSUTF8StringEncoding]];
+        [body appendData:file];
         [body appendData:[[NSString stringWithFormat:@"\r\n--%@--\r\n",boundary] dataUsingEncoding:NSUTF8StringEncoding]];
         r.HTTPBody=body;
     }else if(write){

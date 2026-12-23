@@ -1,6 +1,6 @@
 const {safeStorage,shell}=require('electron')
 const path=require('node:path'),fs=require('node:fs/promises'),crypto=require('node:crypto')
-const {pdf}=require('./files')
+const {pdf,word}=require('./files')
 const client_id=require('./package.json').ServicesClientID
 const host='https://api.planningcenteronline.com',redirect_uri='io.github.firestar5683.chartpro://oauth/callback'
 const random=()=>crypto.randomBytes(32).toString('base64url')
@@ -25,7 +25,7 @@ module.exports=app=>{
     const params=new URL(uri).searchParams
     if(params.get('state')===pending.state)pending.resolve(params.get('code'))
   }
-  async function request({op,path='',query={},data,pages,name}){
+  async function request({op,path='',query={},data,pages,name,word:xml,footer}){
     if(op==='disconnect'){tokens=null;await fs.rm(file,{force:true});return}
     if(op==='status'){
       if(!tokens)try{tokens=JSON.parse(safeStorage.decryptString(await fs.readFile(file)))}catch{}
@@ -55,7 +55,8 @@ module.exports=app=>{
     if(op==='upload'){
       if(!name||/["\r\n]/.test(name))throw Error('Invalid filename.')
       const body=new FormData()
-      body.append('file',new Blob([await pdf(pages)],{type:'application/pdf'}),name)
+      const type=xml?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'application/pdf'
+      body.append('file',new Blob([xml?word({word:xml,footer}):await pdf(pages)],{type}),name)
       return api('https://upload.planningcenteronline.com/v2/files',{method:'POST',headers,body})
     }
     if(op==='folderPDF'){
