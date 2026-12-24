@@ -263,6 +263,27 @@ function reviewRows(groups){
   })))
 }
 
+function syncChorusBreaks(rows,target,before){
+  if(sectionKind(target.name)!=='chorus'||target.role)return
+  const words=s=>s.trim().replace(/\s+/g,' ').toLowerCase()
+  const pattern=s=>s.trim().split('\n').map(line=>line.match(/\S+/g)?.length||0).join(',')
+  const key=words(target.text)
+  if(!key||key!==words(before)||pattern(before)===pattern(target.text))return
+  const layout=target.text.trim()
+  if(layout.split(/\n\s*\n/).some(block=>block.split('\n').length>2))return
+  for(const row of rows){
+    if(row.group===target.group||row.role||sectionKind(row.name)!=='chorus'||words(row.text)!==key)continue
+    const tokens=row.text.match(/\S+/g)
+    let i=0
+    row.text=layout.replace(/\S+/g,()=>tokens[i++])
+    if(row.input){
+      row.input.value=row.text
+      row.refresh()
+    }
+  }
+  return true
+}
+
 function splitPhrase(rows,target){
   for(let i=rows.length-1;i>=0;i--){
     const row=rows[i]
@@ -337,11 +358,17 @@ function reviewPro(items){
           return b
         }
         const split=button('<>',row.role?'Split slide':'Split this phrase in matching sections',()=>splitPhrase(rows,row))
-        const sync=()=>{
+        row.refresh=()=>{
           row.text=input.value
           split.disabled=!/\S\s+\S/.test(row.text)||row.text.trim().split('\n').length>2
         }
-        input.oninput=sync;sync()
+        let before=row.text
+        input.onfocus=()=>{before=row.text}
+        input.oninput=()=>{
+          row.refresh()
+          if(document.activeElement===input&&syncChorusBreaks(rows,row,before))before=row.text
+        }
+        row.refresh()
         button('+','Insert blank slide after this one',()=>rows.splice(i+1,0,{name:row.name,group:row.group,text:''}))
         const remove=button('','Delete slide',()=>rows.splice(i,1))
         remove.innerHTML=trashIcon

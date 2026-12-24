@@ -913,6 +913,16 @@ assert.match(beatError('3/4',4),/4 beats/)
   assert.deepEqual(Array.from(ctx.songPhrase('Take this path and walk with me')),['Take this path','And walk with me'])
   ctx.sectionKind=name=>name.replace(/ [0-9]+$/,'')
   const slides=ctx.reviewRows(['Chorus 1','Verse 1','Chorus 2'].map(name=>({name,slides:[['One two three four','Five six seven eight'],['Next']]})))
+  const repeats=ctx.reviewRows(['chorus 1','verse 1','chorus 2','chorus 3','chorus 4'].map((name,i)=>({
+    name,slides:i===2?[['Other'],['One two','Three four']]:[[i===3?'One two three more':'One two three four']]
+  })))
+  const original=repeats[0].text
+  repeats[0].text='One\ntwo three four'
+  ctx.syncChorusBreaks(repeats,repeats[0],original)
+  assert.deepEqual(Array.from(repeats,r=>r.text),['One\ntwo three four',original,'Other','One\ntwo Three four','One two three more','One\ntwo three four'])
+  repeats[0].text='One two\nthree more'
+  ctx.syncChorusBreaks(repeats,repeats[0],original)
+  assert.equal(repeats[4].text,'One two three more')
   ctx.splitPhrase(slides,slides[0])
   assert.deepEqual(Array.from(ctx.exportGroups(slides),g=>g.slides.length),[3,2,3])
   const spoken=ctx.reviewRows([{name:'Leader',role:'Leader',slides:[['First'],['Second'],['Third']]}])
