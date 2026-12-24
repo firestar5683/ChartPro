@@ -754,7 +754,7 @@ for(const text of ['','/ / G','C | F','Hello','C something'])assert.equal(quickB
   const ctx=vm.createContext({$:id=>({click:()=>hits.push(id),focus(){}})})
   vm.runInContext(fs.readFileSync('editor.js','utf8'),ctx)
   const chord={matches:()=>true,value:'G',selectionStart:0,selectionEnd:1}
-  for(const [key,action] of Object.entries({',':'ring','.':'ring','[':'stop',']':'stop',l:'addLine',m:'addBar','2':'hold',s:'split',r:'repeatBars'})){
+  for(const [key,action] of Object.entries({',':'ring','.':'ring','[':'stop',']':'stop',l:'addLine',m:'addBar','2':'hold',s:'split',r:'repeatBars',Backspace:'cutChord',Delete:'cutChord'})){
     ctx.editorShortcut({key,target:chord,preventDefault(){}})
     assert.equal(hits.pop(),action)
     ctx.editorShortcut({key,target:{isContentEditable:true}})

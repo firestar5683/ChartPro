@@ -146,8 +146,11 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 .scoreLine .groupTint{position:absolute;top:0;border-radius:5px;background:#d6efe7;height:29px;pointer-events:none}
 .scoreLine .symbol{position:absolute;top:4px;white-space:pre}
 .scoreLine input{font:inherit;background:none;padding:0;border:none;border-radius:3px;line-height:1.2;height:26px;outline:none}
-.scoreLine input.symbol{top:1px;cursor:grab;touch-action:none;-webkit-user-drag:none;color:#154940}
-.scoreLine input.symbol:hover,.scoreLine input.symbol.chosen{box-shadow:0 0 0 2px #57a18b;background:#fff}
+.scoreLine .chordGrip{position:absolute;top:1px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.scoreLine .chordGrip:active,.scoreLine .chordGrip:has(.sliding){cursor:grabbing}
+.scoreLine input.symbol{position:static;display:block;pointer-events:none;caret-color:transparent;color:#154940}
+.scoreLine input.symbol::selection{background:transparent;color:inherit}
+.scoreLine .chordGrip:hover input.symbol,.scoreLine input.symbol.chosen{box-shadow:0 0 0 2px #57a18b;background:#fff}
 .scoreLine input.symbol:focus{cursor:grab;box-shadow:0 0 0 2px var(--ink);background:white;color:#12372d}
 .scoreLine .words{white-space:pre;overflow-x:auto;scrollbar-width:none;height:26px;line-height:24px;outline:none;cursor:text;-webkit-user-select:text;user-select:text;border-bottom:1px dashed #dce4e1;border-radius:0}
 .scoreLine .words:not(:focus){cursor:grab}
@@ -324,7 +327,7 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 .dark .scoreLine{border-color:var(--line)}
 .dark .scoreLine input.symbol{background:transparent;color:var(--ink)}
 .dark .scoreLine :is(.above,.words,.lineRemove),.dark .transferPreview{color:var(--text)}
-.dark .scoreLine :is(.groupTint,.cueLanding,input.symbol.chosen,input.symbol:hover,input.symbol:focus,.words:focus){background:#2a5149}
+.dark .scoreLine :is(.groupTint,.cueLanding,input.symbol.chosen,.chordGrip:hover input.symbol,input.symbol:focus,.words:focus){background:#2a5149}
 .dark .scoreLine.selectedLine{background:#193630;box-shadow:-6px 0 #193630}
 .dark .scoreLine :is(input.symbol,.above,.repeatHandle).sliding,.dark .transferPreview .landing{background:var(--ink);color:#102c27}
 .dark #pianoKeys button:is(:hover,:active,.sounding){color:#102c27}

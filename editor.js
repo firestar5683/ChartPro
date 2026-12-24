@@ -646,7 +646,8 @@ function positionLine(l){
     }
     if(t.name===':||'&&t===l.symbols.at(-1))x=Math.max(x,Math.min(textWidth+px(' '),l.max-w))
     t.x=x
-    t.el.style.left=x+'px'
+    const anchor=t.bar?t.el:t.el.parentElement
+    anchor.style.left=x+'px'
     if(!t.bar)t.el.style.width=Math.max(10,w+1)+'px'
     if(t.above)t.above.style.left=x+w/2+'px'
     x+=w
@@ -841,7 +842,8 @@ function paintEditor(focus){
     l.tint=editorElement(track,'div','groupTint')
     for(const t of l.symbols){
       t.prefix=t.name==='||:'?editorElement(track,'span','symbol','||:'):null
-      const el=t.el=editorElement(track,t.bar?'span':'input','symbol',t.prefix?'|':symbolText(t))
+      const grip=t.bar?track:editorElement(track,'span','chordGrip')
+      const el=t.el=editorElement(grip,t.bar?'span':'input','symbol',t.prefix?'|':symbolText(t))
       if(repeatBar(t.name)){
         const handle=t.prefix||el
         handle.classList.add('repeatHandle')
@@ -872,8 +874,7 @@ function paintEditor(focus){
         selectSymbol(l,t)
         el.select()
       }
-      el.title='Drag sideways or between lines · Click to edit'
-      el.onpointerdown=e=>grabChord(e,l,t)
+      grip.onpointerdown=e=>grabChord(e,l,t)
       el.oninput=()=>{
         const count=measureTokens(el.value).length
         if(count>1&&!checkBeats(l,t,count-1)){
@@ -1049,7 +1050,12 @@ function removeChord(l,t){
   const removeBar=a[i-1]?.bar&&(!a[i+1]||a[i+1].bar)
   const j=removeBar?i-1:i
   const gap=a[j].gap
-  for(const n of a.splice(j,removeBar?2:1)){n.el?.remove();n.above?.remove();n.prefix?.remove()}
+  for(const n of a.splice(j,removeBar?2:1)){
+    const node=n.bar?n.el:n.el?.parentElement
+    node?.remove()
+    n.above?.remove()
+    n.prefix?.remove()
+  }
   if(a[j])a[j].gap=gap
   if(removeBar){
     const bar=a.slice(0,j).filter(s=>s.bar).length
@@ -1100,7 +1106,7 @@ function grabChord(e,l,t){
   if(e.button!==0||!e.isPrimary)return
   e.preventDefault()
   if(e.shiftKey||e.metaKey){addTarget({l,notes:[t]},e.shiftKey);return}
-  const el=t.el,id=e.pointerId,origin=e.clientX,space=width(' ',12,l.heavy)*editScale
+  const grip=e.currentTarget,el=t.el,id=e.pointerId,origin=e.clientX,space=width(' ',12,l.heavy)*editScale
   const move=spacingMove(l,t)
   let moved=false,destination,transfer,preview
   function clearPreview(){
@@ -1127,7 +1133,7 @@ function grabChord(e,l,t){
   el.focus({preventScroll:true})
   selectionAnchor={l,notes:[t]}
   el.select()
-  el.setPointerCapture(id)
+  grip.setPointerCapture(id)
   function slide(ev){
     if(ev.pointerId!==id)return
     const dx=ev.clientX-origin
@@ -1156,10 +1162,10 @@ function grabChord(e,l,t){
     if(ev.pointerId!=null&&ev.pointerId!==id)return
     if(ev.type==='pointerup')slide(ev)
     else if(moved)move(0)
-    el.onpointermove=el.onpointerup=el.onpointercancel=el.onlostpointercapture=null
+    grip.onpointermove=grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=null
     window.removeEventListener('blur',finish)
     document.removeEventListener('keydown',escape,true)
-    if(el.hasPointerCapture(id))el.releasePointerCapture(id)
+    if(grip.hasPointerCapture(id))grip.releasePointerCapture(id)
     l.track.classList.remove('adjusting')
     el.classList.remove('sliding')
     const drop=transfer
@@ -1170,14 +1176,14 @@ function grabChord(e,l,t){
       selectSymbol(drop.to,note)
       paintEditor(note)
       editorHint()
-    }else if(ev.type==='pointerup'&&!moved)el.select()
+    }else if(ev.type==='pointerup')el.select()
     else if(ev.type!=='pointerup')editorHint()
   }
   function escape(ev){
     if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();finish(ev)}
   }
-  el.onpointermove=slide
-  el.onpointerup=el.onpointercancel=el.onlostpointercapture=finish
+  grip.onpointermove=slide
+  grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=finish
   window.addEventListener('blur',finish)
   document.addEventListener('keydown',escape,true)
 }
@@ -1275,6 +1281,12 @@ function editorShortcut(e){
     return
   }
   if(typing&&(!chord||!el.value||el.selectionStart!==0||el.selectionEnd!==el.value.length))return
+  if(chord&&!el.measureEntry&&(key==='Backspace'||key==='Delete')){
+    e.preventDefault()
+    $('cutChord').click()
+    $('score').focus({preventScroll:true})
+    return
+  }
   const action=editorActions.get(key.toLowerCase())
   if(!action||$(action).disabled||$(action).hidden)return
   e.preventDefault()
