@@ -24,7 +24,7 @@ if sys.platform=='win32':
 if dest.exists():shutil.rmtree(dest)
 dest.mkdir(parents=True)
 subprocess.run([sys.executable,'bundle.py',str(dest)],check=True)
-for f in ['presenter.js','folders.js','vendor/pdf-lib.min.js','vendor/pdf-lib-LICENSE','Rhythmic Markings.pdf','vendor/piano/Piano-LICENSE','vendor/pdfjs-LICENSE','songselect.js','listen.html']:
+for f in ['vendor/pptxgen.bundle.js','vendor/pptxgen-LICENSE','presenter.js','folders.js','vendor/pdf-lib.min.js','vendor/pdf-lib-LICENSE','Rhythmic Markings.pdf','vendor/piano/Piano-LICENSE','vendor/pdfjs-LICENSE','songselect.js','listen.html']:
     shutil.copy(f,dest)
 for f in ['app.js','planning.js','home.js','layout.js','music.js','editor.js','import.js','style.css',dest/'index.html']:
     p=P(f)

@@ -5,7 +5,7 @@
 <script id="pianoSamples" type="application/json"><!-- piano --></script>
 <!-- pdf.worker -->
 <!-- pdf -->
-<script defer src="pdf-lib.min.js"></script><script defer src="presenter.js"></script><script defer src="folders.js"></script><script defer src="music.js"></script><script defer src="import.js"></script><script defer src="layout.js"></script><script defer src="editor.js"></script><script defer src="home.js"></script><script defer src="app.js"></script><script defer src="planning.js"></script></head>
+<script defer src="pdf-lib.min.js"></script><script defer src="pptxgen.bundle.js"></script><script defer src="presenter.js"></script><script defer src="folders.js"></script><script defer src="music.js"></script><script defer src="import.js"></script><script defer src="layout.js"></script><script defer src="editor.js"></script><script defer src="home.js"></script><script defer src="app.js"></script><script defer src="planning.js"></script></head>
 <body class="empty">
 <header>
 <div class="brand"><svg width="32" height="32" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#116658"/><path d="M8 13v11m5-16v19m5-14v10m5-14v18m5-14v10" stroke="#d1fcde" stroke-width="2.7" stroke-linecap="round"/></svg>ChartPro</div>
@@ -92,7 +92,7 @@
 <p>Prepare printouts and slides from Planning Center.</p>
 <div class="prepStart">
 <button id="emptyFolders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1"/></svg><span>Build Folders<small>Service order and printable charts</small></span></button>
-<button id="emptyPresenter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M8 21h8M7 8h10M9 12h6"/></svg><span>Build ProPresenter<small>Song lyrics and responsive readings</small></span></button>
+<button id="emptyPresenter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M8 21h8M7 8h10M9 12h6"/></svg><span>Build Presentation<small>Song lyrics and responsive readings</small></span></button>
 </div>
 </div>
 <p class="dropHint">Drop a Word document, PDF, ChordPro or ChartPro file here to open it.</p>
@@ -116,11 +116,11 @@
 <p>Try <strong>M</strong>, type <strong>B//D</strong> and press <strong>Enter</strong> for B on beat 1 and D on beat 4 in 4/4.</p>
 </dialog>
 <dialog id="proReview">
-<div class="cap">Review ProPresenter Slides</div>
-<p>1920 × 1080 · Install CMG Sans on the projection computer.</p>
+<div class="cap">Review Slides</div>
+<p>16:9 · Install CMG Sans on the projection computer.</p>
 <div id="proSlides"></div>
 <p id="proInfo" role="status"></p>
-<div class="flex"><label class="check"><input type="checkbox" id="openPro" checked>Open in ProPresenter</label><div class="spacer"></div><button onclick="this.closest('dialog').close()">Back</button><button id="savePro" class="primary">Save Presentations</button></div>
+<div class="flex"><label class="check"><input type="checkbox" id="openPro" checked>Open in ProPresenter</label><div class="spacer"></div><button id="backPro">Back</button><button id="savePro" class="primary">Export ProPresenter</button><button id="savePptx" class="primary">Export PowerPoint (.pptx)</button></div>
 </dialog>
 <dialog id="folders">
 <div class="cap">Build Folders</div>

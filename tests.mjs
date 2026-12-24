@@ -894,6 +894,18 @@ assert.match(beatError('3/4',4),/4 beats/)
   const data=Buffer.from(ctx.proFile('Test',result),'base64')
   assert(data.includes('CMGSans-MediumItalic')&&data.includes('CMGSans-ExtraBold'))
   assert(!data.includes('Leader: Welcome'))
+  Object.assign(ctx,{sectionKind,window:ctx,setTimeout,clearTimeout,setImmediate})
+  vm.runInContext(fs.readFileSync('vendor/pptxgen.bundle.js','utf8'),ctx)
+  const pptx=await ctx.powerPointFile(ctx.exportGroups(ctx.reviewRows(result)))
+  const zip=await ctx.JSZip.loadAsync(pptx,{base64:true})
+  const xml=path=>zip.file('ppt/'+path+'.xml').async('string')
+  assert.match(await xml('slideLayouts/slideLayout2'),/val="000000"/)
+  for(const i of [1,4])assert.doesNotMatch(await xml('slides/slide'+i),/<p:sp>|<p:bg>/)
+  const leader=await xml('slides/slide2')
+  assert.doesNotMatch(leader,/<p:bg>/)
+  assert.match(leader,/<a:noFill.*i="1".*LEADER:.*Welcome\./s)
+  assert.match(await xml('slides/slide3'),/b="1".*CONGREGATION:.*We are ready\./s)
+
 }
 
 {

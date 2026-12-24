@@ -177,11 +177,12 @@ async function library(root,win,send,testing){
   async function proOutput(m){
     const stem=m.name.replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').slice(0,100).replace(/^\.+/,'')||'Presentation'
     const bytes=Buffer.from(m.bytes,'base64')
-    if(bytes.length<32||bytes.length>12000000||bytes[0]!==10)throw Error('Invalid presentation.')
-    let file=path.join(exports,stem+'.pro')
-    for(let i=2;await exists(file);i++)file=path.join(exports,stem+' ('+i+').pro')
+    const ext=m.powerPoint?'.pptx':'.pro'
+    if(bytes.length<32||bytes.length>12000000||(m.powerPoint?bytes.readUInt32LE(0)!==0x04034b50:bytes[0]!==10))throw Error('Invalid presentation.')
+    let file=path.join(exports,stem+ext)
+    for(let i=2;await exists(file);i++)file=path.join(exports,stem+' ('+i+')'+ext)
     await fs.writeFile(file,bytes,{flag:'wx'})
-    if(!m.open||testing)return true
+    if(m.powerPoint||!m.open||testing)return true
     return !(await shell.openPath(file))
   }
   return {command,storage,exportCharts,folderOutput,proOutput}

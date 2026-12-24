@@ -137,7 +137,7 @@ let lastServiceType=''
 async function openFolders(pro=false){
   const dialog=$('folders'),body=$('folderPlans'),build=$('printFolders'),info=$('folderInfo')
   if(dialog.open)return
-  dialog.querySelector('.cap').textContent=pro?'Build ProPresenter':'Build Folders'
+  dialog.querySelector('.cap').textContent=pro?'Build Presentation':'Build Folders'
   build.textContent=pro?'Review Slides':'Build Print PDFs'
   $('printHint').hidden=pro
   $('proHint').hidden=!pro

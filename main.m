@@ -105,7 +105,7 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
             [sub addItemWithTitle:@"New Song…" action:@selector(newSong:) keyEquivalent:@"n"].target=self;
             [sub addItemWithTitle:@"Open…" action:@selector(openChart:) keyEquivalent:@"o"].target=self;
             [sub addItemWithTitle:@"Accounts…" action:@selector(accounts:) keyEquivalent:@""].target=self;
-            [sub addItemWithTitle:@"Build ProPresenter…" action:@selector(buildPro:) keyEquivalent:@""].target=self;
+            [sub addItemWithTitle:@"Build Presentation…" action:@selector(buildPro:) keyEquivalent:@""].target=self;
             [sub addItemWithTitle:@"Build Folders…" action:@selector(buildFolders:) keyEquivalent:@""].target=self;
             [sub addItemWithTitle:@"Close Chart" action:@selector(closeChart:) keyEquivalent:@""].target=self;
         }else if([title isEqual:@"Edit"]){

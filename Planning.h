@@ -104,15 +104,17 @@ static OSStatus pcReadSession(CFDictionaryRef query,CFTypeRef *saved,BOOL intera
     NSString *op=m[@"op"];
     if([op isEqual:@"proOutput"]){
         NSData *bytes=[[NSData alloc]initWithBase64EncodedString:m[@"bytes"] options:0];
-        if(bytes.length<32||bytes.length>12000000||((const unsigned char*)bytes.bytes)[0]!=10){reply(nil,@"Invalid presentation.");return;}
+        BOOL pptx=[m[@"powerPoint"] boolValue];
+        NSString *ext=pptx?@"pptx":@"pro";
+        if(bytes.length<32||bytes.length>12000000||(pptx?memcmp(bytes.bytes,"PK\003\004",4)!=0:((const unsigned char*)bytes.bytes)[0]!=10)){reply(nil,@"Invalid presentation.");return;}
         NSString *stem=[[m[@"name"] componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"/:\r\n"]] componentsJoinedByString:@"-"];
         if(!stem.length||[stem hasPrefix:@"."])stem=@"Presentation";
         if(stem.length>100)stem=[stem substringToIndex:100];
-        NSURL *file=child(exports,[stem stringByAppendingPathExtension:@"pro"]);
-        for(int i=2;[fm fileExistsAtPath:file.path];i++)file=child(exports,[NSString stringWithFormat:@"%@ (%d).pro",stem,i]);
+        NSURL *file=child(exports,[stem stringByAppendingPathExtension:ext]);
+        for(int i=2;[fm fileExistsAtPath:file.path];i++)file=child(exports,[NSString stringWithFormat:@"%@ (%d).%@",stem,i,ext]);
         NSError *error=nil;
         if(![bytes writeToURL:file options:NSDataWritingWithoutOverwriting error:&error]){reply(nil,error.localizedDescription);return;}
-        if(![m[@"open"] boolValue]){reply(@YES,nil);return;}
+        if(pptx||![m[@"open"] boolValue]){reply(@YES,nil);return;}
         NSWorkspace *ws=NSWorkspace.sharedWorkspace;
         NSURL *app=[ws URLForApplicationWithBundleIdentifier:@"com.renewedvision.propresenter"];
         if(!app){reply(@NO,nil);return;}

@@ -1,3 +1,28 @@
+function slideTextSize(canvas,lines,role){
+  canvas.font=(role==='Leader'?'italic 500 ':role?'800 ':'500 ')+'100px "CMG Sans", Arial, sans-serif'
+  const size=Math.min(role?80:78,Math.floor(172000/Math.max(...lines.map(s=>canvas.measureText(s).width))))
+  if(size<52)throw Error('Split this line before building slides — '+lines.find(s=>canvas.measureText(s).width>3300))
+  return size
+}
+
+function powerPointFile(groups){
+  const deck=new PptxGenJS()
+  deck.layout='LAYOUT_WIDE'
+  deck.author=deck.company='ChartPro'
+  deck.defineSlideMaster({title:'Projection',background:{color:'000000'},objects:[]})
+  const canvas=document.createElement('canvas').getContext('2d')
+  for(const {slides,role} of groups)for(const lines of slides){
+    const slide=deck.addSlide({masterName:'Projection'})
+    if(!lines.length)continue
+    slide.addText(lines.join('\n'),{
+      x:'4%',y:'10%',w:'92%',h:'80%',margin:0,align:'center',valign:'middle',
+      fontFace:'CMG Sans',fontSize:slideTextSize(canvas,lines,role)/2,color:'FFFFFF',
+      bold:role==='Congregation',italic:role==='Leader',paraSpaceAfter:0,fit:'shrink'
+    })
+  }
+  return deck.write({outputType:'base64',compression:true})
+}
+
 function proFile(title,groups){
   const enc=new TextEncoder()
   function int(n){
@@ -20,15 +45,13 @@ function proFile(title,groups){
   }
   const id=()=>msg([1,crypto.randomUUID().toUpperCase()])
   const xy=(x,y)=>msg([1,x,1],[2,y,1])
-  const color=(r,g,b)=>msg([1,r,5],[2,g,5],[3,b,5],[4,1,5])
+  const color=(r,g,b,alpha=1)=>msg([1,r,5],[2,g,5],[3,b,5],[4,alpha,5])
   const black=color(0,0,0),white=color(1,1,1)
   const path=msg([1,1],...[xy(0,0),xy(1,0),xy(1,1),xy(0,1)].map(p=>[2,msg([1,p],[2,p],[3,p])]),[3,msg([1,1])])
   const canvas=document.createElement('canvas').getContext('2d')
   function element(lines,role){
     const font=role==='Leader'?'MediumItalic':role==='Congregation'?'ExtraBold':'Medium'
-    canvas.font=(role==='Leader'?'italic 500 ':role?'800 ':'500 ')+'100px "CMG Sans", Arial, sans-serif'
-    const size=Math.min(role?80:78,Math.floor(172000/Math.max(...lines.map(s=>canvas.measureText(s).width))))
-    if(size<52)throw Error('Split this line before building slides — '+lines.find(s=>canvas.measureText(s).width>3300))
+    const size=slideTextSize(canvas,lines,role)
     const face='CMGSans-'+font
     const escape=s=>s.replace(/[\\{}]|[^\x20-\x7e]/g,c=>c.charCodeAt(0)>126?'\\u'+(c.charCodeAt(0)<<16>>16)+'?':'\\'+c)
     const rtf='{\\rtf1\\ansi{\\fonttbl\\f0\\fnil '+face+';}{\\colortbl;\\red255\\green255\\blue255;\\red0\\green0\\blue0;}\\pard\\qc\\sl360\\slmult1\\f0\\fs'+size*2+'\\cf1\\strokewidth-20\\strokec2 '+lines.map(escape).join('\\\n')+'}'
@@ -46,7 +69,7 @@ function proFile(title,groups){
     for(const lines of slides){
       const uuid=id()
       group.push([2,uuid])
-      const slide=msg(...(lines.length?[element(lines,role)]:[]),[5,black],[6,xy(1920,1080)],[7,id()])
+      const slide=msg(...(lines.length?[element(lines,role)]:[]),[5,color(0,0,0,0)],[6,xy(1920,1080)],[7,id()])
       const action=msg([1,id()],[6,1],[9,11],[23,msg([2,msg([1,slide])])])
       cues.push([13,msg([1,uuid],[10,action],[12,1])])
     }
@@ -413,26 +436,33 @@ function reviewPro(items){
     list.scrollTop=scroll
   }
   drawSlides()
-  save.disabled=false
+  const pptx=$('savePptx'),back=$('backPro')
   dialog.showModal()
   list.scrollTop=0
-  save.onclick=async()=>{
-    save.disabled=true
-    const close=dialog.querySelector('button')
+  back.onclick=()=>dialog.close()
+  save.onclick=()=>writeSlides(false)
+  pptx.onclick=()=>writeSlides(true)
+  async function writeSlides(powerPoint){
+    const open=!powerPoint&&$('openPro').checked
+    back.disabled=save.disabled=pptx.disabled=true
+    dialog.oncancel=e=>e.preventDefault()
     try{
-      const files=decks.map(({name,rows})=>({name,bytes:proFile(name,exportGroups(rows))}))
-      close.disabled=true;dialog.oncancel=e=>e.preventDefault()
-      let missed=false
+      const files=decks.map(({name,rows})=>({name,groups:exportGroups(rows)}))
       for(const f of files){
+        info.textContent='Preparing '+f.name+'…'
+        f.bytes=powerPoint?await powerPointFile(f.groups):proFile(f.name,f.groups)
         if(f.bytes.length>16000000)throw Error('Presentation too large.')
-        const opened=await planCall({op:'proOutput',...f,open:$('openPro').checked})
-        missed||=!opened
+      }
+      let missed=false
+      for(const {name,bytes} of files){
+        const opened=await planCall({op:'proOutput',name,bytes,open,powerPoint})
+        missed||=open&&!opened
       }
       dialog.close()
       if($('folders').open)$('folders').close()
-      status(files.length+' presentation'+(files.length===1?'':'s')+' saved in Documents/ChartPro/Exports.'+(missed?' Open the files in ProPresenter to import them.':''))
-    }catch(e){info.textContent=e.message;save.disabled=false}
-    finally{close.disabled=false;dialog.oncancel=null}
+      status(files.length+(powerPoint?' PowerPoint':' ProPresenter')+' presentation'+(files.length===1?'':'s')+' saved in Documents/ChartPro/Exports.'+(missed?' Open the files in ProPresenter to import them.':''))
+    }catch(e){info.textContent=e.message}
+    finally{back.disabled=save.disabled=pptx.disabled=false;dialog.oncancel=null}
   }
 }
 async function buildPro(plans,active,message){

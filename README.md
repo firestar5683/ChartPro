@@ -83,11 +83,11 @@ The offline piano uses excerpts of [Salamander Grand Piano V2](https://github.co
 
 **Give Choruses Extra Space** adds one blank line between a chorus and its neighbors by default. This also applies when the chorus is squeezed. Adjacent squeezed sections share a smaller base gap. Turn it off to save space. Suggested order checks page counts for each selected version before you apply it. Sections stay on one page. The preview shows overflow in red and blocks export if either requested version exceeds two pages or a section is too tall. Use the page buttons to jump, choose **Both** for a spread, or drag the sidebar divider. Double-click the divider to reset.
 
-## ProPresenter
+## Build Presentation
 
-Choose **File → Build ProPresenter**. Use the open chart offline, select a service, or choose **Search Planning Center Songs**. Search by title and choose the arrangement, key and attachment to add a song without a service. The picker prefers the band Word chart. You can select another DOCX or text-based PDF. ChartPro detects responsive readings from speaker labels, headings and bold responses. Override **Auto detect** if needed.
+Choose **File → Build Presentation**. Use the open chart offline, select a service, or choose **Search Planning Center Songs**. Search by title and choose the arrangement, key and attachment to add a song without a service. The picker prefers the band Word chart. You can select another DOCX or text-based PDF. ChartPro detects responsive readings from speaker labels, headings and bold responses. Override **Auto detect** if needed.
 
-Use **<>** to split a phrase in matching numbered sections. Use **+** to add a blank slide or the trash can to remove one. Change the speaker beside any reading slide. A blank line in an editing box starts another slide. Speaker labels appear once per change. Each item saves as a separate 1920 × 1080 **.pro** in Documents/ChartPro/Exports. Install CMG Sans on the projection computer. With **Open in ProPresenter** checked, confirm the playlist in ProPresenter’s import dialog. On Windows, associate .pro files with ProPresenter first.
+Use **<>** to split a phrase in matching numbered sections. Use **+** to add a blank slide or the trash can to remove one. Change the speaker beside any reading slide. A blank line in an editing box starts another slide. Speaker labels appear once per change. Choose **Export ProPresenter** (.pro) or **Export PowerPoint** (.pptx). Each item saves as a separate widescreen presentation in Documents/ChartPro/Exports. PowerPoint slides inherit a black layout with editable white text. Use Design → Format Background → Apply to All to change it. Install CMG Sans on the projection computer. With **Open in ProPresenter** checked, confirm the playlist in ProPresenter’s import dialog. On Windows, associate .pro files with ProPresenter first.
 
 ## Print folders
 

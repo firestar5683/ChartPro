@@ -386,6 +386,7 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 #loadingChart .flex::before{content:"";flex:none;width:20px;height:20px;border:3px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:loadingChart 0.8s linear infinite}
 @keyframes loadingChart{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#loadingChart .flex::before{animation:none}}
+#proReview>.flex{flex-wrap:wrap}
 #proReview{width:min(980px,94vw)}
 #proSlides{max-height:57vh;overflow:auto}
 #proSlides .proRow{display:grid;grid-template-columns:175px minmax(0,1fr) auto;align-items:center;padding:7px;border-bottom:1px solid var(--line);gap:10px}
