@@ -1321,6 +1321,7 @@ for(const [title,rows] of Object.entries(shortcutGroups)){
 }
 $('shortcuts').onclick=()=>$('shortcutDialog').showModal()
 $('markings').onclick=()=>send('markings')
+$('homeAccounts').onclick=openAccounts
 $('emptyPresenter').onclick=()=>openFolders(true)
 $('emptyFolders').onclick=()=>openFolders()
 $('emptyRecent').onclick=()=>openLibrary(true)

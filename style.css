@@ -194,11 +194,29 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 .empty .chartTools{position:absolute;right:14px;bottom:7px}
 .chartTools{margin-left:auto}
 .empty #stage{display:grid;place-items:center}
-.empty #emptyState{display:block;text-align:center}
-#emptyState h1{font-size:25px;letter-spacing:-.7px;margin:16px 0 8px}
-#emptyState p{font-size:14px;color:#546a6b;margin:0 0 22px}
-#emptyState button{margin:0 3px}
-
+#homeAccounts,.empty header>button:not(#homeAccounts){display:none}
+.empty #homeAccounts{display:block}
+.empty #emptyState{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;width:min(860px,100%)}
+.workflow{--accent:var(--ink);padding:28px;background:var(--panel,white);border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 18px #102c2709;display:flex;flex-direction:column}
+.workflow.prep{--accent:#5252ad}
+.dark .workflow.prep{--accent:#bbbaff}
+.workflow svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.workflow .workflowIcon{background:color-mix(in srgb,var(--accent) 11%,transparent);color:var(--accent);height:46px;width:46px;border-radius:12px;padding:9px}
+.workflow h2{font-size:23px;letter-spacing:-.6px;margin:17px 0 6px}
+.workflow p,.workflow small,.dropHint{color:var(--muted,#53686a);line-height:1.45}
+.workflow p{margin:0 0 24px;font-size:14px}
+.chartStart,.prepStart{display:grid;gap:10px;margin-top:auto;height:158px}
+.chartStart{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr)}
+.workflow button{border-radius:9px;font-size:14px;font-weight:600}
+#emptySearch{display:flex;gap:8px;align-items:center;justify-content:center;grid-column:1/-1}
+#emptySearch svg{width:17px;height:17px}
+.prepStart{grid-template-rows:1fr 1fr}
+.prepStart button{display:flex;align-items:center;gap:15px;text-align:left;padding:10px 15px;white-space:normal}
+.prepStart button:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel,white))}
+.prepStart svg{color:var(--accent)}
+.prepStart small{display:block;margin-top:3px;font-weight:400;font-size:12px}
+.dropHint{grid-column:1/-1;text-align:center;margin:0}
+@media(max-width:760px){.empty #emptyState{grid-template-columns:1fr;max-width:440px}.empty #stage{align-items:start}}
 .chordTrack.receiving :is(.symbol,.groupTint,.above){visibility:hidden}
 .transferPreview{position:absolute;top:4px;left:0;color:#154940;line-height:26px;pointer-events:none;white-space:pre}
 .transferPreview .landing{color:white;background:var(--ink);border-radius:3px;box-shadow:0 0 0 3px var(--ink)}
@@ -373,7 +391,6 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 #proSlides .proRow{display:grid;grid-template-columns:175px minmax(0,1fr) auto;align-items:center;padding:7px;border-bottom:1px solid var(--line);gap:10px}
 #proSlides textarea{width:100%;font:16px/1.4 "CMG Sans",Arial,sans-serif;background:var(--soft);color:var(--ink);padding:8px;border:1px solid var(--line);border-radius:6px;resize:vertical}
 #folderPlans label[hidden]{display:none}
-.homeActions{margin-top:14px}
 #songs.recent>.flex,#songs.recent>.tip{display:none}
 #songs.recent #list button{display:flow-root;min-height:76px}
 #songs.recent canvas{float:left;width:112px;margin-right:14px;background:white;border:1px solid #d9e2df;border-radius:4px}
