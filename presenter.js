@@ -1,8 +1,7 @@
 function slideTextSize(canvas,lines,role){
   canvas.font=(role==='Leader'?'italic 500 ':role?'800 ':'500 ')+'100px "CMG Sans", Arial, sans-serif'
-  const size=Math.min(role?80:78,Math.floor(172000/Math.max(...lines.map(s=>canvas.measureText(s).width))))
-  if(size<52)throw Error('Split this line before building slides — '+lines.find(s=>canvas.measureText(s).width>3300))
-  return size
+  return Math.max(1,Math.min(role?80:78,Math.floor(540/lines.length),
+    Math.floor(164000/Math.max(...lines.map(s=>canvas.measureText(s).width)))))
 }
 
 function powerPointFile(groups){
@@ -17,7 +16,7 @@ function powerPointFile(groups){
     slide.addText(lines.join('\n'),{
       x:'4%',y:'10%',w:'92%',h:'80%',margin:0,align:'center',valign:'middle',
       fontFace:'CMG Sans',fontSize:slideTextSize(canvas,lines,role)/2,color:'FFFFFF',
-      bold:role==='Congregation',italic:role==='Leader',paraSpaceAfter:0,fit:'shrink'
+      bold:role==='Congregation',italic:role==='Leader',paraSpaceAfter:0,wrap:false,fit:'shrink'
     })
   }
   return deck.write({outputType:'base64',compression:true})
@@ -362,11 +361,12 @@ function splitPhrase(rows,target){
   for(let i=rows.length-1;i>=start;i--){
     const row=rows[i]
     if(row!==target&&(target.role||!target.match||row.match!==target.match))continue
-    const lines=row.text.trim().split('\n')
-    if(!row.text.trim()||lines.length>2)continue
-    const parts=lines.length===2?lines:songPhrase(lines[0])
+    const lines=(row.projected??row.text).trim().split('\n')
+    if(!row.text.trim()||lines.some(s=>!s.trim()))continue
+    const mid=Math.ceil(lines.length/2)
+    const parts=lines.length>1?[lines.slice(0,mid).join('\n'),lines.slice(mid).join('\n')]:songPhrase(lines[0])
     if(parts.length!==2||parts.some(s=>!s.trim()))continue
-    rows.splice(i,1,...parts.map((part,j)=>({...row,match:row.match+'/'+j,
+    rows.splice(i,1,...parts.map((part,j)=>({name:row.name,role:row.role,group:row.group,match:row.match+'/'+j,
       text:lines.length===2?songPhrase(part).join('\n'):part})))
   }
 }
@@ -376,10 +376,9 @@ function exportGroups(rows){
   let previous
   for(const row of rows){
     const role=row.role
-    const lines=row.text.trim()?row.text.trim().split(/\n\s*\n/):['']
+    const lines=(row.projected??row.text).trim().split(/\n\s*\n/)
     for(const block of lines){
       const slide=block?block.split('\n').map(t=>t.trim()):[]
-      if(slide.length>2){row.input?.focus();throw Error('Use a blank line before the third line to start another slide.')}
       const name=role||row.name
       if(!previous||role!==previous.role||(!role&&row.group!==previous.group))groups.push({name,role,slides:[]})
       if(role&&slide.length&&previous?.role!==role)slide.unshift(role.toUpperCase()+':')
@@ -394,6 +393,9 @@ function exportGroups(rows){
 function reviewPro(items){
   const dialog=$('proReview'),list=$('proSlides'),info=$('proInfo'),save=$('savePro')
   const decks=items.map(item=>({name:item.name,type:item.type,rows:reviewRows(item.groups)}))
+  function refreshSlides(){
+    for(const {rows} of decks)for(const row of rows)row.refresh()
+  }
   function drawSlides(){
     const scroll=list.scrollTop
     list.replaceChildren()
@@ -414,14 +416,23 @@ function reviewPro(items){
           pick.onchange=()=>{row.role=pick.value;drawSlides()}
           label.append(pick)
         }else label.append(row.name)
+        const note=document.createElement('small')
+        label.append(note)
+        const field=document.createElement('form')
+        field.onsubmit=e=>e.preventDefault()
+        const speaker=row.role&&rows[i-1]?.role!==row.role
+        const heading=document.createElement('div')
+        if(speaker)heading.textContent=row.role.toUpperCase()+':'
+        if(row.role)field.className=row.role
         const input=document.createElement('textarea')
+        input.wrap='hard'
+        input.name='lyrics'
         input.setAttribute('aria-label',name+' slide '+(i+1))
-        input.rows=row.text?2:1
         input.placeholder='Blank'
         input.value=row.text
-        if(row.role)input.style.font=row.role==='Leader'?'italic 16px Arial':'bold 16px Arial'
         row.input=input
-        line.append(input)
+        field.append(heading,input)
+        line.append(field)
         const tools=document.createElement('div')
         tools.className='flex'
         function button(text,title,fn){
@@ -434,7 +445,18 @@ function reviewPro(items){
         const split=button('<>',row.role?'Split slide':'Split here and in later matching sections',()=>splitPhrase(rows,row))
         row.refresh=()=>{
           row.text=input.value
-          split.disabled=!/\S\s+\S/.test(row.text)||row.text.trim().split('\n').length>2
+          // Hard wrapping exposes the displayed breaks without changing the editable text.
+          row.projected=new FormData(field).get('lyrics').replace(/\r\n?/g,'\n')
+          const height=row.projected.split('\n').length
+          if(input.rows!==height)input.rows=height
+          heading.hidden=!speaker||!row.text.trim()
+          const counts=row.projected.trim().split(/\n\s*\n/).map(block=>block.split('\n').length)
+          if(!heading.hidden)counts[0]++
+          const count=Math.max(...counts)
+          line.classList.toggle('over',count>2)
+          const hint=count>2?count+' lines on screen':''
+          if(note.textContent!==hint)note.textContent=hint
+          split.disabled=!/\S\s+\S/.test(row.text)||counts.length>1
         }
         let before=row.text
         const edits=new Map()
@@ -443,7 +465,6 @@ function reviewPro(items){
           row.refresh()
           syncPhraseBreaks(rows,row,before,edits)
         }
-        row.refresh()
         button('+','Insert blank slide after this one',()=>rows.splice(i+1,0,{name:row.name,group:row.group,text:''}))
         const remove=button('','Delete slide',()=>rows.splice(i,1))
         remove.innerHTML=trashIcon
@@ -451,11 +472,15 @@ function reviewPro(items){
         line.append(tools);list.append(line)
       })
     }
+    refreshSlides()
     list.scrollTop=scroll
   }
-  drawSlides()
   const pptx=$('savePptx'),back=$('backPro')
   dialog.showModal()
+  drawSlides()
+  const resize=new ResizeObserver(refreshSlides)
+  resize.observe(list)
+  dialog.addEventListener('close',()=>resize.disconnect(),{once:true})
   list.scrollTop=0
   back.onclick=()=>dialog.close()
   save.onclick=()=>writeSlides(false)
@@ -465,6 +490,7 @@ function reviewPro(items){
     back.disabled=save.disabled=pptx.disabled=true
     dialog.oncancel=e=>e.preventDefault()
     try{
+      refreshSlides()
       const files=decks.map(({name,rows})=>({name,groups:exportGroups(rows)}))
       for(const f of files){
         info.textContent='Preparing '+f.name+'…'
