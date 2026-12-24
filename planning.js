@@ -112,6 +112,14 @@ function openPlanning(call){
     body.replaceChildren()
     const state=await call({op:'status'})
     disconnect.hidden=!state.signedIn
+    if(state.locked){
+      element('p',restoreHint)
+      button('Restore Planning Center',async()=>{
+        await call({op:'restore'})
+        await init()
+      },true)
+      return
+    }
     if(!state.signedIn){
       element('p','Sign in to find a song and upload charts to its concert key.')
       button('Sign in to Planning Center',async()=>{

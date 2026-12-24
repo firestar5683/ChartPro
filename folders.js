@@ -132,6 +132,7 @@ async function buildFolders(plans,download,progress=()=>{}){
 }
 
 const planCall=m=>webkit.messageHandlers.planning.postMessage(m)
+const restoreHint='macOS needs permission to use your saved Planning Center sign-in. Choose Always Allow to remember this version of ChartPro.'
 let lastServiceType=''
 async function openFolders(pro=false){
   const dialog=$('folders'),body=$('folderPlans'),build=$('printFolders'),info=$('folderInfo')
@@ -240,6 +241,116 @@ async function openFolders(pro=false){
       }else add(line,'small',r.acoustic?.attributes.filename||'Same PDF for acoustic')
     }
   }
+  function historyFor(group,path,display){
+    const box=add(group,'div')
+    box.className='pastPlans'
+    const toggle=check(box,'Show Past Services')
+    const past=add(box,'div'),plans=add(past,'div'),note=add(past,'small'),more=add(past,'button','Load Earlier')
+    past.hidden=true
+    const start=new Date()
+    let months=0,offset=0,next=true
+    const buffer=[]
+    async function earlier(){
+      if(more.disabled)return
+      more.disabled=true
+      note.textContent='Loading past services…'
+      const floor=new Date(start.getFullYear(),start.getMonth()-months-1,1)
+      floor.setDate(Math.min(start.getDate(),new Date(floor.getFullYear(),floor.getMonth()+1,0).getDate()))
+      try{
+        while(active()&&toggle.checked&&next&&(!buffer.length||Date.parse(buffer.at(-1).attributes.sort_date)>=+floor)){
+          const page=await planCall({op:'list',path,query:{filter:'past',order:'-sort_date',per_page:10,offset}})
+          if(!active())return
+          if(!Array.isArray(page.data))throw Error('Could not read past services.')
+          offset+=page.data.length
+          next=!!page.links?.next&&page.data.length>0
+          buffer.push(...page.data)
+        }
+        if(!toggle.checked||!active())return
+        while(buffer.length&&!(Date.parse(buffer[0].attributes.sort_date)<+floor))display(buffer.shift(),plans)
+        months++
+        more.hidden=!next&&!buffer.length
+        const since=floor.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})
+        note.textContent=plans.children.length?'Past services since '+since:more.hidden?'No past services.':'No past services since '+since
+      }catch(e){note.textContent=e.message}
+      finally{more.disabled=false}
+    }
+    more.onclick=earlier
+    toggle.onchange=()=>{
+      past.hidden=!toggle.checked
+      if(toggle.checked&&!months)return earlier()
+      if(!toggle.checked)for(const input of plans.querySelectorAll('.planLine label:first-child input:checked')){
+        input.checked=false;input.onchange()
+      }
+    }
+  }
+  function songSearch(){
+    const box=add(body,'details')
+    box.className='manualSongs'
+    add(box,'summary','Search Planning Center Songs')
+    const bar=add(box,'form'),input=add(bar,'input'),find=add(bar,'button','Search')
+    bar.className='flex'
+    input.type='search';input.placeholder='Song title';input.required=true
+    const results=add(box,'div'),picks=add(box,'div')
+    const manual={path:'manual',name:'Songs',sort:'~',rows:[],summary:add(picks,'small')}
+    const list=add(picks,'div')
+    list.className='planItems'
+    let songs
+    async function run(fn){
+      results.replaceChildren()
+      results.textContent='Loading…';find.disabled=true
+      try{await fn()}
+      catch(e){results.textContent=e.message}
+      finally{find.disabled=false}
+    }
+    function option(text,fn){
+      const b=add(results,'button',text)
+      b.onclick=()=>run(fn)
+    }
+    async function attachments(path,title){
+      const files=(await lib.list(path+'/attachments')).filter(f=>!f.attributes.deleted_at&&/\.(docx|pdf)$/i.test(f.attributes.filename))
+      results.replaceChildren()
+      if(!files.length)results.textContent='No DOCX or PDF here. Try another key or arrangement.'
+      for(const f of files)option(f.attributes.filename,()=>{
+        const source=path+'/attachments/'+f.id+'/open'
+        const existing=manual.rows.find(r=>r.source===source)
+        if(existing)existing.include=true
+        else manual.rows.push({title,source,options:[f],band:f,include:true})
+        selected.set(manual.path,manual)
+        showRows(list,manual);update()
+        results.textContent='Added '+title
+      })
+    }
+    async function chooseSong(s){
+      const title=s.attributes.title,path='/songs/'+s.id
+      const arrangements=await lib.arrangements(s.id)
+      results.replaceChildren()
+      add(results,'strong',title)
+      for(const a of arrangements){
+        const base=path+'/arrangements/'+a.id
+        option(a.attributes.name||'Default',async()=>{
+          const keys=await lib.list(base+'/keys')
+          results.replaceChildren()
+          add(results,'strong',title+' · '+a.attributes.name)
+          for(const k of keys)option(k.attributes.name||k.attributes.starting_key||'Key',()=>attachments(base+'/keys/'+k.id,title))
+          option('Arrangement files',()=>attachments(base,title))
+        })
+      }
+      option('Song files',()=>attachments(path,title))
+    }
+    bar.onsubmit=e=>{
+      e.preventDefault()
+      const q=input.value.trim().toLowerCase()
+      if(!q||find.disabled)return
+      return run(async()=>{
+        songs??=await lib.list('/songs',{'fields[Song]':'title,author',order:'title'})
+        const matches=songs.filter(s=>s.attributes.title?.toLowerCase().includes(q))
+        results.replaceChildren()
+        if(!matches.length)results.textContent='No matches.'
+        for(const s of matches.slice(0,40))option([s.attributes.title,s.attributes.author].filter(Boolean).join(' · '),()=>chooseSong(s))
+        if(matches.length>40)add(results,'small','Type more of the title to narrow the results.')
+      })
+    }
+  }
   function show(plan,parent){
     const box=add(parent,'section'),line=add(box,'div')
     line.className='planLine'
@@ -301,16 +412,19 @@ async function openFolders(pro=false){
   body.disabled=false;build.disabled=true
   message('Checking Planning Center…')
   try{
-    if(!(await planCall({op:'status'})).signedIn){
-      message('Sign in to Planning Center to see your services.')
-      const login=add(body,'button','Link Planning Center')
+    const state=await planCall({op:'status'})
+    if(!active())return
+    if(!state.signedIn){
+      message(state.locked?restoreHint:'Sign in to Planning Center to see your services.')
+      const login=add(body,'button',state.locked?'Restore Planning Center':'Link Planning Center')
       login.onclick=async()=>{
         login.disabled=true
-        try{await planCall({op:'login'});if(active()){dialog.close();openFolders(pro)}}
+        try{await planCall({op:state.locked?'restore':'login'});if(active()){dialog.close();openFolders(pro)}}
         catch(e){message(e.message);login.disabled=false}
       }
       return
     }
+    if(pro)songSearch()
     message('Loading upcoming services…')
     const types=await lib.list('/service_types')
     if(!active())return
@@ -333,13 +447,15 @@ async function openFolders(pro=false){
         try{
           const upcoming=await lib.list(path,{filter:'future',order:'sort_date'})
           if(!active())return
-          for(const p of upcoming){
+          function display(p,parent){
             const a=p.attributes
-            if(a.can_view_order===false)continue
-            show({path:path+'/'+p.id,name:type.attributes.name,title:a.title,date:a.dates,sort:a.sort_date||a.dates||''},group)
+            if(a.can_view_order===false)return
+            show({path:path+'/'+p.id,name:type.attributes.name,title:a.title,date:a.dates,sort:a.sort_date||a.dates||''},parent)
           }
+          for(const p of upcoming)display(p,group)
           if(group.querySelector('section'))note.remove()
           else note.textContent='No upcoming services.'
+          historyFor(group,path,display)
         }catch(e){loaded=false;note.textContent=e.message}
       }
       group.ontoggle=()=>{
@@ -356,19 +472,19 @@ async function openFolders(pro=false){
   }catch(e){message(e.message)}
 }
 
-function accountState(service,linked,description){
+function accountState(service,linked,description,locked=false){
   const button=$(service+'Link')
   $(service+'State').textContent=description||(linked?'Linked':'Not linked')
-  button.textContent=linked?'Unlink':'Link'
+  button.textContent=locked?'Restore':linked?'Unlink':'Link'
   button.disabled=linked==null
   button.onclick=async()=>{
     $('accountInfo').textContent=''
     accountState(service,null,linked?'Unlinking…':'Signing in…')
     if(service==='ccli')return send(linked?'unlinkCCLI':'signin')
     try{
-      await planCall({op:linked?'disconnect':'login'})
-      accountState('pc',!linked)
-    }catch(e){accountState('pc',linked);$('accountInfo').textContent=e.message}
+      const result=await planCall({op:locked?'restore':linked?'disconnect':'login'})
+      accountState('pc',locked?result.signedIn:!linked)
+    }catch(e){accountState('pc',linked,description,locked);$('accountInfo').textContent=e.message}
   }
 }
 async function openAccounts(){
@@ -380,6 +496,10 @@ async function openAccounts(){
   accountState('pc',null,'Checking…')
   accountState('ccli',null,'Checking…')
   send('checkCCLI')
-  try{accountState('pc',(await planCall({op:'status'})).signedIn)}
+  try{
+    const state=await planCall({op:'status'})
+    accountState('pc',state.signedIn,state.locked?'Saved in Keychain':'',state.locked)
+    if(state.locked)$('accountInfo').textContent=restoreHint
+  }
   catch(e){accountState('pc',false,'Unavailable');$('accountInfo').textContent=e.message}
 }

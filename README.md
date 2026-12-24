@@ -42,7 +42,7 @@ Files live in `~/Documents/ChartPro/Songs` and `Exports`. Importing a .chart sta
 
 ChartPro includes its public OAuth client ID and uses PKCE. Each user signs in with their own Planning Center account and authorizes Services access. No personal token or client secret is needed.
 
-1. Open a chart and choose **Add To Planning Center** beside Export. On Windows, sign in through your browser. Windows protects the saved session using your Windows user account. On Mac, sign in through macOS. ChartPro stores the session in Keychain. **Disconnect this Mac** removes the local session.
+1. Open a chart and choose **Add To Planning Center** beside Export. On Windows, sign in through your browser. Windows protects the saved session using your Windows user account. On Mac, sign in through macOS. ChartPro stores the session in Keychain. If macOS needs permission after an update, select **Restore Planning Center** to request access. **Disconnect this Mac** removes the local session.
 2. Choose a matching song and arrangement or create new ones. Matching checks CCLI number and title. Verify the destination before uploading.
 3. Review the concert key and choose **Upload PDFs**. Acoustic Version adds a second PDF under the same key. Matching filenames start unchecked. Uploading another copy leaves the old file in place.
 
@@ -85,13 +85,13 @@ The offline piano uses excerpts of [Salamander Grand Piano V2](https://github.co
 
 ## ProPresenter
 
-Choose **File → Build ProPresenter**. Use the open chart offline, or select a Planning Center service and check the songs and readings you need. The picker prefers the band Word chart. You can select another DOCX or text-based PDF. ChartPro detects responsive readings from speaker labels, headings and bold responses. Override **Auto detect** if needed.
+Choose **File → Build ProPresenter**. Use the open chart offline, select a service, or choose **Search Planning Center Songs**. Search by title and choose the arrangement, key and attachment to add a song without a service. The picker prefers the band Word chart. You can select another DOCX or text-based PDF. ChartPro detects responsive readings from speaker labels, headings and bold responses. Override **Auto detect** if needed.
 
 Use **<>** to split a phrase in matching numbered sections. Use **+** to add a blank slide or the trash can to remove one. Change the speaker beside any reading slide. A blank line in an editing box starts another slide. Speaker labels appear once per change. Each item saves as a separate 1920 × 1080 **.pro** in Documents/ChartPro/Exports. Install CMG Sans on the projection computer. With **Open in ProPresenter** checked, confirm the playlist in ProPresenter’s import dialog. On Windows, associate .pro files with ProPresenter first.
 
 ## Print folders
 
-Use **File → Accounts** to check or disconnect SongSelect and Planning Center on this computer. Both builders group plans by service type and reopen the last type you chose. **File → Build Folders** lists upcoming Services plans. Choose one or more, then optionally check **Also print acoustic** beside each plan. Review PDFs to adjust included items or choose another attachment. The cover includes the full order and scheduled times. The music uses the plan’s PDF attachments. Acoustic folders reuse the band copy wherever there is no acoustic sheet.
+Use **File → Accounts** to check or disconnect SongSelect and Planning Center on this computer. Both builders group plans by service type and reopen the last type you chose. Check **Show Past Services** to see the previous month. **Load Earlier** adds another month. **File → Build Folders** lists upcoming Services plans. Choose one or more, then optionally check **Also print acoustic** beside each plan. Review PDFs to adjust included items or choose another attachment. The cover includes the full order and scheduled times. The music uses the plan’s PDF attachments. Acoustic folders reuse the band copy wherever there is no acoustic sheet.
 
 **Build Print PDFs** opens a separate PDF per service and one additional PDF for all selected acoustic versions. Each file is saved in Exports. Print collated copies, double-sided, flipping on the long edge. Leave blank pages enabled. Use ordinary page order and one page per side. Each cover starts a fresh sheet. Two consecutive single-page pieces share a spread. A lone single page goes on the right. Each two-page piece starts on the left. Files longer than two pages need a shorter attachment.
 

@@ -60,7 +60,7 @@ module.exports=app=>{
       return api('https://upload.planningcenteronline.com/v2/files',{method:'POST',headers,body})
     }
     if(op==='folderPDF'||op==='folderWord'){
-      if(!/^\/service_types\/\d+\/plans\/\d+\/all_attachments\/\d+\/open$/.test(path))throw Error('Invalid plan attachment.')
+      if(!/^\/(service_types\/\d+\/plans\/\d+\/all_attachments|songs\/\d+(\/arrangements\/\d+(\/keys\/\d+)?)?\/attachments)\/\d+\/open$/.test(path))throw Error('Invalid plan attachment.')
       const result=await api(host+'/services/v2'+path,{method:'POST',headers})
       const url=result.data.attributes.attachment_url
       if(new URL(url).protocol!=='https:')throw Error('Missing download link.')
@@ -74,7 +74,7 @@ module.exports=app=>{
     if(op==='list'&&/^\/service_types(\/\d+\/plans(\/\d+\/(items|all_attachments|plan_times))?)?$/.test(path)){
       return api(host+'/services/v2'+path+'?'+new URLSearchParams(query),{headers})
     }
-    if(!['list','create'].includes(op)||!(op==='list'&&!path||/^\/songs(\/\d+\/arrangements(\/\d+\/keys(\/\d+\/attachments)?)?)?$/.test(path)))throw Error('Invalid Services destination.')
+    if(!['list','create'].includes(op)||!(op==='list'&&(!path||/^\/songs\/\d+(\/arrangements\/\d+)?\/attachments$/.test(path))||/^\/songs(\/\d+\/arrangements(\/\d+\/keys(\/\d+\/attachments)?)?)?$/.test(path)))throw Error('Invalid Services destination.')
     const options=op==='create'?post({data}):{}
     return api(host+'/services/v2'+path+'?'+new URLSearchParams(query),{...options,headers:{...options.headers,...headers}})
   }

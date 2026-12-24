@@ -442,7 +442,7 @@ async function buildPro(plans,active,message){
     message('Preparing '+r.title+'…')
     try{
       const f=r.band
-      const data=await planCall({op:/\.docx$/i.test(f.attributes.filename)?'folderWord':'folderPDF',path:plan.path+'/all_attachments/'+f.id+'/open'})
+      const data=await planCall({op:/\.docx$/i.test(f.attributes.filename)?'folderWord':'folderPDF',path:r.source||plan.path+'/all_attachments/'+f.id+'/open'})
       const rows=await proRows(data)
       const reading=r.readingOverride??detectReading(rows,r.title,f.attributes.filename)
       const groups=reading?proReading(rows):proChart(rows)

@@ -21,6 +21,19 @@ static NSString *pcQuery(NSDictionary *params){
 static NSDictionary *pcItem(void){
     return @{(__bridge id)kSecClass:(__bridge id)kSecClassGenericPassword,(__bridge id)kSecAttrService:@"io.github.firestar5683.ChartPro.Services",(__bridge id)kSecAttrAccount:@"Planning Center"};
 }
+// The file-based login keychain uses the legacy interaction switch.
+// Limit it to this synchronous lookup and preserve the caller's setting.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+static OSStatus pcReadSession(CFDictionaryRef query,CFTypeRef *saved,BOOL interactive){
+    if(interactive)return SecItemCopyMatching(query,saved);
+    Boolean allowed=false;
+    if(SecKeychainGetUserInteractionAllowed(&allowed)!=errSecSuccess)return errSecInteractionNotAllowed;
+    if(allowed&&SecKeychainSetUserInteractionAllowed(false)!=errSecSuccess)return errSecInteractionNotAllowed;
+    @try {return SecItemCopyMatching(query,saved);}
+    @finally {if(allowed)SecKeychainSetUserInteractionAllowed(true);}
+}
+#pragma clang diagnostic pop
 @interface Planning : NSObject<ASWebAuthenticationPresentationContextProviding,NSURLSessionTaskDelegate>
 @property (weak) NSWindow *window;
 @property ASWebAuthenticationSession *auth;
@@ -113,11 +126,15 @@ static NSDictionary *pcItem(void){
         if(s!=errSecSuccess&&s!=errSecItemNotFound){reply(nil,@"Unable to remove the Keychain entry.");return;}
         _tokens=nil;reply(@YES,nil);return;
     }
-    if([op isEqual:@"status"]){
+    BOOL restore=[op isEqual:@"restore"];
+    if(restore||[op isEqual:@"status"]){
         if(!_tokens&&self.client.length){
             NSMutableDictionary *q=[pcItem() mutableCopy];q[(__bridge id)kSecReturnData]=@YES;
             CFTypeRef saved=NULL;
-            OSStatus status=SecItemCopyMatching((__bridge CFDictionaryRef)q,&saved);
+            OSStatus status=pcReadSession((__bridge CFDictionaryRef)q,&saved,restore);
+            if(!restore&&(status==errSecInteractionNotAllowed||status==errSecAuthFailed||status==errSecUserCanceled)){
+                reply(@{@"signedIn":@NO,@"locked":@YES},nil);return;
+            }
             if(status==errSecSuccess)_tokens=[NSJSONSerialization JSONObjectWithData:CFBridgingRelease(saved) options:0 error:nil];
             else if(status!=errSecItemNotFound){reply(nil,@"Allow Keychain access to restore Planning Center.");return;}
         }
@@ -138,7 +155,7 @@ static NSDictionary *pcItem(void){
     NSString *pattern=@"^/songs(/[0-9]+/arrangements(/[0-9]+/keys(/[0-9]+/attachments)?)?)?$";
     BOOL word=[op isEqual:@"folderWord"];
     if(word||[op isEqual:@"folderPDF"]){
-        if([path rangeOfString:@"^/service_types/[0-9]+/plans/[0-9]+/all_attachments/[0-9]+/open$" options:NSRegularExpressionSearch].location==NSNotFound){reply(nil,@"Invalid plan attachment.");return;}
+        if([path rangeOfString:@"^/(service_types/[0-9]+/plans/[0-9]+/all_attachments|songs/[0-9]+(/arrangements/[0-9]+(/keys/[0-9]+)?)?/attachments)/[0-9]+/open$" options:NSRegularExpressionSearch].location==NSNotFound){reply(nil,@"Invalid plan attachment.");return;}
         NSURL *endpoint=[NSURL URLWithString:[pcHost stringByAppendingFormat:@"/services/v2%@",path]];
         NSMutableURLRequest *request=[NSMutableURLRequest requestWithURL:endpoint];
         request.HTTPMethod=@"POST";
@@ -180,7 +197,7 @@ static NSDictionary *pcItem(void){
         reply(@YES,nil);return;
     }
     BOOL plans=[op isEqual:@"list"]&&[path rangeOfString:@"^/service_types(/[0-9]+/plans(/[0-9]+/(items|all_attachments|plan_times))?)?$" options:NSRegularExpressionSearch].location!=NSNotFound;
-    BOOL root=[op isEqual:@"list"]&&[path isEqual:@""];
+    BOOL root=[op isEqual:@"list"]&&([path isEqual:@""]||[path rangeOfString:@"^/songs/[0-9]+(/arrangements/[0-9]+)?/attachments$" options:NSRegularExpressionSearch].location!=NSNotFound);
     if(!upload&&!root&&!plans&&((!write&&![op isEqual:@"list"])||[path rangeOfString:pattern options:NSRegularExpressionSearch].location==NSNotFound)){reply(nil,@"Invalid Services destination.");return;}
     NSString *url=upload?@"https://upload.planningcenteronline.com/v2/files":[NSString stringWithFormat:@"%@/services/v2%@?%@",pcHost,path,pcQuery(m[@"query"]?:@{})];
     NSMutableURLRequest *r=[NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]];

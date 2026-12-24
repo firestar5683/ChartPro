@@ -189,7 +189,7 @@ textarea{width:100%;margin:9px 0;resize:vertical;font:13px/1.65 Menlo,monospace}
 .empty main{position:relative}
 .empty aside{position:absolute;bottom:0;left:0;width:100%;border:none;background:white;border-top:1px solid var(--line)}
 .empty footer{justify-content:center;gap:20px}
-.empty section{margin-bottom:46px}
+.empty main>section{margin-bottom:46px}
 .empty .bottom{display:contents}
 .empty .chartTools{position:absolute;right:14px;bottom:7px}
 .chartTools{margin-left:auto}
@@ -384,3 +384,11 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 #proInfo:empty{display:none}
 #folderPlans .serviceType>summary{padding:12px 8px;font-size:14px;border-bottom:1px solid var(--line)}
 #folderPlans .serviceType>section{padding-left:18px}
+
+#folderPlans .planLine{padding:7px 6px}
+#folderPlans .pastPlans{padding:6px 0 10px 24px}
+.pastPlans small,.manualSongs small{margin-right:12px;color:var(--ink)}
+#folderPlans .manualSongs>summary{padding:10px 8px}
+#folderPlans .manualSongs input{flex:1}
+.manualSongs button,.manualSongs strong{display:inline-block;margin:4px}
+.manualSongs .planItems:empty{display:none}
