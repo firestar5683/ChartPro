@@ -14,7 +14,7 @@ function folderItems(items,files,pro=false){
       band.find(f=>!/\b(vocal|lead sheet|piano|choir|bass|drums|strings|lyrics)\b/i.test(f.attributes.filename))
     const title=a.title||'Untitled',header=a.item_type==='header'
     if(pro){
-      const reading=/\b(responsive|reading|liturgy)\b/i.test(title)
+      const reading=!ref('song')&&/\b(responsive reading|liturgy)\b/i.test(title)
       const word=band.filter(f=>/\.docx$/i.test(f.attributes.filename))
       return {title,header,options,reading,include:false,band:word.find(f=>/\bband\b/i.test(f.attributes.filename))||word[0]||best||band[0]}
     }
@@ -183,7 +183,9 @@ async function openFolders(pro=false){
     const swaps=chosen.filter(r=>acousticPDF(r)&&acousticPDF(r)!==r.band).length
     plan.summary.textContent=pro?chosen.length+' selected · Choose songs and readings':chosen.length+' pieces'+(plan.also?' · '+swaps+' acoustic substitutions':'')+' · Review PDFs'
     box.replaceChildren()
-    for(const r of plan.rows.filter(r=>!r.header)){
+    const visible=plan.rows.filter(r=>!r.header&&(!pro||r.options.length))
+    if(pro&&!visible.length)add(box,'p','No DOCX or PDF attachments for this service.')
+    for(const r of visible){
       const line=add(box,'div')
       const include=check(line,r.title+(r.key?' · '+r.key:''))
       include.checked=r.include
@@ -199,9 +201,14 @@ async function openFolders(pro=false){
         showRows(box,plan);update()
       }
       if(pro){
-        const reading=check(line,'Responsive reading')
-        reading.checked=r.reading
-        reading.onchange=()=>{r.reading=reading.checked}
+        if(r.include){
+          const type=add(line,'select')
+          type.setAttribute('aria-label',r.title+' slide type')
+          type.add(new Option('Song','song'))
+          type.add(new Option('Responsive Reading','reading'))
+          type.value=r.reading?'reading':'song'
+          type.onchange=()=>{r.reading=type.value==='reading'}
+        }
         continue
       }
       if(!plan.also||!include.checked)continue

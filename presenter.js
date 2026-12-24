@@ -59,7 +59,7 @@ function proFile(title,groups){
 }
 
 function slideLyrics(s){
-  return s.replace(/(\p{L})\s*[-‐‑­]+\s*(?=\p{L})/gu,'$1').replace(/\s+/g,' ').trim()
+  return s.replace(/(\p{L})\s*[-‐‑­–—]+\s*(?=\p{L})/gu,'$1').replace(/\s+/g,' ').trim()
 }
 function proSongs(chart){
   return (chart.custom?chart.order:chart.parts).map(part=>{
@@ -74,9 +74,11 @@ function proSongs(chart){
 function proReading(rows){
   const groups=[]
   let role
+  const heading=rows.findIndex(r=>/^responsive reading\b/i.test(r.text.trim()))
+  if(heading>=0)rows=rows.slice(heading+1)
   for(const row of rows){
     let text=row.text.trim()
-    if(/^responsive reading\b|^\(based on|^[-–—]\s*.*\d+:\d+/i.test(text))continue
+    if(/^responsive reading\b|^\((?:based on|worship sourcebook)|^[-–—]\s*.*\d+:\d+/i.test(text))continue
     if(!text||/^\d+$/.test(text))continue
     const label=text.match(/^(leader|reader|all|people|congregation|response)\s*:\s*/i)
     if(label){
@@ -158,6 +160,18 @@ function proBreaks(groups){
   return result
 }
 
+function proPDFRow(items){
+  let text='',prev
+  const words=items.filter(a=>a.s.trim())
+  if(!words.length)return null
+  for(const a of items){
+    if(prev&&a.x-prev.x-prev.w>Math.min(prev.h,a.h)*.15)text+=' '
+    text+=a.s
+    prev=a
+  }
+  return {text:text.replace(/\s+/g,' ').trim(),bold:words.every(a=>a.bold),italic:words.every(a=>a.italic)}
+}
+
 async function proRows(data){
   if(Array.isArray(data))return data
   if(data.xml)return paragraphs(data.xml)
@@ -169,12 +183,16 @@ async function proRows(data){
       const p=await doc.getPage(i)
       await p.getOperatorList()
       const content=await p.getTextContent()
-      const items=content.items.filter(a=>a.str?.trim()).map(a=>{
+      const items=content.items.filter(a=>a.str).map(a=>{
         const font=p.commonObjs.has(a.fontName)?p.commonObjs.get(a.fontName).name:''
-        return {s:a.str.trim().normalize('NFKC'),x:a.transform[4],y:-a.transform[5],bold:/bold/i.test(font),italic:/italic/i.test(font)}
+        return {s:a.str.normalize('NFKC'),w:a.width,h:a.height,x:a.transform[4],y:-a.transform[5],bold:/bold/i.test(font),italic:/italic/i.test(font)}
       })
-      for(const r of group(items))rows.push({text:r.text,bold:r.items.every(a=>a.bold),italic:r.items.every(a=>a.italic)})
+      for(const r of group(items)){
+        const row=proPDFRow(r.items)
+        if(row)rows.push(row)
+      }
     }
+    if(!rows.length)throw Error('No selectable text. Choose a DOCX or a text-based PDF.')
     return rows
   }finally{await doc.destroy()}
 }
@@ -195,7 +213,7 @@ function proChart(rows){
     const label=s.match(/^(?:(\d{1,2})\.|([A-Za-z][\w /&()’'-]{0,33}):)(?:\s+|$)/)
     if(label){
       started=true
-      groups.push({name:label[1]?'Verse '+label[1]:label[2],lines:[]})
+      groups.push({name:label[1]?'Verse '+label[1]:label[2].trim(),lines:[]})
       s=s.slice(label[0].length)
     }
     if(/[|¦]/.test(s)){started=true;continue}

@@ -1321,7 +1321,13 @@ for(const [title,rows] of Object.entries(shortcutGroups)){
 }
 $('shortcuts').onclick=()=>$('shortcutDialog').showModal()
 $('markings').onclick=()=>send('markings')
-$('library').onclick=async()=>{
+$('emptyPresenter').onclick=()=>openFolders(true)
+$('emptyFolders').onclick=()=>openFolders()
+$('emptyRecent').onclick=()=>openLibrary(true)
+$('library').onclick=()=>openLibrary(false)
+async function openLibrary(recent){
+  $('songs').classList.toggle('recent',recent)
+  $('libraryName').textContent=recent?'Recent Files':'Local library'
   await showLoading('Loading library')
   send('library')
 }
@@ -1365,7 +1371,22 @@ function confirmDelete(entry){
   }
   dialog.showModal()
 }
+function recentPreview(entry){
+  const canvas=document.createElement('canvas')
+  canvas.width=306;canvas.height=186
+  const ctx=canvas.getContext('2d')
+  ctx.scale(.6,.6)
+  for(const {y,runs} of layout(entry)[0]){
+    if(y>360)break
+    for(const r of runs){
+      ctx.font=(r.i?'italic ':'')+(r.b?'bold ':'')+r.z+'px Arial'
+      ctx.fillText(r.t,21+r.x,y-50)
+    }
+  }
+  return canvas
+}
 function showLibrary(){
+  const recent=$('songs').classList.contains('recent')
   const q=$('filterSongs').value.toLowerCase().trim(),list=$('list')
   list.replaceChildren()
   function group(label,entries){
@@ -1394,6 +1415,10 @@ function showLibrary(){
         }
       }
       b.append(detail)
+      if(recent){
+        try{b.prepend(recentPreview(entry))}catch{}
+        list.append(b);continue
+      }
       if(entry.path){list.append(b);continue}
       const row=document.createElement('div'),remove=document.createElement('button')
       row.className='flex'
@@ -1404,6 +1429,11 @@ function showLibrary(){
       remove.onclick=()=>confirmDelete(entry)
       row.append(b,remove);list.append(row)
     }
+  }
+  if(recent){
+    group('Recently saved',savedSongs.slice(0,8))
+    if(!list.children.length)list.textContent='No recently saved charts.'
+    return
   }
   group('Saved charts',savedSongs)
   group('Charts folder',sources)
@@ -1634,9 +1664,7 @@ window.receive=async(action,data)=>{
     if(action==='ready'||action==='library'){
       loadingChart.close()
       data.sort((a,b)=>b.updated-a.updated)
-      if(action==='ready'){
-        if(data.length)start(data[0],true)
-      }else{
+      if(action==='library'){
         savedSongs=data;sources=[]
         $('filterSongs').value='';$('folderBar').hidden=true
         showLibrary()

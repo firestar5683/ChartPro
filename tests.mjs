@@ -895,3 +895,17 @@ assert.match(beatError('3/4',4),/4 beats/)
   assert(data.includes('CMGSans-MediumItalic')&&data.includes('CMGSans-ExtraBold'))
   assert(!data.includes('Leader: Welcome'))
 }
+
+{
+  const ctx=vm.createContext({})
+  for(const file of ['presenter.js','folders.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx)
+  const items=['Ch','orus 1',':',' ','No','el',' ','I','n',' ','winter','’','s'].map((s,i)=>({s,x:i*10,w:10,h:12}))
+  assert.equal(ctx.proPDFRow(items).text,'Chorus 1: Noel In winter’s')
+  assert.equal(ctx.proPDFRow([{s:'Keep',x:0,w:30,h:12},{s:'space',x:33,w:40,h:12}]).text,'Keep space')
+  assert.equal(ctx.slideLyrics('hal—le-lu-jah'),'hallelujah')
+  const rows=ctx.proReading(['Introduction','Responsive Reading','(Worship Sourcebook)','Hello','Together'].map(text=>({text,bold:text==='Together'})))
+  assert.equal(rows[0].lines[0],'Hello')
+  assert.equal(rows.length,2)
+  const entries=ctx.folderItems(['Opening','Responsive Reading','Reading'].map(title=>({attributes:{title},relationships:{}})),[],true)
+  assert.deepEqual(Array.from(entries,r=>r.reading),[false,true,false])
+}

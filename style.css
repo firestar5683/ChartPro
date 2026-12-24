@@ -373,3 +373,7 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 #proSlides label{display:grid;grid-template-columns:180px 1fr;align-items:center;padding:7px;border-bottom:1px solid var(--line);gap:10px}
 #proSlides textarea{width:100%;font:16px/1.4 "CMG Sans",Arial,sans-serif;background:var(--soft);color:var(--ink);padding:8px;border:1px solid var(--line);border-radius:6px;resize:vertical}
 #folderPlans label[hidden]{display:none}
+.homeActions{margin-top:14px}
+#songs.recent>.flex,#songs.recent>.tip{display:none}
+#songs.recent #list button{display:flow-root;min-height:76px}
+#songs.recent canvas{float:left;width:112px;margin-right:14px;background:white;border:1px solid #d9e2df;border-radius:4px}

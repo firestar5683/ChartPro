@@ -76,9 +76,10 @@
 <div id="overflow" role="alert" hidden></div>
 <div id="stage"><div id="emptyState">
 <svg width="54" height="54" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#116658"/><path d="M8 13v11m5-16v19m5-14v10m5-14v18m5-14v10" stroke="#d1fcde" stroke-width="2.7" stroke-linecap="round"/></svg>
-<h1>Start a chart</h1>
+<h1>ChartPro</h1>
 <p>Drop a Word document, PDF, ChordPro or ChartPro file here.</p>
 <div><button id="emptyNew">New Song…</button> <button id="emptyImport">Import a file…</button> <button id="emptyLibrary">Open Library</button> <button class="primary" id="emptySearch">Search SongSelect…</button></div>
+<div class="homeActions"><button id="emptyRecent">Recent Files</button> <button id="emptyFolders">Build Folders</button> <button id="emptyPresenter">Build ProPresenter</button></div>
 </div><div id="paper"></div></div>
 <div id="keyboard" hidden>
 <div class="flex"><strong>Piano</strong><output id="pianoNote"></output><div class="spacer"></div><button class="flat" id="closePiano" aria-label="Close piano">×</button></div>
@@ -183,7 +184,7 @@
 <div class="flex"><button class="primary" id="welcomeChoose">Choose charts folder…</button><button id="welcomeNew">New Song…</button><button class="flat" id="skipFolder">Skip for now</button></div>
 </dialog>
 <dialog id="loadingChart" aria-labelledby="loadingLabel"><div class="flex" role="status"><span id="loadingLabel"></span></div></dialog>
-<dialog id="songs"><div class="cap">Local library<button id="libraryNew" class="flat">＋ New Song</button><button class="flat" onclick="this.closest('dialog').close()">Close</button></div>
+<dialog id="songs"><div class="cap"><span id="libraryName">Local library</span><button id="libraryNew" class="flat">＋ New Song</button><button class="flat" onclick="this.closest('dialog').close()">Close</button></div>
 <div class="flex"><input id="filterSongs" type="search" placeholder="Search charts" aria-label="Search charts"><button id="chooseFolder">Choose charts folder…</button></div>
 <div class="flex" id="folderBar" hidden><span class="tip" id="homePath"></span><button class="flat" id="forgetFolder">Disconnect</button></div>
 <div id="list"></div><div class="tip">Charts stay in memory until you save or export. Originals stay untouched.</div>
