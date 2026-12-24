@@ -388,7 +388,7 @@ body:not(.empty) aside{flex:none;width:clamp(284px,var(--sidebar,clamp(315px,29v
 @media(prefers-reduced-motion:reduce){#loadingChart .flex::before{animation:none}}
 #proReview>.flex{flex-wrap:wrap}
 #proReview{width:min(980px,94vw)}
-#proSlides{max-height:57vh;overflow:auto}
+#proSlides{height:57vh;overflow:auto}
 #proSlides .proRow{display:grid;grid-template-columns:175px minmax(0,1fr) auto;align-items:center;padding:7px;border-bottom:1px solid var(--line);gap:10px}
 #proSlides textarea{width:100%;font:16px/1.4 "CMG Sans",Arial,sans-serif;background:var(--soft);color:var(--ink);padding:8px;border:1px solid var(--line);border-radius:6px;resize:vertical}
 #folderPlans label[hidden]{display:none}

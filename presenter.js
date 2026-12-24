@@ -357,7 +357,9 @@ function syncPhraseBreaks(rows,target,before,edits){
 }
 
 function splitPhrase(rows,target){
-  for(let i=rows.length-1;i>=0;i--){
+  const start=rows.indexOf(target)
+  if(start<0)return
+  for(let i=rows.length-1;i>=start;i--){
     const row=rows[i]
     if(row!==target&&(target.role||!target.match||row.match!==target.match))continue
     const lines=row.text.trim().split('\n')
@@ -429,7 +431,7 @@ function reviewPro(items){
           tools.append(b)
           return b
         }
-        const split=button('<>',row.role?'Split slide':'Split this phrase in matching sections',()=>splitPhrase(rows,row))
+        const split=button('<>',row.role?'Split slide':'Split here and in later matching sections',()=>splitPhrase(rows,row))
         row.refresh=()=>{
           row.text=input.value
           split.disabled=!/\S\s+\S/.test(row.text)||row.text.trim().split('\n').length>2
