@@ -914,15 +914,22 @@ assert.match(beatError('3/4',4),/4 beats/)
   ctx.sectionKind=name=>name.replace(/ [0-9]+$/,'')
   const slides=ctx.reviewRows(['Chorus 1','Verse 1','Chorus 2'].map(name=>({name,slides:[['One two three four','Five six seven eight'],['Next']]})))
   const repeats=ctx.reviewRows(['chorus 1','verse 1','chorus 2','chorus 3','chorus 4'].map((name,i)=>({
-    name,slides:i===2?[['Other'],['One two','Three four']]:[[i===3?'One two three more':'One two three four']]
+    name,slides:i===2?[['Other'],['One two','Three four']]:[[i===3?'One two three more today':'One two three four']]
   })))
   const original=repeats[0].text
   repeats[0].text='One\ntwo three four'
-  ctx.syncChorusBreaks(repeats,repeats[0],original)
-  assert.deepEqual(Array.from(repeats,r=>r.text),['One\ntwo three four',original,'Other','One\ntwo Three four','One two three more','One\ntwo three four'])
+  ctx.syncPhraseBreaks(repeats,repeats[0],original)
+  assert.deepEqual(Array.from(repeats,r=>r.text),['One\ntwo three four',original,'Other','One\ntwo Three four','One two three more today','One\ntwo three four'])
   repeats[0].text='One two\nthree more'
-  ctx.syncChorusBreaks(repeats,repeats[0],original)
-  assert.equal(repeats[4].text,'One two three more')
+  ctx.syncPhraseBreaks(repeats,repeats[0],original)
+  assert.equal(repeats[4].text,'One two three more today')
+  const verses=ctx.reviewRows(['Walk with me at dawn','Follow me at dusk','Sing a melody','Sing another song today'].map((text,i)=>({name:'verse '+(i+1),slides:[[text]]})))
+  verses[0].text='Walk with me\nat dawn'
+  ctx.syncPhraseBreaks(verses,verses[0],'Walk with me at dawn')
+  assert.equal(verses[1].text,'Follow me\nat dusk')
+  assert.equal(verses[2].text,'Sing a melody')
+  assert.equal(verses[3].text,'Sing another song today')
+  assert.equal(ctx.matchBreaks('Walk with me\n\nat dawn','Follow me at dusk'),'Follow me\n\nat dusk')
   ctx.splitPhrase(slides,slides[0])
   assert.deepEqual(Array.from(ctx.exportGroups(slides),g=>g.slides.length),[3,2,3])
   const spoken=ctx.reviewRows([{name:'Leader',role:'Leader',slides:[['First'],['Second'],['Third']]}])

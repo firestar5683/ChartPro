@@ -263,8 +263,43 @@ function reviewRows(groups){
   })))
 }
 
-function syncChorusBreaks(rows,target,before){
-  if(sectionKind(target.name)!=='chorus'||target.role)return
+function lyricSyllables(token){
+  const word=token.toLowerCase().replace(/[^a-z]/g,'')
+  if(word.length<=3)return 1
+  const vowels=word.match(/[aeiouy]+/g)?.length||1
+  const silent=/[^aeiouy]e$/.test(word)&&!/[^aeiouy]le$/.test(word)
+  const suffix=/[^aeiouytd]ed$/.test(word)||/[^aeiouycsxzh]es$/.test(word)&&!/[^aeiouy]les$/.test(word)
+  return Math.max(1,vowels-Number(silent||suffix))
+}
+
+function matchBreaks(layout,text){
+  const tokens=text.match(/\S+/g)||[]
+  let i=0
+  const lines=[]
+  for(const line of layout.split('\n')){
+    const start=i
+    let count=(line.match(/\S+/g)||[]).reduce((n,w)=>n+lyricSyllables(w),0)
+    while(count>0&&i<tokens.length)count-=lyricSyllables(tokens[i++])
+    if(count!==0)return
+    lines.push(tokens.slice(start,i).join(' '))
+  }
+  if(i===tokens.length)return lines.join('\n')
+}
+
+function setPhraseText(row,text){
+  row.text=text
+  if(row.input){
+    row.input.value=text
+    row.refresh()
+  }
+}
+
+function syncPhraseBreaks(rows,target,before,edits){
+  if(edits){
+    for(const [row,text] of edits)setPhraseText(row,text)
+    edits.clear()
+  }
+  if(target.role||!target.match)return
   const words=s=>s.trim().replace(/\s+/g,' ').toLowerCase()
   const pattern=s=>s.trim().split('\n').map(line=>line.match(/\S+/g)?.length||0).join(',')
   const key=words(target.text)
@@ -272,16 +307,14 @@ function syncChorusBreaks(rows,target,before){
   const layout=target.text.trim()
   if(layout.split(/\n\s*\n/).some(block=>block.split('\n').length>2))return
   for(const row of rows){
-    if(row.group===target.group||row.role||sectionKind(row.name)!=='chorus'||words(row.text)!==key)continue
-    const tokens=row.text.match(/\S+/g)
-    let i=0
-    row.text=layout.replace(/\S+/g,()=>tokens[i++])
-    if(row.input){
-      row.input.value=row.text
-      row.refresh()
-    }
+    if(row.group===target.group||row.role||!row.text.trim())continue
+    const identical=sectionKind(row.name)===sectionKind(target.name)&&words(row.text)===key
+    if(!identical&&row.match!==target.match)continue
+    const updated=matchBreaks(layout,row.text)
+    if(!updated||updated===row.text)continue
+    edits?.set(row,row.text)
+    setPhraseText(row,updated)
   }
-  return true
 }
 
 function splitPhrase(rows,target){
@@ -363,10 +396,11 @@ function reviewPro(items){
           split.disabled=!/\S\s+\S/.test(row.text)||row.text.trim().split('\n').length>2
         }
         let before=row.text
-        input.onfocus=()=>{before=row.text}
+        const edits=new Map()
+        input.onfocus=()=>{before=row.text;edits.clear()}
         input.oninput=()=>{
           row.refresh()
-          if(document.activeElement===input&&syncChorusBreaks(rows,row,before))before=row.text
+          syncPhraseBreaks(rows,row,before,edits)
         }
         row.refresh()
         button('+','Insert blank slide after this one',()=>rows.splice(i+1,0,{name:row.name,group:row.group,text:''}))
