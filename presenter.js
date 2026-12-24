@@ -94,6 +94,22 @@ function proSongs(chart){
     return {name:part.name,lines}
   })
 }
+function presentationSource(plan,row){
+  const file=row.band
+  if(row.detection?.file===file)return row.detection.result
+  const path=row.source||plan.path+'/all_attachments/'+file.id+'/open'
+  const filename=file.attributes.filename
+  const result=planCall({op:/\.docx$/i.test(filename)?'folderWord':'folderPDF',path})
+    .then(proRows).then(rows=>({rows,reading:detectReading(rows,row.title,filename)}))
+  row.detection={file,result}
+  result.catch(()=>{if(row.detection?.result===result)delete row.detection})
+  return result
+}
+
+function slideTypeLabel(reading,automatic){
+  return (automatic?'Auto · ':'')+(reading?'Responsive Reading':'Song')
+}
+
 function detectReading(rows,title='',filename=''){
   if(rows.some(r=>/^\s*responsive reading\b/i.test(r.text)))return true
   if(rows.some(r=>/[|¦]\s*[<\[]?[A-G](?:[#b]|m|sus|\s|$)/.test(r.text)))return false
@@ -375,14 +391,14 @@ function exportGroups(rows){
 
 function reviewPro(items){
   const dialog=$('proReview'),list=$('proSlides'),info=$('proInfo'),save=$('savePro')
-  const decks=items.map(item=>({name:item.name,rows:reviewRows(item.groups)}))
+  const decks=items.map(item=>({name:item.name,type:item.type,rows:reviewRows(item.groups)}))
   function drawSlides(){
     const scroll=list.scrollTop
     list.replaceChildren()
     info.textContent=''
-    for(const {name,rows} of decks){
+    for(const {name,type,rows} of decks){
       const h=document.createElement('h3')
-      h.textContent=name;list.append(h)
+      h.textContent=type?name+' — '+type:name;list.append(h)
       rows.forEach((row,i)=>{
         const line=document.createElement('div'),label=document.createElement('div')
         line.className='proRow'
@@ -471,12 +487,11 @@ async function buildPro(plans,active,message){
     if(!active())return
     message('Preparing '+r.title+'…')
     try{
-      const f=r.band
-      const data=await planCall({op:/\.docx$/i.test(f.attributes.filename)?'folderWord':'folderPDF',path:r.source||plan.path+'/all_attachments/'+f.id+'/open'})
-      const rows=await proRows(data)
-      const reading=r.readingOverride??detectReading(rows,r.title,f.attributes.filename)
+      const source=await presentationSource(plan,r)
+      const {rows}=source
+      const reading=r.readingOverride??source.reading
       const groups=reading?proReading(rows):proChart(rows)
-      items.push({name:r.title,groups:proBreaks(groups)})
+      items.push({name:r.title,type:slideTypeLabel(reading,r.readingOverride==null),groups:proBreaks(groups)})
     }catch(e){throw Error(r.title+' — '+e.message)}
   }
   if(active()){message('Review your selections.');await reviewPro(items)}

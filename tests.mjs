@@ -921,6 +921,20 @@ assert.match(beatError('3/4',4),/4 beats/)
   assert(ctx.detectReading([{text:'Leader: Hello'},{text:'All: Welcome'}]))
   assert(ctx.detectReading([{text:'A longer opening line'},{text:'A group response here',bold:true},{text:'A new speaker now'}]))
   assert(!ctx.detectReading([{text:'| C | G'}],'Reading'))
+  const requested=[]
+  ctx.webkit={messageHandlers:{planning:{postMessage:async m=>{
+    requested.push(m.path)
+    return [{text:m.op==='folderWord'?'Leader: Welcome':'| C | G'}]
+  }}}}
+  const plan={path:'/plan'},row={band:{id:'1',attributes:{filename:'test.docx'}}}
+  const first=ctx.presentationSource(plan,row)
+  assert.equal(ctx.presentationSource(plan,row),first)
+  row.band={id:'2',attributes:{filename:'test.pdf'}}
+  const second=ctx.presentationSource(plan,row)
+  assert.equal(ctx.slideTypeLabel((await second).reading,true),'Auto · Song')
+  assert.equal(ctx.slideTypeLabel((await first).reading,true),'Auto · Responsive Reading')
+  assert.equal(ctx.presentationSource(plan,row),second)
+  assert.equal(requested.length,2)
   assert.equal(ctx.slideLyrics('new born'),'newborn')
   assert.deepEqual(Array.from(ctx.songPhrase('Take this path and walk with me')),['Take this path','And walk with me'])
   ctx.sectionKind=name=>name.replace(/ [0-9]+$/,'')

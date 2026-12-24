@@ -210,7 +210,12 @@ async function openFolders(pro=false){
         if(r.include){
           const type=add(line,'select')
           type.setAttribute('aria-label',r.title+' slide type')
-          type.add(new Option('Auto detect','auto'))
+          const auto=new Option(r.band?'Detecting…':'Choose a file first','auto')
+          type.add(auto)
+          if(r.band)presentationSource(plan,r).then(
+            ({reading})=>{auto.text=slideTypeLabel(reading,true)},
+            ()=>{auto.text='Could not read file'}
+          )
           type.add(new Option('Song','song'))
           type.add(new Option('Responsive Reading','reading'))
           type.value=r.readingOverride==null?'auto':r.readingOverride?'reading':'song'
