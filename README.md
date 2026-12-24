@@ -85,13 +85,13 @@ The offline piano uses excerpts of [Salamander Grand Piano V2](https://github.co
 
 ## ProPresenter
 
-Choose **File → Build ProPresenter**. Use the open chart offline, or select a Planning Center service and check the songs and readings you need. The picker prefers the band Word chart. You can select another DOCX or text-based PDF. Check **Responsive reading** for documents with speaker labels or bold responses.
+Choose **File → Build ProPresenter**. Use the open chart offline, or select a Planning Center service and check the songs and readings you need. The picker prefers the band Word chart. You can select another DOCX or text-based PDF. ChartPro detects responsive readings from speaker labels, headings and bold responses. Override **Auto detect** if needed.
 
-Review the words, repeats, speaker changes and line breaks. A blank line in an editing box starts another slide. Speaker labels appear once per change. Each item saves as a separate 1920 × 1080 **.pro** in Documents/ChartPro/Exports. Install CMG Sans on the projection computer. With **Open in ProPresenter** checked, confirm the playlist in ProPresenter’s import dialog. On Windows, associate .pro files with ProPresenter first.
+Use **<>** to split a phrase in matching numbered sections. Use **+** to add a blank slide or the trash can to remove one. Change the speaker beside any reading slide. A blank line in an editing box starts another slide. Speaker labels appear once per change. Each item saves as a separate 1920 × 1080 **.pro** in Documents/ChartPro/Exports. Install CMG Sans on the projection computer. With **Open in ProPresenter** checked, confirm the playlist in ProPresenter’s import dialog. On Windows, associate .pro files with ProPresenter first.
 
 ## Print folders
 
-Use **File → Accounts** to check or disconnect SongSelect and Planning Center on this computer. **File → Build Folders** lists upcoming Services plans. Choose one or more, then optionally check **Also print acoustic** beside each plan. Review PDFs to adjust included items or choose another attachment. The cover includes the full order and scheduled times. The music uses the plan’s PDF attachments. Acoustic folders reuse the band copy wherever there is no acoustic sheet.
+Use **File → Accounts** to check or disconnect SongSelect and Planning Center on this computer. Both builders group plans by service type and reopen the last type you chose. **File → Build Folders** lists upcoming Services plans. Choose one or more, then optionally check **Also print acoustic** beside each plan. Review PDFs to adjust included items or choose another attachment. The cover includes the full order and scheduled times. The music uses the plan’s PDF attachments. Acoustic folders reuse the band copy wherever there is no acoustic sheet.
 
 **Build Print PDFs** opens a separate PDF per service and one additional PDF for all selected acoustic versions. Each file is saved in Exports. Print collated copies, double-sided, flipping on the long edge. Leave blank pages enabled. Use ordinary page order and one page per side. Each cover starts a fresh sheet. Two consecutive single-page pieces share a spread. A lone single page goes on the right. Each two-page piece starts on the left. Files longer than two pages need a shorter attachment.
 

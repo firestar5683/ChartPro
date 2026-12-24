@@ -59,7 +59,7 @@ function proFile(title,groups){
 }
 
 function slideLyrics(s){
-  return s.replace(/(\p{L})\s*[-‐‑­–—]+\s*(?=\p{L})/gu,'$1').replace(/\s+/g,' ').trim()
+  return s.replace(/\bnew\s+born\b/gi,w=>w.replace(/\s+/g,'')).replace(/(\p{L})\s*[-‐‑­–—]+\s*(?=\p{L})/gu,'$1').replace(/\s+/g,' ').trim()
 }
 function proSongs(chart){
   return (chart.custom?chart.order:chart.parts).map(part=>{
@@ -71,6 +71,34 @@ function proSongs(chart){
     return {name:part.name,lines}
   })
 }
+function detectReading(rows,title='',filename=''){
+  if(rows.some(r=>/^\s*responsive reading\b/i.test(r.text)))return true
+  if(rows.some(r=>/[|¦]\s*[<\[]?[A-G](?:[#b]|m|sus|\s|$)/.test(r.text)))return false
+  if(rows.some(r=>/^\s*(leader|reader|congregation|people|response|all)\s*:/i.test(r.text)))return true
+  if(/\b(responsive reading|liturgy)\b/i.test(title+' '+filename))return true
+  const lines=rows.filter(r=>r.text.trim().split(/\s+/).length>=3)
+  return lines.filter((r,i)=>i&&!!r.bold!==!!lines[i-1].bold).length>=2
+}
+
+function songPhrase(text){
+  const words=text.trim().split(/\s+/)
+  const beats=words.map(w=>Math.max(1,(w.toLowerCase().replace(/([^aeiou])e\b/,'$1').match(/[aeiouy]+/g)||[]).length))
+  const total=beats.reduce((a,b)=>a+b,0)
+  let best=Infinity,cut=0,left=0
+  for(let i=1;i<words.length;i++){
+    left+=beats[i-1]
+    if(words.length>=4&&(i<2||i>words.length-2))continue
+    const before=words[i-1],after=words[i]
+    let cost=Math.abs(total-2*left)+.28*Math.abs(words.length-2*i)
+    if(/^(a|an|the|to|my|your|our|his|her|of|in|on|and|or|let|will|so|for|with|that|be|from|by)$/i.test(before))cost+=9
+    if(/^(and|but|let|cast|lift|that|who|when|before|to|in|for|now|as|so|yet|draw|come|sing|shepherds)$/i.test(after))cost-=3
+    if(/[,;.!?]$/.test(before))cost-=3
+    if(cost<best){best=cost;cut=i}
+  }
+  if(!cut)return [text]
+  return [words.slice(0,cut).join(' '),words.slice(cut).join(' ').replace(/^\p{Ll}/u,c=>c.toUpperCase())]
+}
+
 function proReading(rows){
   const groups=[]
   let role
@@ -90,7 +118,7 @@ function proReading(rows){
     if(groups.at(-1)?.name!==name)groups.push({name,role:name,lines:[]})
     groups.at(-1).lines.push(text)
   }
-  if(groups.length<2)throw Error('Could not distinguish speakers. Choose a reading with bold responses or speaker labels.')
+  if(!groups.length)throw Error('No reading text found.')
   return groups.map(g=>({...g,lines:[g.lines.join(' ').replace(/\s+/g,' ')]}))
 }
 
@@ -148,7 +176,11 @@ function proBreaks(groups){
     }else{
       for(let i=0;i<lines.length;){
         const line=lines[i++]
-        if(width(line)>2050)slides.push(...phrases(line))
+        if(width(line)>2050){
+          const pair=songPhrase(line)
+          if(pair.every(s=>width(s)<=2130))slides.push(pair)
+          else slides.push(...phrases(line))
+        }
         else slides.push(i<lines.length&&width(lines[i])<=2050?[line,lines[i++]]:[line])
       }
     }
@@ -224,30 +256,102 @@ function proChart(rows){
   return groups
 }
 
-function reviewPro(items){
-  const dialog=$('proReview'),list=$('proSlides'),info=$('proInfo'),save=$('savePro')
-  list.replaceChildren()
-  for(const {name,groups} of items){
-    let count=0
-    const h=document.createElement('h3')
-    h.textContent=name;list.append(h)
-    for(const g of groups){
-      for(const [i,s] of g.slides.entries()){
-        const label=document.createElement('label')
-        label.textContent=++count+' · '+(g.role&&i===0?g.role.toUpperCase()+':':g.name)
-        if(s.length){
-          const input=document.createElement('textarea')
-          input.rows=2;input.value=s.join('\n')
-          label.append(input)
-          if(g.role)input.style.font=g.role==='Leader'?'italic 16px Arial':'bold 16px Arial'
-          s.input=input
-        }else label.append(' · Blank')
-        list.append(label)
-      }
+function reviewRows(groups){
+  return groups.flatMap((group,index)=>group.slides.map((lines,i)=>({
+    group:index,name:group.name,role:group.role,text:lines.join('\n'),
+    match:sectionKind(group.name)+'/'+i
+  })))
+}
+
+function splitPhrase(rows,target){
+  for(let i=rows.length-1;i>=0;i--){
+    const row=rows[i]
+    if(row!==target&&(target.role||!target.match||row.match!==target.match))continue
+    const lines=row.text.trim().split('\n')
+    if(!row.text.trim()||lines.length>2)continue
+    const parts=lines.length===2?lines:songPhrase(lines[0])
+    if(parts.length!==2||parts.some(s=>!s.trim()))continue
+    rows.splice(i,1,...parts.map((part,j)=>({...row,match:row.match+'/'+j,
+      text:lines.length===2?songPhrase(part).join('\n'):part})))
+  }
+}
+
+function exportGroups(rows){
+  const groups=[]
+  let previous
+  for(const row of rows){
+    const role=row.role
+    const lines=row.text.trim()?row.text.trim().split(/\n\s*\n/):['']
+    for(const block of lines){
+      const slide=block?block.split('\n').map(t=>t.trim()):[]
+      if(slide.length>2){row.input?.focus();throw Error('Use a blank line before the third line to start another slide.')}
+      const name=role||row.name
+      if(!previous||role!==previous.role||(!role&&row.group!==previous.group))groups.push({name,role,slides:[]})
+      if(role&&slide.length&&previous?.role!==role)slide.unshift(role.toUpperCase()+':')
+      groups.at(-1).slides.push(slide)
+      previous=row
     }
   }
-  const hint='Edit up to two lines per slide. Leave a blank line to split a slide. Check phrasing, repeats and speaker changes.'
-  info.textContent=hint
+  if(!groups.some(g=>g.slides.some(s=>s.length)))throw Error('Keep at least one slide with words.')
+  return groups
+}
+
+function reviewPro(items){
+  const dialog=$('proReview'),list=$('proSlides'),info=$('proInfo'),save=$('savePro')
+  const decks=items.map(item=>({name:item.name,rows:reviewRows(item.groups)}))
+  function drawSlides(){
+    const scroll=list.scrollTop
+    list.replaceChildren()
+    info.textContent=''
+    for(const {name,rows} of decks){
+      const h=document.createElement('h3')
+      h.textContent=name;list.append(h)
+      rows.forEach((row,i)=>{
+        const line=document.createElement('div'),label=document.createElement('div')
+        line.className='proRow'
+        label.textContent=(i+1)+' · '
+        line.append(label)
+        if(row.role){
+          const pick=document.createElement('select')
+          pick.setAttribute('aria-label','Speaker on slide '+(i+1))
+          for(const role of ['Leader','Congregation'])pick.add(new Option(role,role))
+          pick.value=row.role
+          pick.onchange=()=>{row.role=pick.value;drawSlides()}
+          label.append(pick)
+        }else label.append(row.name)
+        const input=document.createElement('textarea')
+        input.setAttribute('aria-label',name+' slide '+(i+1))
+        input.rows=row.text?2:1
+        input.placeholder='Blank'
+        input.value=row.text
+        if(row.role)input.style.font=row.role==='Leader'?'italic 16px Arial':'bold 16px Arial'
+        row.input=input
+        line.append(input)
+        const tools=document.createElement('div')
+        tools.className='flex'
+        function button(text,title,fn){
+          const b=document.createElement('button')
+          b.type='button';b.textContent=text;b.title=title;b.setAttribute('aria-label',title)
+          b.onclick=()=>{fn();drawSlides()}
+          tools.append(b)
+          return b
+        }
+        const split=button('<>',row.role?'Split slide':'Split this phrase in matching sections',()=>splitPhrase(rows,row))
+        const sync=()=>{
+          row.text=input.value
+          split.disabled=!/\S\s+\S/.test(row.text)||row.text.trim().split('\n').length>2
+        }
+        input.oninput=sync;sync()
+        button('+','Insert blank slide after this one',()=>rows.splice(i+1,0,{name:row.name,group:row.group,text:''}))
+        const remove=button('','Delete slide',()=>rows.splice(i,1))
+        remove.innerHTML=trashIcon
+        remove.disabled=rows.length===1
+        line.append(tools);list.append(line)
+      })
+    }
+    list.scrollTop=scroll
+  }
+  drawSlides()
   save.disabled=false
   dialog.showModal()
   list.scrollTop=0
@@ -255,21 +359,7 @@ function reviewPro(items){
     save.disabled=true
     const close=dialog.querySelector('button')
     try{
-      const files=items.map(({name,groups})=>{
-        const slides=groups.map(g=>{
-          const slides=g.slides.flatMap(s=>{
-            if(!s.input)return [[]]
-            return s.input.value.trim().split(/\n\s*\n/).map(block=>{
-              const lines=block.split('\n').map(t=>t.trim())
-              if(!block||lines.length>2){s.input.focus();throw Error(hint)}
-              return lines
-            })
-          })
-          if(g.role)slides[0].unshift(g.role.toUpperCase()+':')
-          return {...g,slides}
-        })
-        return {name,bytes:proFile(name,slides)}
-      })
+      const files=decks.map(({name,rows})=>({name,bytes:proFile(name,exportGroups(rows))}))
       close.disabled=true;dialog.oncancel=e=>e.preventDefault()
       let missed=false
       for(const f of files){
@@ -293,7 +383,8 @@ async function buildPro(plans,active,message){
       const f=r.band
       const data=await planCall({op:/\.docx$/i.test(f.attributes.filename)?'folderWord':'folderPDF',path:plan.path+'/all_attachments/'+f.id+'/open'})
       const rows=await proRows(data)
-      const groups=r.reading?proReading(rows):proChart(rows)
+      const reading=r.readingOverride??detectReading(rows,r.title,f.attributes.filename)
+      const groups=reading?proReading(rows):proChart(rows)
       items.push({name:r.title,groups:proBreaks(groups)})
     }catch(e){throw Error(r.title+' — '+e.message)}
   }

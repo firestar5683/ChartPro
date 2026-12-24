@@ -127,12 +127,14 @@ async function library(root,win,send,testing){
           list.push({...s,hasLead:await exists(base+'.pdf'),hasVocal:await exists(base+'.vocal.pdf')})
         }catch{send('notice','A saved chart could not be read.')}
       }
+      if(m.op==='ready')send('serviceType',config.serviceType||'')
       if(m.op==='ready')send('appearance',config.mode||'light')
       send(m.op,list)
       if(m.op==='library')await scan()
       else if(!config.welcomed&&!config.folder&&!testing)send('welcome')
       break
     }
+    case 'serviceType':config.serviceType=m.id;await saveConfig();break
     case 'welcomed':config.welcomed=true;await saveConfig();break
     case 'appearance':config.mode=m.mode;send('appearance',m.mode);await saveConfig();break
     case 'chooseFolder':{

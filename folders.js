@@ -14,9 +14,8 @@ function folderItems(items,files,pro=false){
       band.find(f=>!/\b(vocal|lead sheet|piano|choir|bass|drums|strings|lyrics)\b/i.test(f.attributes.filename))
     const title=a.title||'Untitled',header=a.item_type==='header'
     if(pro){
-      const reading=!ref('song')&&/\b(responsive reading|liturgy)\b/i.test(title)
       const word=band.filter(f=>/\.docx$/i.test(f.attributes.filename))
-      return {title,header,options,reading,include:false,band:word.find(f=>/\bband\b/i.test(f.attributes.filename))||word[0]||best||band[0]}
+      return {title,header,options,include:false,band:word.find(f=>/\bband\b/i.test(f.attributes.filename))||word[0]||best||band[0]}
     }
     const include=!header&&!!(a.key_name||/responsive reading/i.test(title)||best&&/\b(band|hymn)\b/i.test(best.attributes.filename))
     return {title,header,key:a.key_name||'',duration:a.length||0,pre:a.service_position==='pre',
@@ -133,6 +132,7 @@ async function buildFolders(plans,download,progress=()=>{}){
 }
 
 const planCall=m=>webkit.messageHandlers.planning.postMessage(m)
+let lastServiceType=''
 async function openFolders(pro=false){
   const dialog=$('folders'),body=$('folderPlans'),build=$('printFolders'),info=$('folderInfo')
   if(dialog.open)return
@@ -159,6 +159,10 @@ async function openFolders(pro=false){
   const message=s=>{if(active())info.textContent=s}
   function update(){
     if(loading){build.disabled=true;message('Loading order and charts…');return}
+    for(const group of body.querySelectorAll('.serviceType')){
+      const n=group.querySelectorAll('.planLine label:first-child input:checked').length
+      group.querySelector('summary').textContent=group.dataset.name+(n?' · '+n+' selected':'')
+    }
     const plans=[...selected.values()]
     const count=folderGroups(plans).length
     const rows=plans.flatMap(p=>p.rows.filter(r=>r.include))
@@ -197,6 +201,7 @@ async function openFolders(pro=false){
       pick.value=r.band?.id||''
       pick.onchange=()=>{
         r.band=r.options.find(f=>f.id===pick.value)
+        delete r.readingOverride
         if(r.band)include.checked=r.include=true
         showRows(box,plan);update()
       }
@@ -204,10 +209,11 @@ async function openFolders(pro=false){
         if(r.include){
           const type=add(line,'select')
           type.setAttribute('aria-label',r.title+' slide type')
+          type.add(new Option('Auto detect','auto'))
           type.add(new Option('Song','song'))
           type.add(new Option('Responsive Reading','reading'))
-          type.value=r.reading?'reading':'song'
-          type.onchange=()=>{r.reading=type.value==='reading'}
+          type.value=r.readingOverride==null?'auto':r.readingOverride?'reading':'song'
+          type.onchange=()=>{r.readingOverride=type.value==='auto'?undefined:type.value==='reading'}
         }
         continue
       }
@@ -234,10 +240,10 @@ async function openFolders(pro=false){
       }else add(line,'small',r.acoustic?.attributes.filename||'Same PDF for acoustic')
     }
   }
-  function show(plan){
-    const box=add(body,'section'),line=add(box,'div')
+  function show(plan,parent){
+    const box=add(parent,'section'),line=add(box,'div')
     line.className='planLine'
-    const include=check(line,plan.name+' · '+plan.date+(plan.title?' · '+plan.title:''))
+    const include=check(line,plan.date+(plan.title?' · '+plan.title:''))
     const also=check(line,'Also print acoustic')
     also.parentElement.hidden=pro
     const details=add(box,'details')
@@ -306,23 +312,47 @@ async function openFolders(pro=false){
       return
     }
     message('Loading upcoming services…')
-    const types=await lib.list('/service_types'),plans=[]
+    const types=await lib.list('/service_types')
+    if(!active())return
     for(const type of types){
-      if(!active())return
-      const path='/service_types/'+type.id+'/plans'
-      let upcoming
-      try{upcoming=await lib.list(path,{filter:'future',order:'sort_date'})}
-      catch(e){if(!String(e.message).includes('403'))throw e;continue}
-      for(const p of upcoming){
-        const a=p.attributes
-        if(a.can_view_order===false)continue
-        plans.push({path:path+'/'+p.id,name:type.attributes.name,title:a.title,date:a.dates,sort:a.sort_date||a.dates||''})
+      const group=add(body,'details')
+      group.className='serviceType'
+      group.dataset.name=type.attributes.name
+      add(group,'summary',type.attributes.name)
+      let loaded=false
+      async function expand(){
+        if(!active()||!group.open)return
+        if(lastServiceType!==type.id){
+          lastServiceType=type.id
+          send('serviceType',{id:type.id})
+        }
+        if(loaded)return
+        loaded=true
+        const note=add(group,'p','Loading services…')
+        const path='/service_types/'+type.id+'/plans'
+        try{
+          const upcoming=await lib.list(path,{filter:'future',order:'sort_date'})
+          if(!active())return
+          for(const p of upcoming){
+            const a=p.attributes
+            if(a.can_view_order===false)continue
+            show({path:path+'/'+p.id,name:type.attributes.name,title:a.title,date:a.dates,sort:a.sort_date||a.dates||''},group)
+          }
+          if(group.querySelector('section'))note.remove()
+          else note.textContent='No upcoming services.'
+        }catch(e){loaded=false;note.textContent=e.message}
+      }
+      group.ontoggle=()=>{
+        if(!group.open&&!loaded)group.querySelector('p')?.remove()
+        if(group.open)expand()
+      }
+      if(type.id===lastServiceType||types.length===1){
+        group.open=true
+        await expand()
       }
     }
-    if(!active())return
-    plans.sort((a,b)=>a.sort.localeCompare(b.sort)||a.name.localeCompare(b.name)).forEach(show)
     update()
-    if(!plans.length)message('No upcoming service plans found.')
+    if(!types.length)message('No service types found.')
   }catch(e){message(e.message)}
 }
 

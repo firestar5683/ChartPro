@@ -1555,6 +1555,7 @@ async function loadFiles(files,optionalGuide=false,sources=[]){
 const appearanceButtons=$('appearance').querySelectorAll('button')
 for(const button of appearanceButtons)button.onclick=()=>send('appearance',{mode:button.dataset.mode})
 window.receive=async(action,data)=>{
+  if(action==='serviceType'){lastServiceType=data;return}
   if(action==='accounts')return openAccounts()
   if(action==='accountCCLI')return accountState('ccli',data)
   if($('accounts').open){

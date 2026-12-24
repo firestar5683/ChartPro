@@ -262,6 +262,10 @@ static NSData *makeWord(NSString *xml,NSString *footer,NSError **error){
     if(!msg.frameInfo.mainFrame||![msg.frameInfo.request.URL isFileURL])return;
     NSDictionary *m=msg.body;NSString *op=m[@"op"];
     NSError *e=nil;
+    if([op isEqual:@"serviceType"]){
+        [NSUserDefaults.standardUserDefaults setObject:m[@"id"] forKey:@"LastServiceType"];return;
+    }
+    if([op isEqual:@"ready"])[self send:@"serviceType" data:[NSUserDefaults.standardUserDefaults stringForKey:@"LastServiceType"]?:@""];
     if([op isEqual:@"appearance"]||[op isEqual:@"ready"]){
         NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
         if([op isEqual:@"appearance"]){
